@@ -22,4 +22,8 @@
     <ProjectReference Include="..\..\src\LeaveNow.Core\LeaveNow.Core.csproj" />
   </ItemGroup>
 
+  <ItemGroup>
+    <Compile Include="..\Shared\FixedRandom.cs" Link="FixedRandom.cs" />
+  </ItemGroup>
+
 </Project>

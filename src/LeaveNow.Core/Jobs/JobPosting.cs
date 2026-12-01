@@ -1,3 +1,5 @@
+using LeaveNow.Core.Sites;
+
 namespace LeaveNow.Core.Jobs;
 
 public class JobPosting
@@ -10,9 +12,62 @@ public class JobPosting
     public required string Company { get; set; }
     public string? Location { get; set; }
     public required string Url { get; set; }
+    /// <summary>Salary exactly as the site shows it, or null when the listing shows none.</summary>
+    public string? SalaryText { get; set; }
+    public DateTimeOffset? PostedAt { get; set; }
     public string Description { get; set; } = "";
     public ApplyType ApplyType { get; set; }
-    public JobStatus Status { get; set; } = JobStatus.Discovered;
+
+    /// <summary>Changes only through <see cref="MoveTo"/>, so every change follows <see cref="JobStatusTransitions"/>.</summary>
+    public JobStatus Status { get; private set; } = JobStatus.Discovered;
+    /// <summary>Why screening rejected the job. Null unless <see cref="Status"/> is Rejected.</summary>
+    public string? RejectReason { get; private set; }
     public int? Score { get; set; }
+    /// <summary>The saved search that found the job; null once that search is deleted.</summary>
+    public int? SavedSearchId { get; set; }
+    /// <summary>See <see cref="JobDedupe.Key"/>.</summary>
+    public string DedupeKey { get; set; } = "";
     public DateTimeOffset DiscoveredAt { get; set; }
+    /// <summary>When the listing page was read; null until then.</summary>
+    public DateTimeOffset? DetailsFetchedAt { get; set; }
+
+    public static JobPosting Discover(JobSource source, JobSummary summary, int savedSearchId, DateTimeOffset now) => new()
+    {
+        Source = source,
+        ExternalId = summary.ExternalId,
+        Title = summary.Title,
+        Company = summary.Company,
+        Location = summary.Location,
+        Url = summary.Url,
+        SalaryText = summary.SalaryText,
+        PostedAt = summary.PostedAt,
+        SavedSearchId = savedSearchId,
+        DedupeKey = JobDedupe.Key(summary.Title, summary.Company),
+        DiscoveredAt = now,
+    };
+
+    public void ApplyDetails(JobDetails details, DateTimeOffset now)
+    {
+        Description = details.Description;
+        ApplyType = details.ApplyType;
+        SalaryText = details.SalaryText ?? SalaryText;
+        Location = details.Location ?? Location;
+        DetailsFetchedAt = now;
+    }
+
+    public void MoveTo(JobStatus next)
+    {
+        if (!JobStatusTransitions.CanMove(Status, next))
+        {
+            throw new InvalidOperationException($"A job can't move from {Status} to {next}.");
+        }
+
+        Status = next;
+    }
+
+    public void Reject(string reason)
+    {
+        MoveTo(JobStatus.Rejected);
+        RejectReason = reason;
+    }
 }

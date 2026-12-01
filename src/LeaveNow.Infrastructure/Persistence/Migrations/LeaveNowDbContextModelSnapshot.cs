@@ -23,6 +23,31 @@ namespace LeaveNow.Infrastructure.Persistence.Migrations
 
             NpgsqlModelBuilderExtensions.UseIdentityByDefaultColumns(modelBuilder);
 
+            modelBuilder.Entity("LeaveNow.Core.Discovery.ScanSchedule", b =>
+                {
+                    b.Property<int>("Id")
+                        .HasColumnType("integer");
+
+                    b.Property<DateTimeOffset?>("LastFinishedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<DateTimeOffset?>("LastStartedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<DateTimeOffset?>("NextScanAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.HasKey("Id");
+
+                    b.ToTable("ScanSchedules");
+
+                    b.HasData(
+                        new
+                        {
+                            Id = 1
+                        });
+                });
+
             modelBuilder.Entity("LeaveNow.Core.Jobs.JobPosting", b =>
                 {
                     b.Property<int>("Id")
@@ -39,9 +64,16 @@ namespace LeaveNow.Infrastructure.Persistence.Migrations
                         .IsRequired()
                         .HasColumnType("text");
 
+                    b.Property<string>("DedupeKey")
+                        .IsRequired()
+                        .HasColumnType("text");
+
                     b.Property<string>("Description")
                         .IsRequired()
                         .HasColumnType("text");
+
+                    b.Property<DateTimeOffset?>("DetailsFetchedAt")
+                        .HasColumnType("timestamp with time zone");
 
                     b.Property<DateTimeOffset>("DiscoveredAt")
                         .HasColumnType("timestamp with time zone");
@@ -52,6 +84,18 @@ namespace LeaveNow.Infrastructure.Persistence.Migrations
 
                     b.Property<string>("Location")
                         .HasColumnType("text");
+
+                    b.Property<DateTimeOffset?>("PostedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("RejectReason")
+                        .HasColumnType("text");
+
+                    b.Property<string>("SalaryText")
+                        .HasColumnType("text");
+
+                    b.Property<int?>("SavedSearchId")
+                        .HasColumnType("integer");
 
                     b.Property<int?>("Score")
                         .HasColumnType("integer");
@@ -74,7 +118,13 @@ namespace LeaveNow.Infrastructure.Persistence.Migrations
 
                     b.HasKey("Id");
 
+                    b.HasIndex("DiscoveredAt");
+
+                    b.HasIndex("SavedSearchId");
+
                     b.HasIndex("Status");
+
+                    b.HasIndex("DedupeKey", "DiscoveredAt");
 
                     b.HasIndex("Source", "ExternalId")
                         .IsUnique();
@@ -215,6 +265,56 @@ namespace LeaveNow.Infrastructure.Persistence.Migrations
                     b.HasKey("Id");
 
                     b.ToTable("SavedSearches");
+                });
+
+            modelBuilder.Entity("LeaveNow.Core.Sites.SiteState", b =>
+                {
+                    b.Property<string>("Site")
+                        .HasColumnType("text");
+
+                    b.Property<int>("ConsecutiveFailures")
+                        .HasColumnType("integer");
+
+                    b.Property<bool>("DryRunOnly")
+                        .HasColumnType("boolean");
+
+                    b.Property<string>("LastError")
+                        .HasColumnType("text");
+
+                    b.Property<DateTimeOffset?>("LastScanAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("PauseReason")
+                        .HasColumnType("text");
+
+                    b.Property<DateTimeOffset?>("PausedUntil")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.HasKey("Site");
+
+                    b.ToTable("SiteStates");
+
+                    b.HasData(
+                        new
+                        {
+                            Site = "LinkedIn",
+                            ConsecutiveFailures = 0,
+                            DryRunOnly = true
+                        },
+                        new
+                        {
+                            Site = "JobStreet",
+                            ConsecutiveFailures = 0,
+                            DryRunOnly = true
+                        });
+                });
+
+            modelBuilder.Entity("LeaveNow.Core.Jobs.JobPosting", b =>
+                {
+                    b.HasOne("LeaveNow.Core.Settings.SavedSearch", null)
+                        .WithMany()
+                        .HasForeignKey("SavedSearchId")
+                        .OnDelete(DeleteBehavior.SetNull);
                 });
 #pragma warning restore 612, 618
         }
