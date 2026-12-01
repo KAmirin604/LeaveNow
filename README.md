@@ -2,7 +2,7 @@
 
 Finds jobs on LinkedIn and JobStreet that fit your resume and preferences, scores them with Claude, sends anything scoring 70 or more to Telegram, and on **GO** tailors your resume to that job and applies.
 
-> Scaffold only: discovery, scoring, tailoring, Telegram and applying are not built yet.
+> **Status:** Milestone 1 (profile & preferences) is done: upload your resume on the Profile page and set preferences, saved searches and saved answers on the Settings page. Discovery, scoring, Telegram, tailoring and applying come in later milestones (see `docs/superpowers/specs/2026-11-30-leavenow-design.md` §10).
 
 ## Layout
 
@@ -63,6 +63,12 @@ Two Hangfire servers run in the API:
 
 - `general`: the `default` queue, with several workers, for scoring, tailoring and Telegram.
 - `browser`: the `browser` queue, with **one** worker, so only one Playwright job uses the Chrome profile at a time. Put every scrape and apply job on this queue.
+
+## API conventions
+
+- Every non-GET request under `/api` must send the header `X-LeaveNow: 1` (the web app does this). This stops other websites open in your browser from changing your data.
+- JSON is camelCase; enums are strings.
+- Uploaded resumes are saved to `data/resumes/original.pdf` under the API folder.
 
 ## Database migrations
 
