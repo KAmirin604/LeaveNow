@@ -1,6 +1,6 @@
 import { useQuery } from '@tanstack/react-query'
 import { NavLink, Route, Routes } from 'react-router'
-import { getJson, type Health } from '@/lib/api'
+import { getHealth } from '@/lib/endpoints'
 import JobsPage from '@/pages/JobsPage'
 import ProfilePage from '@/pages/ProfilePage'
 import SettingsPage from '@/pages/SettingsPage'
@@ -9,7 +9,7 @@ const navClass = ({ isActive }: { isActive: boolean }) =>
   `px-3 py-1.5 rounded-md text-sm ${isActive ? 'bg-slate-900 text-white' : 'text-slate-700 hover:bg-slate-200'}`
 
 export default function App() {
-  const health = useQuery({ queryKey: ['health'], queryFn: () => getJson<Health>('/api/health') })
+  const health = useQuery({ queryKey: ['health'], queryFn: getHealth })
 
   return (
     <div className="min-h-screen bg-slate-50 text-slate-900">

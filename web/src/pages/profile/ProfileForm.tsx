@@ -1,0 +1,149 @@
+import { useMutation } from '@tanstack/react-query'
+import { useState } from 'react'
+import { ErrorText, ListTextArea, TextArea, TextInput } from '@/components/form'
+import { Repeatable } from '@/components/Repeatable'
+import { card, primaryButton } from '@/components/styles'
+import { saveProfile } from '@/lib/endpoints'
+import type { ContactInfo, ProfileData, ProfileResponse } from '@/lib/types'
+
+export function ProfileForm({
+  initial,
+  onSaved,
+}: {
+  initial: ProfileData
+  onSaved: (profile: ProfileResponse) => void
+}) {
+  const [profile, setProfile] = useState(initial)
+  const save = useMutation({ mutationFn: saveProfile, onSuccess: onSaved })
+  const setContact = (field: keyof ContactInfo, value: string) =>
+    setProfile({ ...profile, contact: { ...profile.contact, [field]: value } })
+
+  return (
+    <form
+      className={`${card} space-y-6`}
+      onSubmit={(e) => {
+        e.preventDefault()
+        save.mutate(profile)
+      }}
+    >
+      <fieldset className="grid gap-3 sm:grid-cols-2">
+        <legend className="mb-2 font-medium">Contact</legend>
+        <TextInput label="Full name" value={profile.contact.fullName} onChange={(v) => setContact('fullName', v)} />
+        <TextInput label="Email" type="email" value={profile.contact.email} onChange={(v) => setContact('email', v)} />
+        <TextInput label="Phone" value={profile.contact.phone} onChange={(v) => setContact('phone', v)} />
+        <TextInput label="Location" value={profile.contact.location} onChange={(v) => setContact('location', v)} />
+        <TextInput
+          label="LinkedIn URL"
+          value={profile.contact.linkedInUrl}
+          onChange={(v) => setContact('linkedInUrl', v)}
+        />
+      </fieldset>
+
+      <TextArea label="Summary" value={profile.summary} onChange={(summary) => setProfile({ ...profile, summary })} />
+
+      <ListTextArea
+        label="Skills (comma-separated)"
+        separator="commas"
+        value={profile.skills}
+        onChange={(skills) => setProfile({ ...profile, skills })}
+      />
+
+      <Repeatable
+        title="Experience"
+        items={profile.roles}
+        onChange={(roles) => setProfile({ ...profile, roles })}
+        createItem={() => ({ title: '', company: '', location: '', startDate: '', endDate: '', bullets: [] })}
+        renderItem={(role, update) => (
+          <>
+            <div className="grid gap-2 sm:grid-cols-2">
+              <TextInput label="Title" value={role.title} onChange={(title) => update({ ...role, title })} />
+              <TextInput label="Company" value={role.company} onChange={(company) => update({ ...role, company })} />
+              <TextInput label="Location" value={role.location} onChange={(location) => update({ ...role, location })} />
+              <div className="grid grid-cols-2 gap-2">
+                <TextInput
+                  label="Start (YYYY-MM)"
+                  value={role.startDate}
+                  onChange={(startDate) => update({ ...role, startDate })}
+                />
+                <TextInput
+                  label="End (YYYY-MM or Present)"
+                  value={role.endDate}
+                  onChange={(endDate) => update({ ...role, endDate })}
+                />
+              </div>
+            </div>
+            <ListTextArea
+              label="Bullets (one per line)"
+              rows={5}
+              value={role.bullets}
+              onChange={(bullets) => update({ ...role, bullets })}
+            />
+          </>
+        )}
+      />
+
+      <Repeatable
+        title="Education"
+        items={profile.education}
+        onChange={(education) => setProfile({ ...profile, education })}
+        createItem={() => ({ institution: '', qualification: '', startDate: '', endDate: '', details: '' })}
+        renderItem={(entry, update) => (
+          <div className="grid gap-2 sm:grid-cols-2">
+            <TextInput
+              label="Institution"
+              value={entry.institution}
+              onChange={(institution) => update({ ...entry, institution })}
+            />
+            <TextInput
+              label="Qualification"
+              value={entry.qualification}
+              onChange={(qualification) => update({ ...entry, qualification })}
+            />
+            <TextInput label="Start" value={entry.startDate} onChange={(startDate) => update({ ...entry, startDate })} />
+            <TextInput label="End" value={entry.endDate} onChange={(endDate) => update({ ...entry, endDate })} />
+            <TextInput label="Details" value={entry.details} onChange={(details) => update({ ...entry, details })} />
+          </div>
+        )}
+      />
+
+      <Repeatable
+        title="Projects"
+        items={profile.projects}
+        onChange={(projects) => setProfile({ ...profile, projects })}
+        createItem={() => ({ name: '', description: '', technologies: [] })}
+        renderItem={(project, update) => (
+          <>
+            <TextInput label="Name" value={project.name} onChange={(name) => update({ ...project, name })} />
+            <TextArea
+              label="Description"
+              rows={3}
+              value={project.description}
+              onChange={(description) => update({ ...project, description })}
+            />
+            <ListTextArea
+              label="Technologies (comma-separated)"
+              separator="commas"
+              rows={1}
+              value={project.technologies}
+              onChange={(technologies) => update({ ...project, technologies })}
+            />
+          </>
+        )}
+      />
+
+      <ListTextArea
+        label="Certifications (one per line)"
+        value={profile.certifications}
+        onChange={(certifications) => setProfile({ ...profile, certifications })}
+      />
+
+      <div className="flex items-center gap-3">
+        <button className={primaryButton} disabled={save.isPending}>
+          {save.isPending ? 'Saving…' : 'Save profile'}
+        </button>
+        {save.isSuccess && <span className="text-sm text-green-700">Saved</span>}
+      </div>
+      {save.isError && <ErrorText error={save.error} />}
+    </form>
+  )
+}
