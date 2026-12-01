@@ -54,6 +54,7 @@ dotnet run .claude/skills/verify-leavenow/scripts/drive.cs -- <journey> [runId]
 | `shell` | [app-shell](features/app-shell.md) | App loads, header shows `API: ok`, each nav link routes and becomes `aria-current="page"` |
 | `hangfire` | [background-jobs](features/background-jobs.md) | Dashboard reachable through the web app; servers `general` and `browser` registered; `browser` has exactly 1 worker |
 | `jobs` | [jobs](features/jobs.md) | Saving preferences and a search, then **Scan now**, lists the 3 fixture LinkedIn jobs: Acme Screened, Globex rejected as a skipped company, Initech rejected for low salary; the Rejected filter shows only those two |
+| `sites` | [job-sites](features/job-sites.md) | Settings shows JobStreet paused by the fixture CAPTCHA and LinkedIn active with a last-scan time; **Resume** makes JobStreet active, also after a reload |
 
 Exit code 0 = PASS. The first run restores `Microsoft.Playwright` and takes ~1 minute.
 
