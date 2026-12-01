@@ -8,8 +8,11 @@ using Microsoft.Extensions.DependencyInjection.Extensions;
 
 namespace LeaveNow.Api.Tests;
 
-/// <summary>The real API on its own fresh Postgres database and temp folder, with the resume parser faked.</summary>
-public sealed class ApiFactory : WebApplicationFactory<Program>
+/// <summary>
+/// The real API on its own fresh Postgres database and temp folder, with the resume parser faked and automatic scans
+/// off (a scan starting on its own would race the test). <paramref name="settings"/> overrides configuration keys.
+/// </summary>
+public sealed class ApiFactory(IReadOnlyDictionary<string, string?>? settings = null) : WebApplicationFactory<Program>
 {
     private readonly string _connectionString = TestPostgres.CreateDatabase();
 
@@ -21,6 +24,12 @@ public sealed class ApiFactory : WebApplicationFactory<Program>
     {
         builder.UseSetting("ConnectionStrings:LeaveNow", _connectionString);
         builder.UseSetting("Storage:DataDirectory", DataDirectory);
+        builder.UseSetting("Discovery:AutoScan", "false");
+        foreach (var (key, value) in settings ?? new Dictionary<string, string?>())
+        {
+            builder.UseSetting(key, value);
+        }
+
         builder.ConfigureServices(services =>
         {
             services.RemoveAll<IResumeParser>();
