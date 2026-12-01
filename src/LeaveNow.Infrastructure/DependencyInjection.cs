@@ -2,6 +2,7 @@ using LeaveNow.Core.Discovery;
 using LeaveNow.Core.Profiles;
 using LeaveNow.Core.Sites;
 using LeaveNow.Infrastructure.Browser;
+using LeaveNow.Infrastructure.Capture;
 using LeaveNow.Infrastructure.Claude;
 using LeaveNow.Infrastructure.Discovery;
 using LeaveNow.Infrastructure.Options;
@@ -28,6 +29,7 @@ public static class DependencyInjection
         services.Configure<StorageOptions>(configuration.GetSection(StorageOptions.Section));
         services.Configure<BrowserOptions>(configuration.GetSection(BrowserOptions.Section));
         services.Configure<DiscoveryOptions>(configuration.GetSection(DiscoveryOptions.Section));
+        services.Configure<CaptureOptions>(configuration.GetSection(CaptureOptions.Section));
 
         services.AddSingleton(TimeProvider.System);
         services.AddSingleton<IClaudeJsonClient, AnthropicJsonClient>();
@@ -50,6 +52,8 @@ public static class DependencyInjection
         services.AddScoped<DiscoveryRunner>();
         services.AddScoped<DiscoveryJobs>();
         services.AddScoped<BrowserJobs>();
+        services.AddSingleton<CaptureStore>();
+        services.AddScoped<CaptureJobs>();
 
         // Free for individuals and companies under USD 1M revenue: https://www.questpdf.com/license/
         QuestPDF.Settings.License = LicenseType.Community;
