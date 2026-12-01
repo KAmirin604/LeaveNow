@@ -1,5 +1,8 @@
+using LeaveNow.Core.Profiles;
+using LeaveNow.Infrastructure.Claude;
 using LeaveNow.Infrastructure.Options;
 using LeaveNow.Infrastructure.Persistence;
+using LeaveNow.Infrastructure.Resumes;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
@@ -17,6 +20,12 @@ public static class DependencyInjection
         services.Configure<ClaudeOptions>(configuration.GetSection(ClaudeOptions.Section));
         services.Configure<TelegramOptions>(configuration.GetSection(TelegramOptions.Section));
         services.Configure<PipelineOptions>(configuration.GetSection(PipelineOptions.Section));
+        services.Configure<StorageOptions>(configuration.GetSection(StorageOptions.Section));
+
+        services.AddSingleton(TimeProvider.System);
+        services.AddSingleton<IClaudeJsonClient, AnthropicJsonClient>();
+        services.AddSingleton<IResumeParser, ClaudeResumeParser>();
+        services.AddSingleton<ResumeFileStore>();
 
         // Free for individuals and companies under USD 1M revenue: https://www.questpdf.com/license/
         QuestPDF.Settings.License = LicenseType.Community;
