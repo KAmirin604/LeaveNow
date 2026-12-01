@@ -1,3 +1,4 @@
+using LeaveNow.Core.Screening;
 using LeaveNow.Core.Sites;
 
 namespace LeaveNow.Core.Jobs;
@@ -69,5 +70,17 @@ public class JobPosting
     {
         MoveTo(JobStatus.Rejected);
         RejectReason = reason;
+    }
+
+    public void ApplyScreening(ScreeningResult result)
+    {
+        if (result is ScreeningResult.Rejected rejected)
+        {
+            Reject(rejected.Reason);
+        }
+        else
+        {
+            MoveTo(JobStatus.Screened);
+        }
     }
 }

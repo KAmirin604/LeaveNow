@@ -1,4 +1,5 @@
 using LeaveNow.Core.Jobs;
+using LeaveNow.Core.Screening;
 using LeaveNow.Core.Sites;
 
 namespace LeaveNow.Core.Tests.Jobs;
@@ -99,5 +100,27 @@ public class JobPostingTests
 
         Assert.Throws<InvalidOperationException>(() => job.Reject("Banned keyword: Mandarin"));
         Assert.Null(job.RejectReason);
+    }
+
+    [Fact]
+    public void A_passing_screen_moves_the_job_to_screened()
+    {
+        var job = Discovered();
+
+        job.ApplyScreening(ScreeningResult.Pass);
+
+        Assert.Equal(JobStatus.Screened, job.Status);
+        Assert.Null(job.RejectReason);
+    }
+
+    [Fact]
+    public void A_failing_screen_rejects_the_job_with_its_reason()
+    {
+        var job = Discovered();
+
+        job.ApplyScreening(new ScreeningResult.Rejected(RejectionRule.BannedKeyword, "Banned keyword: Mandarin"));
+
+        Assert.Equal(JobStatus.Rejected, job.Status);
+        Assert.Equal("Banned keyword: Mandarin", job.RejectReason);
     }
 }
