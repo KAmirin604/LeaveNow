@@ -5,13 +5,15 @@ description: Launch an isolated LeaveNow instance (ASP.NET Core API + React/Vite
 
 # Verify LeaveNow
 
-LeaveNow is a single-user job-search app. The user touches a **React web app** (primary surface, http://localhost:5173 in dev) backed by an **ASP.NET Core API** with a **Hangfire dashboard**. This skill starts a separate copy of both on its own ports and its own data folder, drives it with Playwright, and keeps the evidence.
+LeaveNow is a single-user job-search app. The user touches a **React web app** (primary surface, http://localhost:5173 in dev) backed by an **ASP.NET Core API** with a **Hangfire dashboard**. This skill starts a separate copy of both on its own ports, its own PostgreSQL database and its own data folder, drives it with Playwright, and keeps the evidence.
+
+**Prerequisite:** the compose Postgres must be running (`docker compose up -d` from the repo root; Docker Desktop must be up). Every run creates its database there.
 
 All commands run from the repo root in PowerShell (Windows). Scripts live in `.claude/skills/verify-leavenow/scripts/`.
 
 ## Isolation
 
-Each run lives in `.verify/<runId>/` (git-ignored) and uses ports **5372** (API) and **5373** (web). The user's own dev instance (ports 5272/5173, data in `src/LeaveNow.Api/data/`) is never touched, so you can verify while the user has the app open. Only one verification run can use the default ports at a time; `launch.ps1` refuses if a port is taken. For a second simultaneous run pass `-ApiPort`/`-WebPort` and the `runId` to every later script.
+Each run lives in `.verify/<runId>/` (git-ignored), uses database `leavenow_verify_<runId>` (dashes become underscores) on the compose Postgres, and uses ports **5372** (API) and **5373** (web). The user's own dev instance (ports 5272/5173, database `leavenow`, files in `src/LeaveNow.Api/data/`) is never touched, so you can verify while the user has the app open. Only one verification run can use the default ports at a time; `launch.ps1` refuses if a port is taken. For a second simultaneous run pass `-ApiPort`/`-WebPort` and the `runId` to every later script.
 
 The API runs in `Development`, so it reads the user's .NET user-secrets (e.g. `Claude:ApiKey`). Anything that calls Claude uses the user's real key and costs money; journeys in this skill don't.
 
@@ -21,7 +23,7 @@ The API runs in `Development`, so it reads the user's .NET user-secrets (e.g. `C
 powershell -NoProfile -ExecutionPolicy Bypass -File .claude/skills/verify-leavenow/scripts/launch.ps1
 ```
 
-It builds the API, then starts `LeaveNow.Api.dll` and Vite, each inside a hidden `cmd.exe` that writes its logs. It points the API's databases and `Storage:DataDirectory` at `.verify/<runId>/data/`, and points Vite's proxy at the run's API via `LEAVENOW_API_URL`. The API applies EF migrations before it listens, so the database starts empty and migrated.
+It checks Postgres with `pg_isready`, creates the run's database (and records it in `run.json` straight away, so cleanup can drop it even if launch fails later), builds the API, then starts `LeaveNow.Api.dll` and Vite, each inside a hidden `cmd.exe` that writes its logs. It points `ConnectionStrings:LeaveNow` (EF Core, plus Hangfire in the `hangfire` schema) at the run's database, `Storage:DataDirectory` at `.verify/<runId>/data/`, and Vite's proxy at the run's API via `LEAVENOW_API_URL`. The API applies EF migrations before it listens, so the database starts empty and migrated.
 
 The servers are started through the Windows shell so they don't inherit the caller's output pipe. That's why it's safe to call `launch.ps1` from Bash or pipe its output: it returns as soon as the app is ready. Don't change it back to `Start-Process -RedirectStandardOutput`; with that, a piped caller hangs until the servers exit.
 
@@ -37,7 +39,7 @@ Run first whenever anything looks off. Read-only, exit 0 = worth driving:
 powershell -NoProfile -ExecutionPolicy Bypass -File .claude/skills/verify-leavenow/scripts/doctor.ps1
 ```
 
-Checks: both recorded PIDs are alive and are `dotnet`/`node`; each port is owned by its recorded PID; health through the proxy is `ok/ok`; the run's own `leavenow.db` exists. Pass `-RunId <id>` for a run other than the current one.
+Checks: both recorded PIDs are alive and are `dotnet`/`node`; each port is owned by its recorded PID; health through the proxy is `ok/ok`; the compose Postgres answers `pg_isready`; the run's own database exists and has Hangfire tables in its `hangfire` schema. Pass `-RunId <id>` for a run other than the current one.
 
 ## Drive
 
@@ -73,8 +75,8 @@ Each journey writes `.verify/<runId>/evidence/<HHmmss>-<journey>/`:
 Proof standards:
 - Drive the real user path: click the nav link, upload through the file input, press the Save button. Don't call internal setters, seed the DB by hand, or hit test-only endpoints to make a journey pass.
 - Capture the action **and** the resulting state: screenshot after each step, and assert the end state (URL, `aria-current`, saved values after a reload).
-- Check side effects too: rows in `.verify/<runId>/data/leavenow.db`, files under `.verify/<runId>/data/` (e.g. `resumes/original.pdf`), jobs in the Hangfire dashboard.
-- Mocks only at a real production boundary. Journeys run against the real API and real SQLite. Claude, Telegram, LinkedIn and JobStreet are the external boundaries.
+- Check side effects too: rows in the run's database (`docker compose exec -T postgres psql -U leavenow -d <database from run.json> -c 'SELECT * FROM "Profiles"'`), files under `.verify/<runId>/data/` (e.g. `resumes/original.pdf`), jobs in the Hangfire dashboard.
+- Mocks only at a real production boundary. Journeys run against the real API and real PostgreSQL. Claude, Telegram, LinkedIn and JobStreet are the external boundaries.
 - A "dry run" mode (planned for applying) must be verified by observation: confirm no submit request left the browser, not just that the flag was set.
 
 When you report, quote the `RESULT` line and link the evidence folder.
@@ -85,7 +87,7 @@ When you report, quote the `RESULT` line and link the evidence folder.
 powershell -NoProfile -ExecutionPolicy Bypass -File .claude/skills/verify-leavenow/scripts/cleanup.ps1
 ```
 
-Stops only the two PIDs in `run.json` (and only if they're still `dotnet`/`node`), deletes `.verify/<runId>/data/`, clears `current.txt`. **Keeps** `evidence/`, logs and `run.json`. Run it after every run, including failed ones. Never `Stop-Process -Name dotnet` or `node`: the user's own dev servers use the same executables.
+Stops only the two PIDs in `run.json` (and only if they're still `dotnet`/`node`), drops the run's database (`DROP DATABASE ... WITH (FORCE)`), deletes `.verify/<runId>/data/`, clears `current.txt`. **Keeps** `evidence/`, logs and `run.json`. Run it after every run, including failed ones. Never `Stop-Process -Name dotnet` or `node`: the user's own dev servers use the same executables.
 
 Old evidence can be deleted by hand: `Remove-Item -Recurse .verify\<runId>`.
 

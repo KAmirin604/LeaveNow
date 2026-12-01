@@ -1,25 +1,16 @@
 using LeaveNow.Core.Jobs;
 using LeaveNow.Infrastructure.Persistence;
-using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
 
 namespace LeaveNow.Infrastructure.Tests.Persistence;
 
 public sealed class LeaveNowDbContextTests : IDisposable
 {
-    private readonly SqliteConnection _connection = new("Data Source=:memory:");
+    private readonly TestDb _db = new();
 
-    public LeaveNowDbContextTests() => _connection.Open();
+    public void Dispose() => _db.Dispose();
 
-    public void Dispose() => _connection.Dispose();
-
-    private LeaveNowDbContext CreateContext()
-    {
-        var context = new LeaveNowDbContext(
-            new DbContextOptionsBuilder<LeaveNowDbContext>().UseSqlite(_connection).Options);
-        context.Database.Migrate();
-        return context;
-    }
+    private LeaveNowDbContext CreateContext() => _db.Create();
 
     private static JobPosting Job(JobSource source, string externalId) => new()
     {

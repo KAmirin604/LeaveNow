@@ -39,8 +39,15 @@ try {
     Check 'health via web proxy' $false $_.Exception.Message
 }
 
-$runDb = Join-Path $run.dataDir 'leavenow.db'
-Check 'isolated database' (Test-Path $runDb) $runDb
+$compose = Join-Path $repo 'docker-compose.yml'
+$ready = docker compose -f $compose exec -T postgres pg_isready -U leavenow -d leavenow
+Check 'postgres' ($LASTEXITCODE -eq 0) "$ready"
+
+$exists = docker compose -f $compose exec -T postgres psql -U leavenow -d leavenow -tAc "SELECT 1 FROM pg_database WHERE datname = '$($run.database)'"
+Check 'isolated database' ("$exists".Trim() -eq '1') $run.database
+
+$hangfireTables = "$(docker compose -f $compose exec -T postgres psql -U leavenow -d $run.database -tAc "SELECT count(*) FROM information_schema.tables WHERE table_schema = 'hangfire'")".Trim()
+Check 'hangfire schema in run database' ($hangfireTables -match '^[1-9]\d*$') "$hangfireTables tables"
 
 if ($failed) { exit 1 }
 Write-Host "OK runId=$RunId web=$($run.webUrl)"

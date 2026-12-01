@@ -1,6 +1,6 @@
 <#
 .SYNOPSIS
-Stops the processes a verification run started and deletes its data. Keeps evidence and logs.
+Stops the processes a verification run started, drops its database and deletes its files. Keeps evidence and logs.
 
 .DESCRIPTION
 Only kills the PIDs recorded in .verify/<runId>/run.json, and only if they are still the dotnet/node
@@ -34,7 +34,13 @@ foreach ($svc in @(@{ ProcessId = $run.apiPid; Exe = 'dotnet' }, @{ ProcessId = 
     }
 }
 
-# SQLite/Hangfire may hold file handles for a moment after the process exits.
+if ($run.database) {
+    $compose = Join-Path $repo 'docker-compose.yml'
+    docker compose -f $compose exec -T postgres psql -U leavenow -d leavenow -v ON_ERROR_STOP=1 -c "DROP DATABASE IF EXISTS $($run.database) WITH (FORCE)" | Out-Null
+    if ($LASTEXITCODE -eq 0) { Write-Host "Dropped database $($run.database)" } else { Write-Host "WARNING could not drop database $($run.database). Is the compose Postgres running?" }
+}
+
+# Files can stay locked for a moment after the process exits.
 for ($attempt = 1; $attempt -le 10 -and (Test-Path $run.dataDir); $attempt++) {
     Remove-Item -Recurse -Force $run.dataDir -ErrorAction SilentlyContinue
     if (Test-Path $run.dataDir) { Start-Sleep -Milliseconds 500 }

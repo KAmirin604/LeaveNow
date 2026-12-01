@@ -28,7 +28,7 @@ public class LeaveNowDbContext(DbContextOptions<LeaveNowDbContext> options) : Db
         modelBuilder.Entity<UserProfile>(profile =>
         {
             profile.Property(p => p.Id).ValueGeneratedNever();
-            profile.Property(p => p.Data).HasConversion(ProfileDataJson.Converter, ProfileDataJson.Comparer);
+            profile.Property(p => p.Data).HasConversion(ProfileDataJson.Converter, ProfileDataJson.Comparer).HasColumnType("jsonb");
         });
 
         modelBuilder.Entity<JobPreferences>(preferences =>
@@ -45,7 +45,11 @@ public class LeaveNowDbContext(DbContextOptions<LeaveNowDbContext> options) : Db
 
     protected override void ConfigureConventions(ModelConfigurationBuilder configurationBuilder)
     {
-        // SQLite has no native DateTimeOffset type; store as a number so ordering and filtering work in SQL.
-        configurationBuilder.Properties<DateTimeOffset>().HaveConversion<DateTimeOffsetToBinaryConverter>();
+        // Npgsql refuses non-UTC offsets for timestamptz, so normalize here instead of trusting every caller.
+        configurationBuilder.Properties<DateTimeOffset>().HaveConversion<UtcDateTimeOffsetConverter>();
     }
+
+    private sealed class UtcDateTimeOffsetConverter() : ValueConverter<DateTimeOffset, DateTimeOffset>(
+        value => value.ToUniversalTime(),
+        value => value);
 }

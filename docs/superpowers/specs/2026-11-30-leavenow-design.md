@@ -23,7 +23,7 @@ The user keeps the final say on every application. The user has accepted the ris
 | AI | Claude API: `claude-haiku-5-5` for quick screening, `claude-sonnet-5-5` for full scoring and tailoring |
 | Tailoring | Reword, reorder and select only, never inventing facts. Missing skills are reported in Telegram, never added to the resume |
 | Apply scope | In-site only: LinkedIn Easy Apply and JobStreet's own form. External company sites → `NeedsManual` (link + PDF sent to the user) |
-| Stack | .NET 10 (LTS), ASP.NET Core minimal APIs, EF Core + SQLite, Hangfire (SQLite storage), Microsoft.Playwright, Anthropic C# SDK, Telegram.Bot, QuestPDF, PdfPig; React + Vite + TypeScript, TanStack Query, React Router, Tailwind |
+| Stack | .NET 10 (LTS), ASP.NET Core minimal APIs, EF Core + PostgreSQL (Npgsql, Postgres 17 in Docker Desktop via `docker-compose.yml`), Hangfire (PostgreSQL storage, `hangfire` schema in the same database), Microsoft.Playwright, Anthropic C# SDK, Telegram.Bot, QuestPDF, PdfPig; React + Vite + TypeScript, TanStack Query, React Router, Tailwind |
 | Background jobs | Hangfire: queue `default` (several workers) for AI/Telegram/PDF; queue `browser` (**one** worker) for all Playwright work |
 
 Rejected alternatives: Python scraping worker (two runtimes, still needs custom apply logic); Chrome extension (no background scanning, can't act on a Telegram GO); Quartz.NET (built for schedules rather than event-driven queues; no built-in retries or dashboard).
@@ -80,7 +80,7 @@ Rules:
 
 ## 5. Data model
 
-SQLite file `data/leavenow.db` (relative to the API content root).
+PostgreSQL database `leavenow`, served by the `postgres` container in the repo's `docker-compose.yml` (loopback only, port 5433). One connection string, `ConnectionStrings:LeaveNow`, serves EF Core (`public` schema) and Hangfire (`hangfire` schema). Timestamps are `timestamptz` stored in UTC; the profile is one `jsonb` column; string lists are `text[]`. SQLite was dropped because `Hangfire.Storage.SQLite` crashed the test host intermittently.
 
 | Entity | Fields (main) | Notes |
 |---|---|---|

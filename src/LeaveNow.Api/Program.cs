@@ -1,6 +1,6 @@
 using System.Text.Json.Serialization;
 using Hangfire;
-using Hangfire.Storage.SQLite;
+using Hangfire.PostgreSql;
 using LeaveNow.Api.Endpoints;
 using LeaveNow.Api.Security;
 using LeaveNow.Infrastructure;
@@ -9,8 +9,6 @@ using LeaveNow.Infrastructure.Persistence;
 using Microsoft.EntityFrameworkCore;
 
 var builder = WebApplication.CreateBuilder(args);
-
-Directory.CreateDirectory(Path.Combine(builder.Environment.ContentRootPath, "data"));
 
 builder.Services.AddOpenApi();
 builder.Services.ConfigureHttpJsonOptions(options =>
@@ -22,7 +20,9 @@ builder.Services.PostConfigure<StorageOptions>(options =>
 builder.Services.AddHangfire(config => config
     .UseSimpleAssemblyNameTypeSerializer()
     .UseRecommendedSerializerSettings()
-    .UseSQLiteStorage(builder.Configuration.GetConnectionString("Hangfire")));
+    .UsePostgreSqlStorage(
+        options => options.UseNpgsqlConnection(builder.Configuration.GetConnectionString("LeaveNow")),
+        new PostgreSqlStorageOptions { SchemaName = "hangfire" }));
 
 // General work (scoring, tailoring, Telegram) runs on several workers.
 builder.Services.AddHangfireServer(options =>

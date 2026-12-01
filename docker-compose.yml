@@ -1,0 +1,24 @@
+name: leavenow
+
+services:
+  postgres:
+    image: postgres:17.6-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: leavenow
+      POSTGRES_PASSWORD: leavenow
+      POSTGRES_DB: leavenow
+    # Loopback only, so the fixed password is never reachable from the network.
+    # 5433 because another Postgres container on this PC already claims 5432.
+    ports:
+      - "127.0.0.1:5433:5432"
+    volumes:
+      - postgres-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U leavenow -d leavenow"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+volumes:
+  postgres-data:
