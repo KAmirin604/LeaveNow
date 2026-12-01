@@ -80,6 +80,12 @@ $env:ASPNETCORE_URLS = "http://localhost:$ApiPort"
 $env:ConnectionStrings__LeaveNow = "Host=127.0.0.1;Port=5433;Database=$database;Username=leavenow;Password=leavenow"
 $env:Storage__DataDirectory = $dataDir
 $env:LEAVENOW_API_URL = "http://localhost:$ApiPort"
+# Discovery reads the fixture sites instead of LinkedIn and JobStreet, scans only when a journey clicks Scan now,
+# and barely pauses between page loads.
+$env:Discovery__FixtureFile = (Resolve-Path (Join-Path $PSScriptRoot '..\fixtures\sites.json')).Path
+$env:Discovery__AutoScan = 'false'
+$env:Discovery__Policy__MinPageDelay = '00:00:00'
+$env:Discovery__Policy__MaxPageDelay = '00:00:01'
 
 # Each server starts inside cmd.exe through the Windows shell (Start-Process without -Redirect* uses ShellExecute).
 # That passes our environment but none of our handles. With handle inheritance, a server would hold the caller's output

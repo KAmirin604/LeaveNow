@@ -5,7 +5,8 @@ The Hangfire dashboard at `/hangfire` shows background servers, queued, failed a
 ## Sub-features
 
 - Servers page (`/hangfire/servers`): one row per server with Name, Workers, Queues, Started, Heartbeat.
-- Jobs, Retries, Recurring Jobs pages: empty until milestone 2 adds scanning.
+- Recurring Jobs: in the user's app, `discovery` (cron `*/15 * * * *`, calling `DiscoveryJobs.TickAsync`). Verification runs turn automatic scans off, so there it's absent.
+- Jobs: scans (`DiscoveryJobs.ScanNowAsync`), login windows (`BrowserJobs.OpenLoginAsync`) and page captures (`CaptureJobs.CaptureAsync`) all appear on the `browser` queue. Browser jobs never retry on their own.
 - Local-only: Hangfire's default authorization allows only requests from this PC.
 
 ## How to get to it (user POV)

@@ -15,7 +15,9 @@ export class ApiError extends Error {
 
 async function handle<T>(response: Response): Promise<T> {
   if (response.ok) {
-    return (response.status === 204 ? undefined : await response.json()) as T
+    // 202 Accepted and 204 No Content come back without a body.
+    const text = await response.text()
+    return (text ? JSON.parse(text) : undefined) as T
   }
   let problem: Problem = {}
   try {
