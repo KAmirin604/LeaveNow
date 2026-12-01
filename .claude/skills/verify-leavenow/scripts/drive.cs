@@ -5,13 +5,13 @@
 // Drives a running verification instance in headless Chrome and saves evidence.
 // Usage (from anywhere inside the repo):
 //   dotnet run .claude/skills/verify-leavenow/scripts/drive.cs -- <journey> [runId]
-// Journeys: shell, hangfire, jobs. Exit code 0 = PASS. Evidence: .verify/<runId>/evidence/<HHmmss>-<journey>/
+// Journeys: shell, hangfire, jobs, sites. Exit code 0 = PASS. Evidence: .verify/<runId>/evidence/<HHmmss>-<journey>/
 
 using System.Text.Json;
 using System.Text.RegularExpressions;
 using Microsoft.Playwright;
 
-var journeys = new[] { "shell", "hangfire", "jobs" };
+var journeys = new[] { "shell", "hangfire", "jobs", "sites" };
 var journey = args.FirstOrDefault() ?? throw new ArgumentException($"Pass a journey: {string.Join(", ", journeys)}.");
 
 var repo = FindRepo(Directory.GetCurrentDirectory());
@@ -37,6 +37,7 @@ try
         case "shell": await Shell(); break;
         case "hangfire": await Hangfire(); break;
         case "jobs": await Jobs(); break;
+        case "sites": await Sites(); break;
         default: throw new ArgumentException($"Unknown journey '{journey}'. Known: {string.Join(", ", journeys)}.");
     }
     Note("RESULT PASS");
@@ -142,6 +143,47 @@ async Task Jobs()
     await Assertions.Expect(rows.Filter(new() { HasText = "Acme Sdn Bhd" })).ToHaveCountAsync(0);
     Note("Status filter 'Rejected' shows only the two rejected jobs.");
     await Shot("rejected");
+}
+
+// Shows both sites in Settings, with JobStreet paused by the fixture CAPTCHA, and resumes it.
+async Task Sites()
+{
+    await page.GotoAsync(webUrl + "/settings");
+    var sites = page.GetByRole(AriaRole.Region, new() { Name = "Job sites" });
+    var linkedIn = sites.GetByRole(AriaRole.Listitem, new() { Name = "LinkedIn" });
+    var jobStreet = sites.GetByRole(AriaRole.Listitem, new() { Name = "JobStreet" });
+    await Assertions.Expect(jobStreet).ToBeVisibleAsync();
+
+    if (!(await jobStreet.InnerTextAsync()).Contains("Paused"))
+    {
+        Note("JobStreet isn't paused yet; scanning so the fixture CAPTCHA pauses it.");
+        await page.GotoAsync(webUrl);
+        await Assertions.Expect(page.GetByText("Loading…")).ToHaveCountAsync(0);
+        if (await page.GetByRole(AriaRole.Row).CountAsync() == 0)
+        {
+            await SetUpAndScan();
+        }
+        else
+        {
+            await ScanNow();
+        }
+
+        await page.GetByRole(AriaRole.Link, new() { Name = "Settings", Exact = true }).ClickAsync();
+    }
+
+    await Assertions.Expect(jobStreet).ToContainTextAsync("Paused: CAPTCHA", new() { Timeout = 90_000 });
+    await Assertions.Expect(linkedIn).ToContainTextAsync("Active");
+    await Assertions.Expect(linkedIn).ToContainTextAsync("Last scan");
+    Note($"Job sites after the scan:\n{await sites.InnerTextAsync()}");
+    await Shot("paused");
+
+    await jobStreet.GetByRole(AriaRole.Button, new() { Name = "Resume" }).ClickAsync();
+    await Assertions.Expect(jobStreet).ToContainTextAsync("Active");
+    await page.ReloadAsync();
+    await Assertions.Expect(jobStreet).ToContainTextAsync("Active");
+    await Assertions.Expect(jobStreet.GetByRole(AriaRole.Button, new() { Name = "Resume" })).ToHaveCountAsync(0);
+    Note("Clicked 'Resume' on JobStreet: it shows Active, also after a reload.");
+    await Shot("resumed");
 }
 
 async Task Shot(string name)

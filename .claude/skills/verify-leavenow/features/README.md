@@ -8,6 +8,7 @@ One file per user-facing feature. Each says what it is, how a user reaches it, h
 | API health | HTTP | (curl / `Invoke-RestMethod`) | [api-health.md](api-health.md) |
 | Background jobs dashboard | Web (Hangfire) | `hangfire` | [background-jobs.md](background-jobs.md) |
 | Jobs page and discovery | Web | `jobs` | [jobs.md](jobs.md) |
+| Job sites (login, pause, resume) | Web | `sites` | [job-sites.md](job-sites.md) |
 
 ## Built without a journey yet
 
