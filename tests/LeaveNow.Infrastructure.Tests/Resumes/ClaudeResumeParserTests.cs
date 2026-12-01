@@ -19,7 +19,8 @@ public class ClaudeResumeParserTests
           }],
           "education": [],
           "projects": [],
-          "certifications": []
+          "certifications": [],
+          "achievements": ["Represented Malaysia in League of Legends at the Asian Games"]
         }
         """;
 
@@ -38,6 +39,7 @@ public class ClaudeResumeParserTests
         var role = Assert.Single(profile.Roles);
         Assert.Equal("Present", role.EndDate);
         Assert.Equal(2, role.Bullets.Count);
+        Assert.Equal(["Represented Malaysia in League of Legends at the Asian Games"], profile.Achievements);
     }
 
     [Fact]

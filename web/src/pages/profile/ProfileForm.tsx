@@ -132,6 +132,12 @@ export function ProfileForm({
       />
 
       <ListTextArea
+        label="Achievements (one per line)"
+        value={profile.achievements}
+        onChange={(achievements) => setProfile({ ...profile, achievements })}
+      />
+
+      <ListTextArea
         label="Certifications (one per line)"
         value={profile.certifications}
         onChange={(certifications) => setProfile({ ...profile, certifications })}

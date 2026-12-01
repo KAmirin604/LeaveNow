@@ -15,6 +15,7 @@ public sealed record ProfileData
     public List<EducationEntry> Education { get; init; } = [];
     public List<ProjectEntry> Projects { get; init; } = [];
     public List<string> Certifications { get; init; } = [];
+    public List<string> Achievements { get; init; } = [];
 
     public ValidationErrors Validate()
     {
