@@ -48,6 +48,7 @@ public static class DependencyInjection
         services.AddSingleton<IRandom, SystemRandom>();
         services.AddSingleton<IDelay, TaskDelay>();
         services.AddScoped<DiscoveryRunner>();
+        services.AddScoped<DiscoveryJobs>();
 
         // Free for individuals and companies under USD 1M revenue: https://www.questpdf.com/license/
         QuestPDF.Settings.License = LicenseType.Community;

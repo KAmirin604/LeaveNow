@@ -62,7 +62,9 @@ The database lives in the Docker volume. Local files (uploaded resumes, the Chro
 Two Hangfire servers run in the API:
 
 - `general`: the `default` queue, with several workers, for scoring, tailoring and Telegram.
-- `browser`: the `browser` queue, with **one** worker, so only one Playwright job uses the Chrome profile at a time. Put every scrape and apply job on this queue.
+- `browser`: the `browser` queue, with **one** worker, so only one Playwright job uses the Chrome profile at a time. Scans, the login window and page captures run here. Every job class that drives the browser marks its methods `[Queue(BrowserQueue.Name)]` and `[AutomaticRetry(Attempts = 0)]`; `BrowserQueueTests` fails if one doesn't.
+
+Discovery is the recurring job `discovery`. It fires every 15 minutes and scans only when the next scan is due, 2 to 4 hours (at random) after the last one finished. **Scan now** on the Jobs page queues a scan at once. Set `"Discovery": { "AutoScan": false }` to stop automatic scans; startup then removes the recurring job. Pacing and pause limits live in `src/LeaveNow.Core/Discovery/DiscoveryPolicy.cs` and can be overridden under `Discovery:Policy`, for example `"MaxNewJobsPerSiteRun": 10`.
 
 ## API conventions
 

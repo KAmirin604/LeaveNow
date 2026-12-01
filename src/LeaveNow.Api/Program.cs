@@ -4,9 +4,12 @@ using Hangfire.PostgreSql;
 using LeaveNow.Api.Endpoints;
 using LeaveNow.Api.Security;
 using LeaveNow.Infrastructure;
+using LeaveNow.Infrastructure.Browser;
+using LeaveNow.Infrastructure.Discovery;
 using LeaveNow.Infrastructure.Options;
 using LeaveNow.Infrastructure.Persistence;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Options;
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -22,7 +25,14 @@ builder.Services.AddHangfire(config => config
     .UseRecommendedSerializerSettings()
     .UsePostgreSqlStorage(
         options => options.UseNpgsqlConnection(builder.Configuration.GetConnectionString("LeaveNow")),
-        new PostgreSqlStorageOptions { SchemaName = "hangfire" }));
+        new PostgreSqlStorageOptions
+        {
+            SchemaName = "hangfire",
+            // Workers wake on LISTEN/NOTIFY instead of polling every 15 s, so Scan now and the login window start at once.
+            EnableLongPolling = true,
+            // A scan can outlast the 30-minute invisibility timeout; keep the job claimed while it runs so no second worker takes it.
+            UseSlidingInvisibilityTimeout = true,
+        }));
 
 // General work (scoring, tailoring, Telegram) runs on several workers.
 builder.Services.AddHangfireServer(options =>
@@ -30,11 +40,11 @@ builder.Services.AddHangfireServer(options =>
     options.ServerName = "general";
     options.Queues = ["default"];
 });
-// Browser work (scraping, applying) shares one Chrome profile, so exactly one runs at a time.
+// Browser work (scanning, the login window, page captures) shares one Chrome profile, so exactly one runs at a time.
 builder.Services.AddHangfireServer(options =>
 {
     options.ServerName = "browser";
-    options.Queues = ["browser"];
+    options.Queues = [BrowserQueue.Name];
     options.WorkerCount = 1;
 });
 
@@ -44,6 +54,10 @@ using (var scope = app.Services.CreateScope())
 {
     scope.ServiceProvider.GetRequiredService<LeaveNowDbContext>().Database.Migrate();
 }
+
+DiscoveryJobs.Register(
+    app.Services.GetRequiredService<IRecurringJobManager>(),
+    app.Services.GetRequiredService<IOptions<DiscoveryOptions>>().Value.AutoScan);
 
 if (app.Environment.IsDevelopment())
 {
