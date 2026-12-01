@@ -17,6 +17,7 @@ public sealed class DiscoveryRunnerTests : IDisposable
     private readonly TestDb _db = new();
     private readonly TestClock _clock = new(new DateTimeOffset(2026, 12, 1, 9, 0, 0, TimeSpan.Zero));
     private readonly RecordingDelay _delay = new();
+    private readonly FakeBrowserSession _browser = new();
 
     public void Dispose() => _db.Dispose();
 
@@ -59,7 +60,7 @@ public sealed class DiscoveryRunnerTests : IDisposable
     {
         await using var db = _db.Create();
         var runner = new DiscoveryRunner(
-            db, sites, _delay, new FixedRandom(random), _clock,
+            db, sites, _browser, _delay, new FixedRandom(random), _clock,
             MsOptions.Create(new DiscoveryOptions { Policy = policy ?? new DiscoveryPolicy() }),
             NullLogger<DiscoveryRunner>.Instance);
         await runner.RunAsync(CancellationToken.None);
@@ -248,5 +249,118 @@ public sealed class DiscoveryRunnerTests : IDisposable
         var job = Assert.Single(await JobsAsync());
         Assert.Equal(JobStatus.Screened, job.Status);
         Assert.Equal(["https://jobs.example/1"], site.DetailsRequested);
+    }
+
+    private async Task<SiteState> StateAsync(JobSource source)
+    {
+        await using var db = _db.Create();
+        return await db.SiteStates.AsNoTracking().SingleAsync(s => s.Site == source);
+    }
+
+    [Fact]
+    public async Task A_captcha_pauses_the_site_for_24_hours_and_stops_scanning_it()
+    {
+        await AddSearchAsync();
+        await AddSearchAsync();
+        var site = new FixtureJobSite(JobSource.LinkedIn, new SiteFixture { SearchProblem = SiteProblem.Captcha });
+
+        await RunAsync([site]);
+
+        Assert.Equal([1], site.PagesRequested);
+        Assert.Equal(["LinkedIn-search"], _browser.DebugCaptures);
+        var state = await StateAsync(JobSource.LinkedIn);
+        Assert.Equal(SitePauseReason.Captcha, state.PauseReason);
+        Assert.Equal(_clock.Now.AddHours(24), state.PausedUntil);
+    }
+
+    [Fact]
+    public async Task The_login_page_pauses_the_site_until_the_user_resumes_it()
+    {
+        await AddSearchAsync();
+
+        await RunAsync([new FixtureJobSite(JobSource.JobStreet, new SiteFixture { SearchProblem = SiteProblem.LoggedOut })]);
+
+        var state = await StateAsync(JobSource.JobStreet);
+        Assert.Equal(SitePauseReason.LoggedOut, state.PauseReason);
+        Assert.Null(state.PausedUntil);
+    }
+
+    [Fact]
+    public async Task Three_failed_page_loads_in_a_row_pause_the_site()
+    {
+        await AddSearchAsync();
+        var site = new FixtureJobSite(JobSource.LinkedIn, new SiteFixture { Pages = [[Listing("1"), Listing("2"), Listing("3"), Listing("4")]] });
+
+        await RunAsync([site]);
+
+        var jobs = await JobsAsync();
+        Assert.Equal(["1", "2", "3"], jobs.Select(j => j.ExternalId));
+        Assert.All(jobs, job => Assert.Equal(JobStatus.Discovered, job.Status));
+        Assert.Equal(3, site.DetailsRequested.Count);
+        Assert.Equal(["LinkedIn-details", "LinkedIn-details", "LinkedIn-details"], _browser.DebugCaptures);
+        Assert.Equal(SitePauseReason.RepeatedFailures, (await StateAsync(JobSource.LinkedIn)).PauseReason);
+    }
+
+    [Fact]
+    public async Task A_paused_site_is_skipped_while_the_other_site_still_runs()
+    {
+        await AddSearchAsync();
+        await using (var db = _db.Create())
+        {
+            var linkedInState = await db.SiteStates.SingleAsync(s => s.Site == JobSource.LinkedIn);
+            linkedInState.RecordProblem(SiteProblem.Captcha, "Unusual activity", _clock.Now, new DiscoveryPolicy());
+            await db.SaveChangesAsync();
+        }
+
+        var linkedIn = Site(JobSource.LinkedIn, [[Listing("1")]]);
+        var jobStreet = Site(JobSource.JobStreet, [[Listing("2", title: "Data Engineer")]]);
+
+        await RunAsync([linkedIn, jobStreet]);
+
+        Assert.Empty(linkedIn.PagesRequested);
+        Assert.Equal(["2"], (await JobsAsync()).Select(j => j.ExternalId));
+    }
+
+    [Fact]
+    public async Task A_good_page_load_resets_the_failure_count()
+    {
+        await AddSearchAsync();
+        var good = Listing("2", title: "Frontend Developer");
+        var site = new FixtureJobSite(JobSource.LinkedIn, new SiteFixture
+        {
+            Pages = [[Listing("1"), good]],
+            Details = new() { [good.Url] = new JobDetails("Build UIs.", ApplyType.InSite) },
+        });
+
+        await RunAsync([site]);
+
+        var state = await StateAsync(JobSource.LinkedIn);
+        Assert.Equal(0, state.ConsecutiveFailures);
+        Assert.Null(state.LastError);
+        Assert.Null(state.PauseReason);
+    }
+
+    [Fact]
+    public async Task An_unexpected_error_counts_as_a_failed_page_load()
+    {
+        await AddSearchAsync();
+
+        await RunAsync([new BrokenJobSite()]);
+
+        var state = await StateAsync(JobSource.LinkedIn);
+        Assert.Equal(1, state.ConsecutiveFailures);
+        Assert.Equal("PageFailed: Timeout 30000ms exceeded.", state.LastError);
+        Assert.Null(state.PauseReason);
+    }
+
+    private sealed class BrokenJobSite : IJobSite
+    {
+        public JobSource Source => JobSource.LinkedIn;
+
+        public Task<SearchPage> SearchAsync(SavedSearch search, int pageNumber, CancellationToken cancellationToken) =>
+            throw new TimeoutException("Timeout 30000ms exceeded.");
+
+        public Task<JobDetails> GetDetailsAsync(string url, CancellationToken cancellationToken) =>
+            throw new TimeoutException("Timeout 30000ms exceeded.");
     }
 }
