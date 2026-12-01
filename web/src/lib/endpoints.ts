@@ -2,12 +2,17 @@ import { api, ApiError } from './api'
 import type {
   AnswerBankEntry,
   AnswerInput,
+  DiscoveryStatus,
   Health,
+  JobListItem,
   JobPreferences,
+  JobSource,
+  JobStatus,
   ProfileData,
   ProfileResponse,
   SavedSearch,
   SavedSearchInput,
+  SiteState,
 } from './types'
 
 export const getHealth = () => api.get<Health>('/api/health')
@@ -38,3 +43,13 @@ export const createAnswer = (input: AnswerInput) => api.send<AnswerBankEntry>('P
 export const updateAnswer = (id: number, input: AnswerInput) =>
   api.send<AnswerBankEntry>('PUT', `/api/answers/${id}`, input)
 export const deleteAnswer = (id: number) => api.send<void>('DELETE', `/api/answers/${id}`)
+
+export const getJobs = (status: JobStatus | '') =>
+  api.get<JobListItem[]>(status ? `/api/jobs?status=${status}` : '/api/jobs')
+
+export const getDiscovery = () => api.get<DiscoveryStatus>('/api/discovery')
+export const scanNow = () => api.send<void>('POST', '/api/discovery/scan')
+
+export const getSites = () => api.get<SiteState[]>('/api/sites')
+export const resumeSite = (site: JobSource) => api.send<SiteState>('POST', `/api/sites/${site}/resume`)
+export const openLoginWindow = (site: JobSource) => api.send<void>('POST', `/api/sites/${site}/login`)

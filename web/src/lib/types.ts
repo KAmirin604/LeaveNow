@@ -71,3 +71,55 @@ export type AnswerBankEntry = {
 export type AnswerInput = { question: string; answer: string }
 
 export type Health = { status: string; database: string }
+
+export type JobSource = 'LinkedIn' | 'JobStreet'
+
+export type JobStatus =
+  | 'Discovered'
+  | 'Rejected'
+  | 'Screened'
+  | 'BelowThreshold'
+  | 'Scored'
+  | 'Notified'
+  | 'Declined'
+  | 'Approved'
+  | 'Tailored'
+  | 'Applying'
+  | 'Applied'
+  | 'Failed'
+  | 'NeedsManual'
+
+export type JobListItem = {
+  id: number
+  source: JobSource
+  title: string
+  company: string
+  location: string | null
+  salaryText: string | null
+  postedAt: string | null
+  discoveredAt: string
+  status: JobStatus
+  rejectReason: string | null
+  url: string
+}
+
+export type DiscoveryStatus = {
+  autoScan: boolean
+  nextScanAt: string | null
+  lastStartedAt: string | null
+  lastFinishedAt: string | null
+}
+
+export type SitePauseReason = 'Captcha' | 'LoggedOut' | 'RepeatedFailures'
+
+export type SiteState = {
+  site: JobSource
+  displayName: string
+  isPaused: boolean
+  pauseReason: SitePauseReason | null
+  pausedUntil: string | null
+  consecutiveFailures: number
+  lastError: string | null
+  lastScanAt: string | null
+  dryRunOnly: boolean
+}

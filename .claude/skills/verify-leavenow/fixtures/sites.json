@@ -1,0 +1,44 @@
+{
+  "LinkedIn": {
+    "pages": [
+      [
+        {
+          "externalId": "fixture-li-1",
+          "title": "Backend Developer",
+          "company": "Acme Sdn Bhd",
+          "location": "Kuala Lumpur",
+          "url": "https://example.com/fixture/linkedin/1",
+          "salaryText": "RM 9,000 - 11,000 per month",
+          "postedAt": null
+        },
+        {
+          "externalId": "fixture-li-2",
+          "title": "Senior .NET Engineer",
+          "company": "Globex Berhad",
+          "location": "Petaling Jaya",
+          "url": "https://example.com/fixture/linkedin/2",
+          "salaryText": null,
+          "postedAt": null
+        },
+        {
+          "externalId": "fixture-li-3",
+          "title": "Junior Backend Developer",
+          "company": "Initech",
+          "location": "Penang",
+          "url": "https://example.com/fixture/linkedin/3",
+          "salaryText": "RM 3,000 - 4,000 per month",
+          "postedAt": null
+        }
+      ]
+    ],
+    "details": {
+      "https://example.com/fixture/linkedin/1": {
+        "description": "Build and run REST APIs in C# and .NET. At least 3 years of experience.",
+        "applyType": "InSite"
+      }
+    }
+  },
+  "JobStreet": {
+    "searchProblem": "Captcha"
+  }
+}

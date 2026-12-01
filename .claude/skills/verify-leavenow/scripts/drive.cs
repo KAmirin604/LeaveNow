@@ -5,13 +5,13 @@
 // Drives a running verification instance in headless Chrome and saves evidence.
 // Usage (from anywhere inside the repo):
 //   dotnet run .claude/skills/verify-leavenow/scripts/drive.cs -- <journey> [runId]
-// Journeys: shell, hangfire. Exit code 0 = PASS. Evidence: .verify/<runId>/evidence/<HHmmss>-<journey>/
+// Journeys: shell, hangfire, jobs. Exit code 0 = PASS. Evidence: .verify/<runId>/evidence/<HHmmss>-<journey>/
 
 using System.Text.Json;
 using System.Text.RegularExpressions;
 using Microsoft.Playwright;
 
-var journeys = new[] { "shell", "hangfire" };
+var journeys = new[] { "shell", "hangfire", "jobs" };
 var journey = args.FirstOrDefault() ?? throw new ArgumentException($"Pass a journey: {string.Join(", ", journeys)}.");
 
 var repo = FindRepo(Directory.GetCurrentDirectory());
@@ -36,6 +36,7 @@ try
     {
         case "shell": await Shell(); break;
         case "hangfire": await Hangfire(); break;
+        case "jobs": await Jobs(); break;
         default: throw new ArgumentException($"Unknown journey '{journey}'. Known: {string.Join(", ", journeys)}.");
     }
     Note("RESULT PASS");
@@ -92,6 +93,55 @@ async Task Hangfire()
     await Assertions.Expect(rows.Filter(new() { HasText = "BROWSER" }).Locator("td").Nth(1)).ToHaveTextAsync("1");
     Note($"Servers table (browser server has exactly 1 worker):\n{table}");
     await Shot("servers");
+}
+
+// Saves preferences and a saved search on Settings, then scans from the Jobs page. Discovery reads the fixture sites
+// that launch.ps1 configures, never LinkedIn or JobStreet.
+async Task SetUpAndScan()
+{
+    await page.GotoAsync(webUrl + "/settings");
+    await page.GetByLabel("Companies to skip (comma-separated)").FillAsync("Globex");
+    await page.GetByLabel("Minimum monthly salary").FillAsync("8000");
+    await page.GetByRole(AriaRole.Button, new() { Name = "Save preferences" }).ClickAsync();
+    await Assertions.Expect(page.GetByText("Saved", new() { Exact = true })).ToBeVisibleAsync();
+    Note("Preferences saved: skip Globex, minimum monthly salary 8000.");
+
+    await page.GetByLabel("Keywords").FillAsync("Backend developer");
+    await page.GetByRole(AriaRole.Button, new() { Name = "Add search" }).ClickAsync();
+    await Assertions.Expect(page.GetByText("Backend developer", new() { Exact = true }).First).ToBeVisibleAsync();
+    Note("Saved search 'Backend developer' added for LinkedIn and JobStreet.");
+    await Shot("settings");
+
+    await ScanNow();
+}
+
+async Task ScanNow()
+{
+    await page.GetByRole(AriaRole.Link, new() { Name = "Jobs", Exact = true }).ClickAsync();
+    await page.GetByRole(AriaRole.Button, new() { Name = "Scan now" }).ClickAsync();
+    await Assertions.Expect(page.GetByRole(AriaRole.Status)).ToContainTextAsync("Scan queued");
+    Note("Clicked 'Scan now': scan queued.");
+}
+
+// Scans the fixture sites and checks that screening stored the right status and reason for each job.
+async Task Jobs()
+{
+    await SetUpAndScan();
+
+    var rows = page.GetByRole(AriaRole.Row);
+    await Assertions.Expect(rows).ToHaveCountAsync(4, new() { Timeout = 90_000 });
+    await Assertions.Expect(page.GetByText("Last scan finished")).ToBeVisibleAsync(new() { Timeout = 90_000 });
+    await Assertions.Expect(rows.Filter(new() { HasText = "Acme Sdn Bhd" })).ToContainTextAsync("Screened");
+    await Assertions.Expect(rows.Filter(new() { HasText = "Globex Berhad" })).ToContainTextAsync("Excluded company: Globex");
+    await Assertions.Expect(rows.Filter(new() { HasText = "Initech" })).ToContainTextAsync("Salary below MYR 8,000/month");
+    Note($"Scan finished; header + 3 fixture jobs, screened as expected:\n{await page.GetByRole(AriaRole.Table).InnerTextAsync()}");
+    await Shot("jobs");
+
+    await page.GetByLabel("Status").SelectOptionAsync("Rejected");
+    await Assertions.Expect(rows).ToHaveCountAsync(3);
+    await Assertions.Expect(rows.Filter(new() { HasText = "Acme Sdn Bhd" })).ToHaveCountAsync(0);
+    Note("Status filter 'Rejected' shows only the two rejected jobs.");
+    await Shot("rejected");
 }
 
 async Task Shot(string name)
