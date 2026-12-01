@@ -3,12 +3,14 @@
 Starts an isolated LeaveNow instance (API + web) for verification and waits until it is usable.
 
 .DESCRIPTION
-Each run gets its own folder .verify/<runId>/ with:
-  data/      SQLite databases and files for this run only (deleted by cleanup.ps1)
+Each run gets its own database leavenow_verify_<runId> on the docker-compose Postgres (dropped by cleanup.ps1)
+and its own folder .verify/<runId>/ with:
+  data/      files for this run only, such as uploaded resumes (deleted by cleanup.ps1)
   evidence/  screenshots and journey logs (kept by cleanup.ps1)
   api.log, api.err.log, web.log, web.err.log
   run.json   PIDs, ports and paths, read by doctor.ps1, drive.cs and cleanup.ps1
-The user's own dev instance (ports 5272/5173, src/LeaveNow.Api/data) is never touched.
+The user's own dev instance (ports 5272/5173, database leavenow, src/LeaveNow.Api/data) is never touched.
+Needs the compose Postgres running: docker compose up -d
 
 .EXAMPLE
 powershell -NoProfile -ExecutionPolicy Bypass -File .claude/skills/verify-leavenow/scripts/launch.ps1
@@ -25,6 +27,8 @@ $runId = Get-Date -Format 'yyyyMMdd-HHmmss'
 $runDir = Join-Path $repo ".verify\$runId"
 $dataDir = Join-Path $runDir 'data'
 $evidenceDir = Join-Path $runDir 'evidence'
+$database = "leavenow_verify_$($runId -replace '-', '_')"
+$compose = Join-Path $repo 'docker-compose.yml'
 
 foreach ($port in $ApiPort, $WebPort) {
     if (Get-NetTCPConnection -LocalPort $port -State Listen -ErrorAction SilentlyContinue) {
@@ -32,7 +36,33 @@ foreach ($port in $ApiPort, $WebPort) {
     }
 }
 
+docker compose -f $compose exec -T postgres pg_isready -U leavenow -d leavenow | Out-Host
+if ($LASTEXITCODE -ne 0) { throw "Postgres is not reachable. Start it from the repo root with: docker compose up -d" }
+
 New-Item -ItemType Directory -Force -Path $dataDir, $evidenceDir | Out-Null
+
+docker compose -f $compose exec -T postgres psql -U leavenow -d leavenow -v ON_ERROR_STOP=1 -c "CREATE DATABASE $database" | Out-Host
+if ($LASTEXITCODE -ne 0) { throw "Could not create database $database." }
+
+# Recorded now, before anything else can fail, so cleanup.ps1 can always find and drop the database.
+$run = [ordered]@{
+    runId         = $runId
+    runDir        = $runDir
+    dataDir       = $dataDir
+    evidenceDir   = $evidenceDir
+    database      = $database
+    apiPid        = $null
+    webPid        = $null
+    apiWrapperPid = $null
+    webWrapperPid = $null
+    apiPort       = $ApiPort
+    webPort       = $WebPort
+    apiUrl        = "http://localhost:$ApiPort"
+    webUrl        = "http://localhost:$WebPort"
+}
+$runFile = Join-Path $runDir 'run.json'
+$run | ConvertTo-Json | Set-Content -Encoding UTF8 $runFile
+Set-Content -Encoding ASCII (Join-Path $repo '.verify\current.txt') $runId
 
 Write-Host "Building API..."
 dotnet build (Join-Path $repo 'src\LeaveNow.Api') -c Debug --nologo -v quiet | Out-Host
@@ -47,8 +77,7 @@ if (-not (Test-Path (Join-Path $repo 'web\node_modules'))) {
 # Servers inherit these environment variables. Configuration keys use __ for nesting.
 $env:ASPNETCORE_ENVIRONMENT = 'Development'
 $env:ASPNETCORE_URLS = "http://localhost:$ApiPort"
-$env:ConnectionStrings__LeaveNow = "Data Source=$dataDir\leavenow.db"
-$env:ConnectionStrings__Hangfire = "$dataDir\hangfire.db"
+$env:ConnectionStrings__LeaveNow = "Host=127.0.0.1;Port=5433;Database=$database;Username=leavenow;Password=leavenow"
 $env:Storage__DataDirectory = $dataDir
 $env:LEAVENOW_API_URL = "http://localhost:$ApiPort"
 
@@ -79,22 +108,11 @@ $api = Start-Server 'api' (Get-Command dotnet).Source "`"$apiDll`"" (Join-Path $
 $viteJs = Join-Path $repo 'web\node_modules\vite\bin\vite.js'
 $web = Start-Server 'web' (Get-Command node).Source "`"$viteJs`" --port $WebPort --strictPort" (Join-Path $repo 'web')
 
-$run = [ordered]@{
-    runId        = $runId
-    runDir       = $runDir
-    dataDir      = $dataDir
-    evidenceDir  = $evidenceDir
-    apiPid       = $api.Process.Id
-    webPid       = $web.Process.Id
-    apiWrapperPid = $api.WrapperId
-    webWrapperPid = $web.WrapperId
-    apiPort     = $ApiPort
-    webPort     = $WebPort
-    apiUrl      = "http://localhost:$ApiPort"
-    webUrl      = "http://localhost:$WebPort"
-}
-$run | ConvertTo-Json | Set-Content -Encoding UTF8 (Join-Path $runDir 'run.json')
-Set-Content -Encoding ASCII (Join-Path $repo '.verify\current.txt') $runId
+$run.apiPid = $api.Process.Id
+$run.webPid = $web.Process.Id
+$run.apiWrapperPid = $api.WrapperId
+$run.webWrapperPid = $web.WrapperId
+$run | ConvertTo-Json | Set-Content -Encoding UTF8 $runFile
 
 function Wait-Healthy([string]$url, [System.Diagnostics.Process]$process, [string]$log) {
     $deadline = (Get-Date).AddSeconds($TimeoutSeconds)

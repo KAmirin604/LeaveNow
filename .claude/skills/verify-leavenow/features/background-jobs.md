@@ -26,4 +26,4 @@ End state that proves it: `RESULT PASS`, the servers table copied into `journey.
 
 - Server names show upper-cased with the API's PID (`BROWSER:41460`), so match case-insensitively.
 - Right after launch the servers may take a second to register; `ToHaveCountAsync(2)` waits up to Playwright's default 5 s.
-- Hangfire stores its state in `.verify/<runId>/data/hangfire.db`, so each run starts with an empty dashboard.
+- Hangfire stores its state in the `hangfire` schema of the run's own database (`leavenow_verify_<runId>`), so each run starts with an empty dashboard.

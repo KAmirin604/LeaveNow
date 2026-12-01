@@ -7,10 +7,10 @@
   <ItemGroup>
     <PackageReference Include="Anthropic" Version="13.14.0" />
     <PackageReference Include="Hangfire.Core" Version="1.8.25" />
-    <PackageReference Include="Microsoft.EntityFrameworkCore.Sqlite" Version="10.0.15" />
     <PackageReference Include="Microsoft.Extensions.Options.ConfigurationExtensions" Version="10.0.15" />
     <PackageReference Include="Microsoft.Playwright" Version="1.65.1" />
     <PackageReference Include="Newtonsoft.Json" Version="13.0.4" />
+    <PackageReference Include="Npgsql.EntityFrameworkCore.PostgreSQL" Version="10.0.4" />
     <PackageReference Include="PdfPig" Version="0.1.16" />
     <PackageReference Include="QuestPDF" Version="2026.9.2" />
     <PackageReference Include="Telegram.Bot" Version="22.10.5" />

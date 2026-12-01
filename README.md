@@ -9,22 +9,29 @@ Finds jobs on LinkedIn and JobStreet that fit your resume and preferences, score
 | Path | What |
 |---|---|
 | `src/LeaveNow.Core` | Domain types (`JobPosting`, `JobStatus`, …). No dependencies. |
-| `src/LeaveNow.Infrastructure` | EF Core (SQLite), Playwright, Claude, Telegram, QuestPDF, PdfPig. |
+| `src/LeaveNow.Infrastructure` | EF Core (PostgreSQL), Playwright, Claude, Telegram, QuestPDF, PdfPig. |
 | `src/LeaveNow.Api` | ASP.NET Core host: minimal API endpoints + Hangfire. |
-| `tests/` | xUnit tests for Core and Infrastructure. |
+| `tests/` | xUnit tests for Core, Infrastructure and the API. |
 | `web/` | React + Vite + TypeScript, TanStack Query, Tailwind. |
+| `docker-compose.yml` | The PostgreSQL 17 database. |
 
 ## Prerequisites
 
 - .NET SDK 10 (pinned in `global.json`)
 - Node 20+
+- Docker Desktop, running
 
 ## First-time setup
 
 ```powershell
+docker compose up -d
 dotnet tool restore
 cd web; npm install; cd ..
 ```
+
+`docker compose up -d` starts PostgreSQL on `127.0.0.1:5433` (5433 because another Postgres container on this PC uses 5432) with a named volume, so data survives restarts. It restarts with Docker Desktop. The user, password and database are all `leavenow`. That fixed password is fine because the port is bound to loopback only and is unreachable from the network. Don't change the binding to `0.0.0.0` without changing the password.
+
+The API creates its tables (and Hangfire's, in the `hangfire` schema) on startup. To start over with an empty database: `docker compose down -v`, then `docker compose up -d`.
 
 Secrets live in .NET user-secrets, never in `appsettings.json`:
 
@@ -48,7 +55,7 @@ npm run dev --prefix web
 - API health: http://localhost:5272/api/health
 - Hangfire dashboard: http://localhost:5272/hangfire (only from this PC)
 
-Local data (SQLite databases, the Chrome login profile) goes in `src/LeaveNow.Api/data/`, which git ignores.
+The database lives in the Docker volume. Local files (uploaded resumes, the Chrome login profile) go in `src/LeaveNow.Api/data/`, which git ignores.
 
 ## Background jobs
 
@@ -70,3 +77,5 @@ Migrations are applied automatically when the API starts.
 ```powershell
 dotnet test LeaveNow.slnx
 ```
+
+Docker Desktop must be running. The tests start their own throwaway Postgres container (Testcontainers) and give each test a fresh database on it; they never touch the compose database.

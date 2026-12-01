@@ -1,6 +1,6 @@
 # API health
 
-`GET /api/health` returns `{"status":"ok","database":"ok"}` when the API is running and can open its SQLite database. The web app's header and every readiness check use it. Source: `src/LeaveNow.Api/Program.cs`.
+`GET /api/health` returns `{"status":"ok","database":"ok"}` when the API is running and can connect to its PostgreSQL database. The web app's header and every readiness check use it. Source: `src/LeaveNow.Api/Program.cs`.
 
 ## Sub-features
 
@@ -26,7 +26,9 @@ Directly against the run's API:
 Invoke-RestMethod http://localhost:5372/api/health
 ```
 
-End state that proves it: both return `status=ok database=ok`, and `.verify/<runId>/data/leavenow.db` exists (proving the run uses its own database, not `src/LeaveNow.Api/data/`).
+End state that proves it: both return `status=ok database=ok`, and `doctor.ps1` passes `isolated database` (the run's `leavenow_verify_<runId>` database exists, proving the run uses its own database, not the user's `leavenow`).
+
+If the compose Postgres is stopped, `database` is `unreachable` and the API fails at startup while applying migrations. Start it with `docker compose up -d`.
 
 ## Gotchas
 

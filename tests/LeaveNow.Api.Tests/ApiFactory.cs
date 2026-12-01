@@ -1,24 +1,25 @@
 using LeaveNow.Api.Security;
 using LeaveNow.Core.Profiles;
+using LeaveNow.Tests;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
-using Microsoft.Data.Sqlite;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 
 namespace LeaveNow.Api.Tests;
 
-/// <summary>The real API on a throwaway temp folder, with the resume parser faked.</summary>
+/// <summary>The real API on its own fresh Postgres database and temp folder, with the resume parser faked.</summary>
 public sealed class ApiFactory : WebApplicationFactory<Program>
 {
+    private readonly string _connectionString = TestPostgres.CreateDatabase();
+
     public string DataDirectory { get; } = Directory.CreateTempSubdirectory("leavenow-tests-").FullName;
 
     public FakeResumeParser ResumeParser { get; } = new();
 
     protected override void ConfigureWebHost(IWebHostBuilder builder)
     {
-        builder.UseSetting("ConnectionStrings:LeaveNow", $"Data Source={Path.Combine(DataDirectory, "leavenow.db")}");
-        builder.UseSetting("ConnectionStrings:Hangfire", Path.Combine(DataDirectory, "hangfire.db"));
+        builder.UseSetting("ConnectionStrings:LeaveNow", _connectionString);
         builder.UseSetting("Storage:DataDirectory", DataDirectory);
         builder.ConfigureServices(services =>
         {
@@ -38,14 +39,11 @@ public sealed class ApiFactory : WebApplicationFactory<Program>
     protected override void Dispose(bool disposing)
     {
         base.Dispose(disposing);
-        SqliteConnection.ClearAllPools();
-        try
+        // WebApplicationFactory runs this more than once per instance, so both steps must tolerate a second run.
+        TestPostgres.DropDatabase(_connectionString);
+        if (Directory.Exists(DataDirectory))
         {
             Directory.Delete(DataDirectory, recursive: true);
-        }
-        catch (IOException)
-        {
-            // Hangfire can hold its database file briefly after shutdown; the OS cleans the temp folder.
         }
     }
 }

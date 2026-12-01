@@ -15,7 +15,7 @@ public static class DependencyInjection
     public static IServiceCollection AddInfrastructure(this IServiceCollection services, IConfiguration configuration)
     {
         services.AddDbContext<LeaveNowDbContext>(options =>
-            options.UseSqlite(configuration.GetConnectionString("LeaveNow")));
+            options.UseNpgsql(configuration.GetConnectionString("LeaveNow")));
 
         services.Configure<ClaudeOptions>(configuration.GetSection(ClaudeOptions.Section));
         services.Configure<TelegramOptions>(configuration.GetSection(TelegramOptions.Section));
