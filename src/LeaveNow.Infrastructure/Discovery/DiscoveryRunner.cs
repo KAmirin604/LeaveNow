@@ -3,6 +3,7 @@ using LeaveNow.Core.Jobs;
 using LeaveNow.Core.Screening;
 using LeaveNow.Core.Settings;
 using LeaveNow.Core.Sites;
+using LeaveNow.Infrastructure.Browser;
 using LeaveNow.Infrastructure.Options;
 using LeaveNow.Infrastructure.Persistence;
 using Microsoft.EntityFrameworkCore;
@@ -12,13 +13,15 @@ using Microsoft.Extensions.Options;
 namespace LeaveNow.Infrastructure.Discovery;
 
 /// <summary>
-/// One discovery pass (design §4 steps 1-2). For each site: finish jobs a previous run left in Discovered, then read
-/// 1-3 result pages per enabled saved search, store new listings, read each listing and screen it. Every step is saved
-/// before the next page load, so after a crash or restart the next run carries on where this one stopped.
+/// One discovery pass (design §4 steps 1-2). For each site that isn't paused: finish jobs a previous run left in
+/// Discovered, then read 1-3 result pages per enabled saved search, store new listings, read each listing and screen
+/// it. Every step is saved before the next page load, so after a crash or restart the next run carries on where this
+/// one stopped. A failed page load is recorded on the site (design §7) and may pause it for the rest of the run.
 /// </summary>
 public sealed class DiscoveryRunner(
     LeaveNowDbContext db,
     IEnumerable<IJobSite> sites,
+    IBrowserSession browser,
     IDelay delay,
     IRandom random,
     TimeProvider clock,
@@ -37,8 +40,13 @@ public sealed class DiscoveryRunner(
         foreach (var site in sites)
         {
             var state = await db.SiteStates.SingleAsync(s => s.Site == site.Source, cancellationToken);
-            var scan = new SiteScan(site);
+            if (!state.TryBeginScan(clock.GetUtcNow()))
+            {
+                logger.LogInformation("{Site} is paused ({Reason}); skipping it", site.Source, state.PauseReason);
+                continue;
+            }
 
+            var scan = new SiteScan(site, state);
             await FinishPendingAsync(scan, preferences, cancellationToken);
             foreach (var search in searches.Where(s => s.Includes(site.Source)))
             {
@@ -59,6 +67,11 @@ public sealed class DiscoveryRunner(
             .ToListAsync(cancellationToken);
         foreach (var job in pending)
         {
+            if (IsPaused(scan))
+            {
+                return;
+            }
+
             await ScreenAsync(scan, job, preferences, cancellationToken);
         }
     }
@@ -66,12 +79,22 @@ public sealed class DiscoveryRunner(
     private async Task ScanSearchAsync(SiteScan scan, SavedSearch search, JobPreferences preferences, CancellationToken cancellationToken)
     {
         var pages = Policy.PagesToRead(random);
-        for (var pageNumber = 1; pageNumber <= pages && !CapReached(scan); pageNumber++)
+        for (var pageNumber = 1; pageNumber <= pages; pageNumber++)
         {
-            var page = await LoadAsync(() => scan.Site.SearchAsync(search, pageNumber, cancellationToken), cancellationToken);
+            if (IsPaused(scan) || CapReached(scan))
+            {
+                return;
+            }
+
+            var page = await LoadAsync(scan, "search", () => scan.Site.SearchAsync(search, pageNumber, cancellationToken), cancellationToken);
+            if (page is null)
+            {
+                return;
+            }
+
             foreach (var summary in page.Jobs)
             {
-                if (CapReached(scan))
+                if (IsPaused(scan) || CapReached(scan))
                 {
                     return;
                 }
@@ -107,7 +130,12 @@ public sealed class DiscoveryRunner(
                 return;
             }
 
-            var details = await LoadAsync(() => scan.Site.GetDetailsAsync(job.Url, cancellationToken), cancellationToken);
+            var details = await LoadAsync(scan, "details", () => scan.Site.GetDetailsAsync(job.Url, cancellationToken), cancellationToken);
+            if (details is null)
+            {
+                return;
+            }
+
             job.ApplyDetails(details, clock.GetUtcNow());
             await db.SaveChangesAsync(cancellationToken);
         }
@@ -116,8 +144,12 @@ public sealed class DiscoveryRunner(
         await db.SaveChangesAsync(cancellationToken);
     }
 
-    /// <summary>Every page load after the run's first waits a random, human-like pause.</summary>
-    private async Task<T> LoadAsync<T>(Func<Task<T>> load, CancellationToken cancellationToken)
+    /// <summary>
+    /// One page load, after a random, human-like pause (except the run's first). Returns null when the site reported a
+    /// problem; the problem is then saved on the site with a debug capture, and may pause it.
+    /// </summary>
+    private async Task<T?> LoadAsync<T>(SiteScan scan, string what, Func<Task<T>> load, CancellationToken cancellationToken)
+        where T : class
     {
         if (_anyPageLoaded)
         {
@@ -125,7 +157,21 @@ public sealed class DiscoveryRunner(
         }
 
         _anyPageLoaded = true;
-        return await load();
+        try
+        {
+            var result = await load();
+            scan.State.RecordSuccess();
+            return result;
+        }
+        catch (Exception exception) when (exception is not OperationCanceledException)
+        {
+            var problem = exception is SiteProblemException siteProblem ? siteProblem.Problem : SiteProblem.PageFailed;
+            var capture = await browser.SaveDebugCaptureAsync($"{scan.Site.Source}-{what}", cancellationToken);
+            scan.State.RecordProblem(problem, exception.Message, clock.GetUtcNow(), Policy);
+            await db.SaveChangesAsync(cancellationToken);
+            logger.LogWarning(exception, "{Site} {What} page failed ({Problem}); debug capture: {Capture}", scan.Site.Source, what, problem, capture ?? "none");
+            return null;
+        }
     }
 
     private Task<bool> IsKnownAsync(JobSource source, JobSummary summary, CancellationToken cancellationToken)
@@ -137,11 +183,14 @@ public sealed class DiscoveryRunner(
             cancellationToken);
     }
 
+    private bool IsPaused(SiteScan scan) => scan.State.IsPaused(clock.GetUtcNow());
+
     private bool CapReached(SiteScan scan) => scan.Added >= Policy.MaxNewJobsPerSiteRun;
 
-    private sealed class SiteScan(IJobSite site)
+    private sealed class SiteScan(IJobSite site, SiteState state)
     {
         public IJobSite Site => site;
+        public SiteState State => state;
         public int Added { get; set; }
     }
 }
