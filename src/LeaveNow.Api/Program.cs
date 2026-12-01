@@ -76,6 +76,9 @@ api.MapProfileEndpoints();
 api.MapPreferencesEndpoints();
 api.MapSavedSearchEndpoints();
 api.MapAnswerBankEndpoints();
+api.MapJobEndpoints();
+api.MapDiscoveryEndpoints();
+api.MapSiteEndpoints();
 
 app.Run();
 

@@ -1,3 +1,4 @@
+using Hangfire;
 using LeaveNow.Api.Security;
 using LeaveNow.Core.Profiles;
 using LeaveNow.Tests;
@@ -20,6 +21,8 @@ public sealed class ApiFactory(IReadOnlyDictionary<string, string?>? settings = 
 
     public FakeResumeParser ResumeParser { get; } = new();
 
+    public RecordingJobClient Jobs { get; } = new();
+
     protected override void ConfigureWebHost(IWebHostBuilder builder)
     {
         builder.UseSetting("ConnectionStrings:LeaveNow", _connectionString);
@@ -34,6 +37,8 @@ public sealed class ApiFactory(IReadOnlyDictionary<string, string?>? settings = 
         {
             services.RemoveAll<IResumeParser>();
             services.AddSingleton<IResumeParser>(ResumeParser);
+            services.RemoveAll<IBackgroundJobClient>();
+            services.AddSingleton<IBackgroundJobClient>(Jobs);
         });
     }
 
