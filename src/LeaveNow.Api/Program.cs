@@ -59,6 +59,9 @@ api.MapGet("/health", async (LeaveNowDbContext db) =>
     Results.Ok(new { status = "ok", database = await db.Database.CanConnectAsync() ? "ok" : "unreachable" }));
 
 api.MapProfileEndpoints();
+api.MapPreferencesEndpoints();
+api.MapSavedSearchEndpoints();
+api.MapAnswerBankEndpoints();
 
 app.Run();
 
