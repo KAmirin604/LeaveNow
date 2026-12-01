@@ -1,0 +1,103 @@
+using LeaveNow.Core.Profiles;
+using LeaveNow.Core.Settings;
+using Microsoft.EntityFrameworkCore;
+
+namespace LeaveNow.Infrastructure.Tests.Persistence;
+
+public sealed class ProfileAndSettingsPersistenceTests : IDisposable
+{
+    private readonly TestDb _db = new();
+
+    public void Dispose() => _db.Dispose();
+
+    [Fact]
+    public async Task Profile_data_round_trips_through_the_json_column()
+    {
+        await using (var db = _db.Create())
+        {
+            db.Profiles.Add(new UserProfile
+            {
+                Data = new ProfileData
+                {
+                    Contact = new ContactInfo { FullName = "Aisha Rahman" },
+                    Skills = ["C#", "React"],
+                    Roles = [new WorkRole { Title = "Engineer", Company = "Acme", Bullets = ["Built X", "Led Y"] }],
+                },
+                OriginalResumePath = @"C:\data\resumes\original.pdf",
+            });
+            await db.SaveChangesAsync();
+        }
+
+        await using var fresh = _db.Create();
+        var saved = await fresh.Profiles.SingleAsync();
+
+        Assert.Equal(UserProfile.SingletonId, saved.Id);
+        Assert.Equal("Aisha Rahman", saved.Data.Contact.FullName);
+        Assert.Equal(["C#", "React"], saved.Data.Skills);
+        Assert.Equal(["Built X", "Led Y"], saved.Data.Roles.Single().Bullets);
+        Assert.Equal(@"C:\data\resumes\original.pdf", saved.OriginalResumePath);
+    }
+
+    [Fact]
+    public async Task Replacing_profile_data_is_saved()
+    {
+        await using (var db = _db.Create())
+        {
+            db.Profiles.Add(new UserProfile { Data = new ProfileData { Summary = "Old" } });
+            await db.SaveChangesAsync();
+        }
+        await using (var db = _db.Create())
+        {
+            var profile = await db.Profiles.SingleAsync();
+            profile.Data = profile.Data with { Summary = "New" };
+            await db.SaveChangesAsync();
+        }
+
+        await using var fresh = _db.Create();
+        Assert.Equal("New", (await fresh.Profiles.SingleAsync()).Data.Summary);
+    }
+
+    [Fact]
+    public async Task Preferences_lists_round_trip()
+    {
+        await using (var db = _db.Create())
+        {
+            db.Preferences.Add(new JobPreferences { ExcludedCompanies = ["Acme"], BannedKeywords = ["Intern", "Unpaid"], AllowOnSite = false });
+            await db.SaveChangesAsync();
+        }
+
+        await using var fresh = _db.Create();
+        var saved = await fresh.Preferences.SingleAsync();
+
+        Assert.Equal(JobPreferences.SingletonId, saved.Id);
+        Assert.Equal(["Acme"], saved.ExcludedCompanies);
+        Assert.Equal(["Intern", "Unpaid"], saved.BannedKeywords);
+        Assert.False(saved.AllowOnSite);
+    }
+
+    [Fact]
+    public async Task Saved_searches_get_generated_ids()
+    {
+        await using var db = _db.Create();
+        db.SavedSearches.AddRange(new SavedSearch { Keywords = "React" }, new SavedSearch { Keywords = ".NET" });
+        await db.SaveChangesAsync();
+
+        Assert.Equal(2, await db.SavedSearches.Select(s => s.Id).Distinct().CountAsync());
+    }
+
+    [Fact]
+    public async Task Answer_bank_rejects_the_same_normalized_question_twice()
+    {
+        await using var db = _db.Create();
+        var first = new AnswerBankEntry { Answer = "1 month" };
+        first.SetQuestion("Notice period?");
+        var second = new AnswerBankEntry { Answer = "2 months" };
+        second.SetQuestion("notice period *");
+        db.AnswerBank.Add(first);
+        await db.SaveChangesAsync();
+
+        db.AnswerBank.Add(second);
+
+        await Assert.ThrowsAsync<DbUpdateException>(() => db.SaveChangesAsync());
+    }
+}
