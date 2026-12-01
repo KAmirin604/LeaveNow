@@ -72,6 +72,137 @@ namespace LeaveNow.Infrastructure.Persistence.Migrations
 
                     b.ToTable("Jobs");
                 });
+
+            modelBuilder.Entity("LeaveNow.Core.Profiles.UserProfile", b =>
+                {
+                    b.Property<int>("Id")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<string>("Data")
+                        .IsRequired()
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("OriginalResumePath")
+                        .HasColumnType("TEXT");
+
+                    b.Property<long>("UpdatedAt")
+                        .HasColumnType("INTEGER");
+
+                    b.HasKey("Id");
+
+                    b.ToTable("Profiles");
+                });
+
+            modelBuilder.Entity("LeaveNow.Core.Settings.AnswerBankEntry", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("INTEGER");
+
+                    b.Property<string>("Answer")
+                        .IsRequired()
+                        .HasColumnType("TEXT");
+
+                    b.Property<long>("CreatedAt")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<long?>("LastUsedAt")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<string>("NormalizedQuestion")
+                        .IsRequired()
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("Question")
+                        .IsRequired()
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("Source")
+                        .IsRequired()
+                        .HasColumnType("TEXT");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("NormalizedQuestion")
+                        .IsUnique();
+
+                    b.ToTable("AnswerBank");
+                });
+
+            modelBuilder.Entity("LeaveNow.Core.Settings.JobPreferences", b =>
+                {
+                    b.Property<int>("Id")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<bool>("AllowHybrid")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<bool>("AllowOnSite")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<bool>("AllowRemote")
+                        .HasColumnType("INTEGER");
+
+                    b.PrimitiveCollection<string>("BannedKeywords")
+                        .IsRequired()
+                        .HasColumnType("TEXT");
+
+                    b.PrimitiveCollection<string>("ExcludedCompanies")
+                        .IsRequired()
+                        .HasColumnType("TEXT");
+
+                    b.Property<int?>("ExpectedMonthlySalary")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<int?>("MaxYearsRequired")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<int?>("MinMonthlySalary")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<string>("NoticePeriod")
+                        .IsRequired()
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("SalaryCurrency")
+                        .IsRequired()
+                        .HasColumnType("TEXT");
+
+                    b.HasKey("Id");
+
+                    b.ToTable("Preferences");
+                });
+
+            modelBuilder.Entity("LeaveNow.Core.Settings.SavedSearch", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("INTEGER");
+
+                    b.Property<long>("CreatedAt")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<bool>("Enabled")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<bool>("IncludeJobStreet")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<bool>("IncludeLinkedIn")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<string>("Keywords")
+                        .IsRequired()
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("Location")
+                        .IsRequired()
+                        .HasColumnType("TEXT");
+
+                    b.HasKey("Id");
+
+                    b.ToTable("SavedSearches");
+                });
 #pragma warning restore 612, 618
         }
     }
