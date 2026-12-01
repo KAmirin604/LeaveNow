@@ -79,6 +79,10 @@ api.MapAnswerBankEndpoints();
 api.MapJobEndpoints();
 api.MapDiscoveryEndpoints();
 api.MapSiteEndpoints();
+if (app.Environment.IsDevelopment())
+{
+    api.MapCaptureEndpoints();
+}
 
 app.Run();
 

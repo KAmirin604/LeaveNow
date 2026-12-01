@@ -72,6 +72,27 @@ Discovery is the recurring job `discovery`. It fires every 15 minutes and scans 
 - JSON is camelCase; enums are strings.
 - Uploaded resumes are saved to `data/resumes/original.pdf` under the API folder.
 
+## Capturing pages for the site adapters
+
+Milestone 2b writes the LinkedIn and JobStreet readers from real pages. With the API running in Development (the `http` launch profile):
+
+1. On **Settings → Job sites**, click **Open login window** for the site, log in by hand, then close the window.
+2. Make sure your profile has your full name, email and phone. The scrubber removes them from captured pages. If a site shows your name differently from your resume, add that spelling too: `dotnet user-secrets set "Capture:ExtraTerms:0" "<name as the site shows it>" --project src/LeaveNow.Api`.
+3. Copy the page's address from your browser and run (in PowerShell):
+
+   ```powershell
+   $headers = @{ 'X-LeaveNow' = '1' }
+   $body = @{ site = 'LinkedIn'; kind = 'SearchResults'; url = '<page address>' } | ConvertTo-Json
+   Invoke-RestMethod -Method Post http://localhost:5272/api/dev/captures -Headers $headers -ContentType 'application/json' -Body $body
+   ```
+
+   `site` is `LinkedIn` or `JobStreet`; `kind` is `SearchResults`, `JobDetails` or `Other`. LeaveNow's Chrome window opens the page, waits 5 seconds, saves it and closes. Check the job under **Succeeded** in the Hangfire dashboard.
+4. Files land in `src/LeaveNow.Api/data/captures/` (git-ignored):
+   - `raw/<site>-<kind>-<UTC time>.html`, `.png`, `.json`: exactly what the browser showed. Never commit these.
+   - `scrubbed/<site>-<kind>-<UTC time>.html`, `.json`: scripts, form tokens, LinkedIn member IDs, email addresses, and your name, email and phone removed. Only these may be copied into `tests/`.
+5. Before copying a scrubbed file anywhere, open it in a text editor and search for your name, email and phone.
+6. If the Hangfire job fails with "Personal data survived scrubbing", the page holds your details in an encoded form. Only the raw copy exists; capture a different page instead.
+
 ## Database migrations
 
 ```powershell
