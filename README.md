@@ -2,7 +2,7 @@
 
 Finds jobs on LinkedIn and JobStreet that fit your resume and preferences, scores them with Claude, sends anything scoring 70 or more to Telegram, and on **GO** tailors your resume to that job and applies.
 
-> **Status:** Milestone 1 (profile & preferences) is done: upload your resume on the Profile page and set preferences, saved searches and saved answers on the Settings page. Discovery, scoring, Telegram, tailoring and applying come in later milestones (see `docs/superpowers/specs/2026-11-30-leavenow-design.md` §10).
+> **Status:** Milestones 1 (profile & preferences) and 2a (discovery foundation) are done. Set up your profile, preferences and saved searches, log in to LinkedIn and JobStreet in LeaveNow's own Chrome window, and scan from the Jobs page. The LinkedIn and JobStreet readers arrive in milestone 2b; until then a scan finds nothing. Scoring, Telegram, tailoring and applying come later (see `docs/superpowers/specs/2026-11-30-leavenow-design.md` §10).
 
 ## Layout
 
@@ -55,7 +55,7 @@ npm run dev --prefix web
 - API health: http://localhost:5272/api/health
 - Hangfire dashboard: http://localhost:5272/hangfire (only from this PC)
 
-The database lives in the Docker volume. Local files (uploaded resumes, the Chrome login profile) go in `src/LeaveNow.Api/data/`, which git ignores.
+The database lives in the Docker volume. Local files go in `src/LeaveNow.Api/data/`, which git ignores: uploaded resumes, LeaveNow's Chrome profile (`browser-profile/`), screenshots and HTML of failed page loads (`debug/`), and captured site pages (`captures/`).
 
 ## Background jobs
 
@@ -71,6 +71,14 @@ Discovery is the recurring job `discovery`. It fires every 15 minutes and scans 
 - Every non-GET request under `/api` must send the header `X-LeaveNow: 1` (the web app does this). This stops other websites open in your browser from changing your data.
 - JSON is camelCase; enums are strings.
 - Uploaded resumes are saved to `data/resumes/original.pdf` under the API folder.
+
+## Job discovery
+
+- **Log in once per site.** Settings → Job sites → **Open login window**. LeaveNow's own Chrome window opens (its profile is `data/browser-profile`, separate from your everyday Chrome). Log in by hand, then close the window. LeaveNow never sees, stores or types your password.
+- **Scans** run on their own every 2 to 4 hours while the API runs, or when you click **Scan now** on the Jobs page. A scan reads 1 to 3 result pages per enabled saved search, stores at most 15 new listings per site, skips listings it already has and reposts of jobs seen in the last 30 days, and pauses 5 to 15 seconds before each page load.
+- **Screening** needs no AI. It rejects jobs from companies you skip, jobs that mention a word you skip, jobs whose top salary is below your minimum (only when the listing shows a salary in your currency), and jobs asking for more years of experience than your maximum. The Jobs page shows each reason.
+- **Pauses.** A CAPTCHA or "unusual activity" page pauses that site for 24 hours. Its login page pauses it until you log in again and click **Resume**. Three failed page loads in a row pause it until you click **Resume**. LeaveNow never tries to get past a CAPTCHA. Each failed page load saves a screenshot and the page's HTML to `data/debug/`.
+- Until milestone 2b adds the LinkedIn and JobStreet readers, a scan finds nothing.
 
 ## Capturing pages for the site adapters
 
