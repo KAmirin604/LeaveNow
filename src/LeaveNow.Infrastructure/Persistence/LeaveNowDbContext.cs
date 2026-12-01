@@ -1,6 +1,8 @@
+using LeaveNow.Core.Discovery;
 using LeaveNow.Core.Jobs;
 using LeaveNow.Core.Profiles;
 using LeaveNow.Core.Settings;
+using LeaveNow.Core.Sites;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Storage.ValueConversion;
 
@@ -13,6 +15,8 @@ public class LeaveNowDbContext(DbContextOptions<LeaveNowDbContext> options) : Db
     public DbSet<JobPreferences> Preferences => Set<JobPreferences>();
     public DbSet<SavedSearch> SavedSearches => Set<SavedSearch>();
     public DbSet<AnswerBankEntry> AnswerBank => Set<AnswerBankEntry>();
+    public DbSet<SiteState> SiteStates => Set<SiteState>();
+    public DbSet<ScanSchedule> ScanSchedules => Set<ScanSchedule>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
@@ -20,9 +24,12 @@ public class LeaveNowDbContext(DbContextOptions<LeaveNowDbContext> options) : Db
         {
             job.HasIndex(j => new { j.Source, j.ExternalId }).IsUnique();
             job.HasIndex(j => j.Status);
+            job.HasIndex(j => j.DiscoveredAt);
+            job.HasIndex(j => new { j.DedupeKey, j.DiscoveredAt });
             job.Property(j => j.Source).HasConversion<string>();
             job.Property(j => j.Status).HasConversion<string>();
             job.Property(j => j.ApplyType).HasConversion<string>();
+            job.HasOne<SavedSearch>().WithMany().HasForeignKey(j => j.SavedSearchId).OnDelete(DeleteBehavior.SetNull);
         });
 
         modelBuilder.Entity<UserProfile>(profile =>
@@ -40,6 +47,20 @@ public class LeaveNowDbContext(DbContextOptions<LeaveNowDbContext> options) : Db
         {
             answer.HasIndex(a => a.NormalizedQuestion).IsUnique();
             answer.Property(a => a.Source).HasConversion<string>();
+        });
+
+        modelBuilder.Entity<SiteState>(site =>
+        {
+            site.HasKey(s => s.Site);
+            site.Property(s => s.Site).HasConversion<string>();
+            site.Property(s => s.PauseReason).HasConversion<string>();
+            site.HasData(new SiteState { Site = JobSource.LinkedIn }, new SiteState { Site = JobSource.JobStreet });
+        });
+
+        modelBuilder.Entity<ScanSchedule>(schedule =>
+        {
+            schedule.Property(s => s.Id).ValueGeneratedNever();
+            schedule.HasData(new ScanSchedule());
         });
     }
 

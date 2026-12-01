@@ -52,7 +52,7 @@ public sealed class LeaveNowDbContextTests : IDisposable
         await using (var db = CreateContext())
         {
             var job = Job(JobSource.JobStreet, "abc");
-            job.Status = JobStatus.Scored;
+            job.MoveTo(JobStatus.Screened);
             job.DiscoveredAt = discoveredAt;
             db.Jobs.Add(job);
             await db.SaveChangesAsync();
@@ -61,7 +61,7 @@ public sealed class LeaveNowDbContextTests : IDisposable
         await using var fresh = CreateContext();
         var saved = await fresh.Jobs.SingleAsync();
 
-        Assert.Equal(JobStatus.Scored, saved.Status);
+        Assert.Equal(JobStatus.Screened, saved.Status);
         Assert.Equal(discoveredAt, saved.DiscoveredAt);
     }
 }
