@@ -21,6 +21,8 @@
 
   <ItemGroup>
     <Compile Include="..\Shared\TestPostgres.cs" Link="TestPostgres.cs" />
+    <Compile Include="..\Shared\FixedRandom.cs" Link="FixedRandom.cs" />
+    <Compile Include="..\Shared\TestClock.cs" Link="TestClock.cs" />
   </ItemGroup>
 
   <ItemGroup>

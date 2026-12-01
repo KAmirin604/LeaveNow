@@ -1,0 +1,16 @@
+using Microsoft.Playwright;
+
+namespace LeaveNow.Infrastructure.Browser;
+
+/// <summary>LeaveNow's own Chrome window. Only use it from jobs on the browser queue (see <see cref="BrowserSession"/>).</summary>
+public interface IBrowserSession : IAsyncDisposable
+{
+    /// <summary>The page to drive. Starts Chrome on first use.</summary>
+    Task<IPage> PageAsync();
+
+    /// <summary>Saves the current page's HTML and a screenshot under data/debug. Returns the shared file path without extension, or null if no page is open.</summary>
+    Task<string?> SaveDebugCaptureAsync(string label, CancellationToken cancellationToken);
+
+    /// <summary>Opens <paramref name="loginUrl"/> for the user to log in by hand, and returns when they close the window or the timeout passes.</summary>
+    Task OpenLoginAsync(Uri loginUrl, CancellationToken cancellationToken);
+}
