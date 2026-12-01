@@ -1,7 +1,9 @@
+using LeaveNow.Core.Discovery;
 using LeaveNow.Core.Profiles;
 using LeaveNow.Core.Sites;
 using LeaveNow.Infrastructure.Browser;
 using LeaveNow.Infrastructure.Claude;
+using LeaveNow.Infrastructure.Discovery;
 using LeaveNow.Infrastructure.Options;
 using LeaveNow.Infrastructure.Persistence;
 using LeaveNow.Infrastructure.Resumes;
@@ -42,6 +44,10 @@ public static class DependencyInjection
                 services.AddSingleton<IJobSite>(site);
             }
         }
+
+        services.AddSingleton<IRandom, SystemRandom>();
+        services.AddSingleton<IDelay, TaskDelay>();
+        services.AddScoped<DiscoveryRunner>();
 
         // Free for individuals and companies under USD 1M revenue: https://www.questpdf.com/license/
         QuestPDF.Settings.License = LicenseType.Community;
