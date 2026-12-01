@@ -1,0 +1,72 @@
+export type ContactInfo = { fullName: string; email: string; phone: string; location: string; linkedInUrl: string }
+
+export type WorkRole = {
+  title: string
+  company: string
+  location: string
+  startDate: string
+  endDate: string
+  bullets: string[]
+}
+
+export type EducationEntry = {
+  institution: string
+  qualification: string
+  startDate: string
+  endDate: string
+  details: string
+}
+
+export type ProjectEntry = { name: string; description: string; technologies: string[] }
+
+export type ProfileData = {
+  contact: ContactInfo
+  summary: string
+  skills: string[]
+  roles: WorkRole[]
+  education: EducationEntry[]
+  projects: ProjectEntry[]
+  certifications: string[]
+}
+
+export type ProfileResponse = { data: ProfileData; hasResume: boolean; updatedAt: string }
+
+export type JobPreferences = {
+  id: number
+  excludedCompanies: string[]
+  bannedKeywords: string[]
+  salaryCurrency: string
+  minMonthlySalary: number | null
+  expectedMonthlySalary: number | null
+  maxYearsRequired: number | null
+  allowOnSite: boolean
+  allowHybrid: boolean
+  allowRemote: boolean
+  noticePeriod: string
+}
+
+export type SavedSearch = {
+  id: number
+  keywords: string
+  location: string
+  includeLinkedIn: boolean
+  includeJobStreet: boolean
+  enabled: boolean
+  createdAt: string
+}
+
+export type SavedSearchInput = Omit<SavedSearch, 'id' | 'createdAt'>
+
+export type AnswerBankEntry = {
+  id: number
+  question: string
+  normalizedQuestion: string
+  answer: string
+  source: 'Settings' | 'Telegram'
+  createdAt: string
+  lastUsedAt: string | null
+}
+
+export type AnswerInput = { question: string; answer: string }
+
+export type Health = { status: string; database: string }
