@@ -5,6 +5,7 @@
     <Project Path="src/LeaveNow.Infrastructure/LeaveNow.Infrastructure.csproj" />
   </Folder>
   <Folder Name="/tests/">
+    <Project Path="tests/LeaveNow.Api.Tests/LeaveNow.Api.Tests.csproj" />
     <Project Path="tests/LeaveNow.Core.Tests/LeaveNow.Core.Tests.csproj" />
     <Project Path="tests/LeaveNow.Infrastructure.Tests/LeaveNow.Infrastructure.Tests.csproj" />
   </Folder>
