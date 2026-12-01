@@ -1,3 +1,4 @@
+using LeaveNow.Core.Jobs;
 using LeaveNow.Core.Settings;
 
 namespace LeaveNow.Core.Tests.Settings;
@@ -35,5 +36,14 @@ public class SavedSearchTests
 
         Assert.Equal("React", search.Keywords);
         Assert.Equal("Penang", search.Location);
+    }
+
+    [Fact]
+    public void Includes_only_the_sites_it_is_set_to_search()
+    {
+        var search = new SavedSearch { Keywords = "React", IncludeLinkedIn = true, IncludeJobStreet = false };
+
+        Assert.True(search.Includes(JobSource.LinkedIn));
+        Assert.False(search.Includes(JobSource.JobStreet));
     }
 }

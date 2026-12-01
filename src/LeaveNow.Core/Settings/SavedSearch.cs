@@ -1,3 +1,4 @@
+using LeaveNow.Core.Jobs;
 using LeaveNow.Core.Validation;
 
 namespace LeaveNow.Core.Settings;
@@ -17,6 +18,13 @@ public class SavedSearch
         Keywords = Keywords.Trim();
         Location = Location.Trim();
     }
+
+    public bool Includes(JobSource site) => site switch
+    {
+        JobSource.LinkedIn => IncludeLinkedIn,
+        JobSource.JobStreet => IncludeJobStreet,
+        _ => false,
+    };
 
     public ValidationErrors Validate()
     {
