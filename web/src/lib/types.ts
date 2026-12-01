@@ -27,6 +27,7 @@ export type ProfileData = {
   education: EducationEntry[]
   projects: ProjectEntry[]
   certifications: string[]
+  achievements: string[]
 }
 
 export type ProfileResponse = { data: ProfileData; hasResume: boolean; updatedAt: string }

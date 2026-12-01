@@ -88,6 +88,23 @@ public sealed class ProfileEndpointsTests : IDisposable
     }
 
     [Fact]
+    public async Task Put_saves_achievements()
+    {
+        var client = _factory.CreateAppClient();
+        var edited = new ProfileData
+        {
+            Contact = new ContactInfo { FullName = "Aisha Rahman" },
+            Achievements = ["Represented Malaysia in League of Legends at the Asian Games"],
+        };
+
+        var response = await client.PutAsJsonAsync("/api/profile", edited, TestJson.Options);
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        var reloaded = await client.GetFromJsonAsync<ProfileEndpoints.ProfileResponse>("/api/profile", TestJson.Options);
+        Assert.Equal(["Represented Malaysia in League of Legends at the Asian Games"], reloaded!.Data.Achievements);
+    }
+
+    [Fact]
     public async Task Put_rejects_a_profile_without_a_name()
     {
         var response = await _factory.CreateAppClient().PutAsJsonAsync("/api/profile", new ProfileData(), TestJson.Options);

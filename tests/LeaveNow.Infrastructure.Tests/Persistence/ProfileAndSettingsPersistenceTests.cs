@@ -39,6 +39,45 @@ public sealed class ProfileAndSettingsPersistenceTests : IDisposable
     }
 
     [Fact]
+    public async Task Achievements_round_trip_through_the_json_column()
+    {
+        await using (var db = _db.Create())
+        {
+            db.Profiles.Add(new UserProfile
+            {
+                Data = new ProfileData { Achievements = ["Represented Malaysia in League of Legends at the Asian Games"] },
+            });
+            await db.SaveChangesAsync();
+        }
+
+        await using var fresh = _db.Create();
+        var saved = await fresh.Profiles.SingleAsync();
+
+        Assert.Equal(["Represented Malaysia in League of Legends at the Asian Games"], saved.Data.Achievements);
+    }
+
+    [Fact]
+    public async Task A_profile_saved_before_achievements_existed_loads_with_none()
+    {
+        await using (var db = _db.Create())
+        {
+            const string legacyJson = """
+                {"contact":{"fullName":"Aisha Rahman"},"summary":"","skills":["C#"],"roles":[],"education":[],"projects":[],"certifications":["AWS SAA"]}
+                """;
+            await db.Database.ExecuteSqlRawAsync(
+                """INSERT INTO "Profiles" ("Id", "Data", "UpdatedAt") VALUES (1, CAST({0} AS jsonb), now())""",
+                legacyJson);
+        }
+
+        await using var fresh = _db.Create();
+        var saved = await fresh.Profiles.SingleAsync();
+
+        Assert.Equal("Aisha Rahman", saved.Data.Contact.FullName);
+        Assert.Equal(["AWS SAA"], saved.Data.Certifications);
+        Assert.Empty(saved.Data.Achievements);
+    }
+
+    [Fact]
     public async Task Replacing_profile_data_is_saved()
     {
         await using (var db = _db.Create())
