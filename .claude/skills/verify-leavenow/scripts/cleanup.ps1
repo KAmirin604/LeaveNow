@@ -1,0 +1,45 @@
+<#
+.SYNOPSIS
+Stops the processes a verification run started and deletes its data. Keeps evidence and logs.
+
+.DESCRIPTION
+Only kills the PIDs recorded in .verify/<runId>/run.json, and only if they are still the dotnet/node
+processes the run started. Never kills by process name.
+
+.EXAMPLE
+powershell -NoProfile -ExecutionPolicy Bypass -File .claude/skills/verify-leavenow/scripts/cleanup.ps1
+powershell -NoProfile -ExecutionPolicy Bypass -File .claude/skills/verify-leavenow/scripts/cleanup.ps1 -RunId 20261130-141500
+#>
+param([string]$RunId)
+
+$repo = (Resolve-Path (Join-Path $PSScriptRoot '..\..\..\..')).Path
+$current = Join-Path $repo '.verify\current.txt'
+if (-not $RunId) {
+    if (-not (Test-Path $current)) { Write-Host 'Nothing to clean: .verify/current.txt missing.'; exit 0 }
+    $RunId = (Get-Content $current -Raw).Trim()
+}
+$runFile = Join-Path $repo ".verify\$RunId\run.json"
+if (-not (Test-Path $runFile)) { Write-Host "Nothing to clean: $runFile not found."; exit 0 }
+$run = Get-Content $runFile -Raw | ConvertFrom-Json
+
+# Servers first, then the cmd.exe wrappers that launched them (they normally exit on their own once the server stops).
+foreach ($svc in @(@{ ProcessId = $run.apiPid; Exe = 'dotnet' }, @{ ProcessId = $run.webPid; Exe = 'node' },
+                   @{ ProcessId = $run.apiWrapperPid; Exe = 'cmd' }, @{ ProcessId = $run.webWrapperPid; Exe = 'cmd' })) {
+    if (-not $svc.ProcessId) { continue }
+    $process = Get-Process -Id $svc.ProcessId -ErrorAction SilentlyContinue
+    if ($process -and $process.ProcessName -eq $svc.Exe) {
+        Stop-Process -Id $svc.ProcessId -Force
+        $process.WaitForExit(10000) | Out-Null
+        Write-Host "Stopped $($svc.Exe) pid $($svc.ProcessId)"
+    }
+}
+
+# SQLite/Hangfire may hold file handles for a moment after the process exits.
+for ($attempt = 1; $attempt -le 10 -and (Test-Path $run.dataDir); $attempt++) {
+    Remove-Item -Recurse -Force $run.dataDir -ErrorAction SilentlyContinue
+    if (Test-Path $run.dataDir) { Start-Sleep -Milliseconds 500 }
+}
+if (Test-Path $run.dataDir) { Write-Host "WARNING could not delete $($run.dataDir)" } else { Write-Host "Deleted $($run.dataDir)" }
+
+if ((Test-Path $current) -and (Get-Content $current -Raw).Trim() -eq $RunId) { Remove-Item $current }
+Write-Host "Evidence kept in $($run.evidenceDir)"

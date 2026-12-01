@@ -483,3 +483,6 @@ $RECYCLE.BIN/
 
 # LeaveNow local data: SQLite databases, Chrome login profile, generated resumes
 **/data/
+
+# Verification runs (isolated data + evidence), see .claude/skills/verify-leavenow
+.verify/
