@@ -7,6 +7,7 @@ using LeaveNow.Infrastructure.Persistence;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
+using Microsoft.Playwright;
 
 namespace LeaveNow.Infrastructure.Capture;
 
@@ -27,7 +28,8 @@ public sealed class CaptureJobs(
             ?? throw new InvalidOperationException("Save your profile first: the scrubber removes your name, email and phone using it.");
 
         var page = await browser.PageAsync();
-        await page.GotoAsync(url);
+        // JobStreet keeps loading background requests and never fires "load"; SettleTime covers rendering.
+        await page.GotoAsync(url, new() { WaitUntil = WaitUntilState.DOMContentLoaded });
         await delay.WaitAsync(options.Value.SettleTime, cancellationToken);
         var html = await page.ContentAsync();
         var screenshot = await page.ScreenshotAsync(new() { FullPage = true });
