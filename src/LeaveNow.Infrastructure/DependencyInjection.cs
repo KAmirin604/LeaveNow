@@ -37,7 +37,7 @@ public static class DependencyInjection
         services.AddSingleton<ResumeFileStore>();
         services.AddScoped<IBrowserSession, BrowserSession>();
 
-        // Replaces the real site adapters (none until milestone 2b), so a verification run never reaches LinkedIn or JobStreet.
+        // A fixture file replaces the real sites, so a verification run never reaches LinkedIn or JobStreet.
         var fixtureFile = configuration[$"{DiscoveryOptions.Section}:{nameof(DiscoveryOptions.FixtureFile)}"];
         if (!string.IsNullOrWhiteSpace(fixtureFile))
         {
@@ -45,6 +45,12 @@ public static class DependencyInjection
             {
                 services.AddSingleton<IJobSite>(site);
             }
+        }
+        else
+        {
+            // Scoped like the browser session they read through.
+            services.AddScoped<IJobSite, LinkedInSite>();
+            services.AddScoped<IJobSite, JobStreetSite>();
         }
 
         services.AddSingleton<IRandom, SystemRandom>();

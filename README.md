@@ -2,7 +2,7 @@
 
 Finds jobs on LinkedIn and JobStreet that fit your resume and preferences, scores them with Claude, sends anything scoring 70 or more to Telegram, and on **GO** tailors your resume to that job and applies.
 
-> **Status:** Milestones 1 (profile & preferences) and 2a (discovery foundation) are done. Set up your profile, preferences and saved searches, log in to LinkedIn and JobStreet in LeaveNow's own Chrome window, and scan from the Jobs page. The LinkedIn and JobStreet readers arrive in milestone 2b; until then a scan finds nothing. Scoring, Telegram, tailoring and applying come later (see `docs/superpowers/specs/2026-11-30-leavenow-design.md` §10).
+> **Status:** Milestones 1 (profile & preferences) and 2 (discovery & screening) are done. Set up your profile, preferences and saved searches, log in to LinkedIn and JobStreet in LeaveNow's own Chrome window, and scan from the Jobs page. A scan reads both sites and lists the jobs it finds with their screening results. Scoring, Telegram, tailoring and applying come later (see `docs/superpowers/specs/2026-11-30-leavenow-design.md` §10).
 
 ## Layout
 
@@ -78,11 +78,10 @@ Discovery is the recurring job `discovery`. It fires every 15 minutes and scans 
 - **Scans** run on their own every 2 to 4 hours while the API runs, or when you click **Scan now** on the Jobs page. A scan reads 1 to 3 result pages per enabled saved search, stores at most 15 new listings per site, skips listings it already has and reposts of jobs seen in the last 30 days, and pauses 5 to 15 seconds before each page load.
 - **Screening** needs no AI. It rejects jobs from companies you skip, jobs that mention a word you skip, jobs whose top salary is below your minimum (only when the listing shows a salary in your currency), and jobs asking for more years of experience than your maximum. The Jobs page shows each reason.
 - **Pauses.** A CAPTCHA or "unusual activity" page pauses that site for 24 hours. Its login page pauses it until you log in again and click **Resume**. Three failed page loads in a row pause it until you click **Resume**. LeaveNow never tries to get past a CAPTCHA. Each failed page load saves a screenshot and the page's HTML to `data/debug/`.
-- Until milestone 2b adds the LinkedIn and JobStreet readers, a scan finds nothing.
 
 ## Capturing pages for the site adapters
 
-Milestone 2b writes the LinkedIn and JobStreet readers from real pages. With the API running in Development (the `http` launch profile):
+The LinkedIn and JobStreet readers are written and tested against real pages saved this way (see `tests/LeaveNow.Infrastructure.Tests/Sites/Fixtures/`). When a site changes its layout, capture the new page and add its scrubbed copy as a fixture. With the API running in Development (the `http` launch profile):
 
 1. On **Settings → Job sites**, click **Open login window** for the site, log in by hand, then close the window.
 2. Make sure your profile has your full name, email and phone. The scrubber removes them from captured pages. If a site shows your name differently from your resume, add that spelling too: `dotnet user-secrets set "Capture:ExtraTerms:0" "<name as the site shows it>" --project src/LeaveNow.Api`.
