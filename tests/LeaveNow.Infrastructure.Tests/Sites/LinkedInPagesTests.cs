@@ -82,7 +82,22 @@ public class LinkedInPagesTests
         Assert.EndsWith("1+ years of work experience with Mandarin", details.Description);
     }
 
-    // On 2026-12-03 LinkedIn served a logged-in job page with no data-view-name attributes at all; otherwise the same page.
+    // On 2026-12-03 LinkedIn served logged-in pages with no data-view-name attributes at all; otherwise the same pages.
+    [Fact]
+    public void Reads_a_results_page_served_without_data_view_name_attributes()
+    {
+        var html = SiteFixtures.Read("linkedin", "linkedin-search-results-20261201-093830");
+        var stripped = System.Text.RegularExpressions.Regex.Replace(html, "\\sdata-view-name=\"[^\"]*\"", "");
+        Assert.DoesNotContain("data-view-name=", stripped);
+
+        var expected = LinkedInPages.ParseSearch(html, ResultsUrl, CapturedAt);
+        var page = LinkedInPages.ParseSearch(stripped, ResultsUrl, CapturedAt);
+
+        Assert.Equal(25, page.Jobs.Count);
+        Assert.Equal(expected.Jobs, page.Jobs);
+        Assert.Equal(expected.HasNextPage, page.HasNextPage);
+    }
+
     [Theory]
     [InlineData("linkedin-job-details-20261201-094839", "https://www.linkedin.com/jobs/view/4361232312/")]
     [InlineData("linkedin-job-details-20261201-101422", "https://www.linkedin.com/jobs/view/4494993653/")]
