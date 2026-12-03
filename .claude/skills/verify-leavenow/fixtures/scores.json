@@ -1,0 +1,21 @@
+{
+  "Backend Developer": {
+    "quick": 85,
+    "full": {
+      "breakdown": { "skills": 90, "seniority": 80, "domain": 70, "locationSalary": 80 },
+      "topMatches": ["C# and .NET REST APIs", "3+ years of backend work", "Based in Kuala Lumpur"],
+      "missingSkills": ["Kubernetes"]
+    }
+  },
+  "Platform Engineer": {
+    "quick": 75,
+    "full": {
+      "breakdown": { "skills": 70, "seniority": 60, "domain": 60, "locationSalary": 70 },
+      "topMatches": ["Linux servers", "CI pipelines", "PostgreSQL"],
+      "missingSkills": ["Terraform", "AWS"]
+    }
+  },
+  "Data Analyst": {
+    "quick": 30
+  }
+}
