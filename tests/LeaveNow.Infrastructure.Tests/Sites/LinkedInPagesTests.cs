@@ -10,7 +10,7 @@ public class LinkedInPagesTests
 {
     private static readonly DateTimeOffset CapturedAt = new(2026, 12, 1, 9, 38, 30, TimeSpan.Zero);
     private static readonly Uri ResultsUrl = new("https://www.linkedin.com/jobs/search-results/?keywords=C%23");
-    private const string LoggedInTopBar = "<nav><a data-view-name=\"navigation-mynetwork\" href=\"/mynetwork/\">My Network</a></nav>";
+    private const string LoggedInTopBar = "<nav><button componentkey=\"meMenuV2\">Me</button></nav>";
 
     private static SearchPage Results() =>
         LinkedInPages.ParseSearch(SiteFixtures.Read("linkedin", "linkedin-search-results-20261201-093830"), ResultsUrl, CapturedAt);
@@ -80,6 +80,22 @@ public class LinkedInPagesTests
         Assert.Equal(ApplyType.InSite, details.ApplyType);
         Assert.StartsWith("JOB POSITION : Full Stack Software Engineer ( .NET)", details.Description);
         Assert.EndsWith("1+ years of work experience with Mandarin", details.Description);
+    }
+
+    // On 2026-12-03 LinkedIn served a logged-in job page with no data-view-name attributes at all; otherwise the same page.
+    [Theory]
+    [InlineData("linkedin-job-details-20261201-094839", "https://www.linkedin.com/jobs/view/4361232312/")]
+    [InlineData("linkedin-job-details-20261201-101422", "https://www.linkedin.com/jobs/view/4494993653/")]
+    public void Reads_a_job_page_served_without_data_view_name_attributes(string fixture, string url)
+    {
+        var html = SiteFixtures.Read("linkedin", fixture);
+        var stripped = System.Text.RegularExpressions.Regex.Replace(html, "\\sdata-view-name=\"[^\"]*\"", "");
+        Assert.DoesNotContain("data-view-name=", stripped);
+
+        var expected = LinkedInPages.ParseDetails(html, new Uri(url));
+        var details = LinkedInPages.ParseDetails(stripped, new Uri(url));
+
+        Assert.Equal(expected, details);
     }
 
     [Theory]

@@ -66,7 +66,9 @@ public static partial class LinkedInPages
     {
         var document = HtmlText.Parse(html);
         ThrowIfBlocked(document, url);
-        var about = document.QuerySelector("[data-view-name='job-details-about-the-job']")
+        // Since 2026-12-03 LinkedIn also serves job pages without data-view-name attributes, so find the section by its heading.
+        var about = document.QuerySelectorAll("h2").FirstOrDefault(heading => HtmlText.Line(heading) == "About the job")
+            ?.Ancestors<IElement>().FirstOrDefault(element => element.QuerySelector("[data-testid='expandable-text-box']") is not null)
             ?? throw LoggedOutOrUnexpected(document, "\"About the job\" section", url);
 
         // The whole text is in the page behind a "… more" button; drop that button and the "About the job" heading.
@@ -76,7 +78,8 @@ public static partial class LinkedInPages
             extra.Remove();
         }
 
-        return new JobDetails(HtmlText.Lines(copy), ReadApply(document.QuerySelector("[data-view-name='job-apply-button']")));
+        var apply = document.QuerySelector("[aria-label^='Easy Apply'], a[aria-label='Apply on company website']");
+        return new JobDetails(HtmlText.Lines(copy), ReadApply(apply));
     }
 
     /// <summary>Null for a card without an ID, title or company, so one odd card (an ad, say) doesn't fail the page.</summary>
@@ -146,11 +149,11 @@ public static partial class LinkedInPages
     }
 
     /// <summary>
-    /// The expected part of the page is missing. Every page captured while logged in has the "My Network" link in the
-    /// top bar; without it this is most likely LinkedIn's public, logged-out page.
+    /// The expected part of the page is missing. Every page captured while logged in, in both layouts, has the "Me" menu
+    /// in the top bar; without it this is most likely LinkedIn's public, logged-out page.
     /// </summary>
     private static SiteProblemException LoggedOutOrUnexpected(IDocument document, string what, Uri url) =>
-        document.QuerySelector("[data-view-name='navigation-mynetwork']") is null
+        document.QuerySelector("[componentkey^='meMenu']") is null
             ? SitePages.LoggedOut(Name, url)
             : SitePages.Unexpected(Name, what, url);
 
