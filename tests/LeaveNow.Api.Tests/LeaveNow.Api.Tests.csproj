@@ -22,6 +22,7 @@
 
   <ItemGroup>
     <Compile Include="..\Shared\TestPostgres.cs" Link="TestPostgres.cs" />
+    <Compile Include="..\Shared\RecordingJobClient.cs" Link="RecordingJobClient.cs" />
   </ItemGroup>
 
   <ItemGroup>

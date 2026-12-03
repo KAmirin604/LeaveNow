@@ -42,7 +42,7 @@ public sealed class DiscoveryJobsTests : IDisposable
         var options = MsOptions.Create(new DiscoveryOptions());
         var random = new FixedRandom(0.5);
         var runner = new DiscoveryRunner(
-            db, [_site], new FakeBrowserSession(), new RecordingDelay(), random, _clock, options, NullLogger<DiscoveryRunner>.Instance);
+            db, [_site], new FakeBrowserSession(), new RecordingJobClient(), new RecordingDelay(), random, _clock, options, NullLogger<DiscoveryRunner>.Instance);
         await job(new DiscoveryJobs(db, runner, random, _clock, options));
     }
 
