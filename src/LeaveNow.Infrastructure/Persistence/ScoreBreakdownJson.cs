@@ -9,7 +9,7 @@ internal static class ScoreBreakdownJson
 {
     private static readonly JsonSerializerOptions Options = new(JsonSerializerDefaults.Web);
 
-    public static readonly ValueConverter<ScoreBreakdown, string> Converter = new(
+    public static readonly ValueConverter<ScoreBreakdown?, string> Converter = new(
         breakdown => JsonSerializer.Serialize(breakdown, Options),
-        json => JsonSerializer.Deserialize<ScoreBreakdown>(json, Options)!);
+        json => JsonSerializer.Deserialize<ScoreBreakdown>(json, Options));
 }

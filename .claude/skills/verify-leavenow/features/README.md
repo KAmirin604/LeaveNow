@@ -9,6 +9,7 @@ One file per user-facing feature. Each says what it is, how a user reaches it, h
 | Background jobs dashboard | Web (Hangfire) | `hangfire` | [background-jobs.md](background-jobs.md) |
 | Jobs page and discovery | Web | `jobs` | [jobs.md](jobs.md) |
 | Job sites (login, pause, resume) | Web | `sites` | [job-sites.md](job-sites.md) |
+| Job scores (rank, filter, breakdown) | Web | `scoring` | [scoring.md](scoring.md) |
 
 ## Built without a journey yet
 
@@ -17,4 +18,4 @@ One file per user-facing feature. Each says what it is, how a user reaches it, h
 
 ## Not built yet
 
-See `docs/superpowers/specs/2026-11-30-leavenow-design.md` §10: the LinkedIn and JobStreet readers (milestone 2b), scores on the Jobs page (milestone 3), the Telegram bot, tailored resume PDFs and applying (milestones 4-6).
+See `docs/superpowers/specs/2026-11-30-leavenow-design.md` §10: the Telegram bot, tailored resume PDFs and applying (milestones 4-6).
