@@ -1,5 +1,6 @@
 using LeaveNow.Core.Discovery;
 using LeaveNow.Core.Profiles;
+using LeaveNow.Core.Scoring;
 using LeaveNow.Core.Sites;
 using LeaveNow.Infrastructure.Browser;
 using LeaveNow.Infrastructure.Capture;
@@ -8,6 +9,7 @@ using LeaveNow.Infrastructure.Discovery;
 using LeaveNow.Infrastructure.Options;
 using LeaveNow.Infrastructure.Persistence;
 using LeaveNow.Infrastructure.Resumes;
+using LeaveNow.Infrastructure.Scoring;
 using LeaveNow.Infrastructure.Sites;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
@@ -34,6 +36,7 @@ public static class DependencyInjection
         services.AddSingleton(TimeProvider.System);
         services.AddSingleton<IClaudeJsonClient, AnthropicJsonClient>();
         services.AddSingleton<IResumeParser, ClaudeResumeParser>();
+        services.AddSingleton<IJobScorer, ClaudeJobScorer>();
         services.AddSingleton<ResumeFileStore>();
         services.AddScoped<IBrowserSession, BrowserSession>();
 
