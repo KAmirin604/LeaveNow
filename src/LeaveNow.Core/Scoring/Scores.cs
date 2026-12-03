@@ -9,7 +9,7 @@ public enum ScoreStage
 /// <summary>How well the job fits each part of the profile, each from 0 to 100.</summary>
 public sealed record ScoreBreakdown(int Skills, int Seniority, int Domain, int LocationSalary)
 {
-    public bool IsInRange => new[] { Skills, Seniority, Domain, LocationSalary }.All(part => part is >= 0 and <= 100);
+    public bool IsInRange() => new[] { Skills, Seniority, Domain, LocationSalary }.All(part => part is >= 0 and <= 100);
 }
 
 /// <summary>The cheap first pass that drops clear misfits (design §4 step 3).</summary>
