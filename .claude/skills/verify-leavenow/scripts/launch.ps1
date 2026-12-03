@@ -112,7 +112,7 @@ $apiDll = Join-Path $repo 'src\LeaveNow.Api\bin\Debug\net10.0\LeaveNow.Api.dll'
 $api = Start-Server 'api' (Get-Command dotnet).Source "`"$apiDll`"" (Join-Path $repo 'src\LeaveNow.Api')
 
 $viteJs = Join-Path $repo 'web\node_modules\vite\bin\vite.js'
-$web = Start-Server 'web' (Get-Command node).Source "`"$viteJs`" --port $WebPort --strictPort" (Join-Path $repo 'web')
+$web = Start-Server 'web' (Get-Command node).Source "`"$viteJs`" --port $WebPort --strictPort --bypass-lock" (Join-Path $repo 'web')
 
 $run.apiPid = $api.Process.Id
 $run.webPid = $web.Process.Id
