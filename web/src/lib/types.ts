@@ -101,6 +101,7 @@ export type JobListItem = {
   status: JobStatus
   rejectReason: string | null
   url: string
+  score: number | null
 }
 
 export type DiscoveryStatus = {
@@ -123,3 +124,16 @@ export type SiteState = {
   lastScanAt: string | null
   dryRunOnly: boolean
 }
+
+export type ScoreBreakdown = { skills: number; seniority: number; domain: number; locationSalary: number }
+
+export type FullScoreDetail = {
+  total: number
+  breakdown: ScoreBreakdown
+  topMatches: string[]
+  missingSkills: string[]
+  model: string
+  scoredAt: string
+}
+
+export type JobDetail = { job: JobListItem; quickScore: number | null; fullScore: FullScoreDetail | null }
