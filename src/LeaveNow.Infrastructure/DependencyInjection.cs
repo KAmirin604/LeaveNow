@@ -36,7 +36,6 @@ public static class DependencyInjection
         services.AddSingleton(TimeProvider.System);
         services.AddSingleton<IClaudeJsonClient, AnthropicJsonClient>();
         services.AddSingleton<IResumeParser, ClaudeResumeParser>();
-        services.AddSingleton<IJobScorer, ClaudeJobScorer>();
         services.AddSingleton<ResumeFileStore>();
         services.AddScoped<IBrowserSession, BrowserSession>();
 
@@ -54,6 +53,17 @@ public static class DependencyInjection
             // Scoped like the browser session they read through.
             services.AddScoped<IJobSite, LinkedInSite>();
             services.AddScoped<IJobSite, JobStreetSite>();
+        }
+
+        // Likewise recorded scores replace Claude, so a verification run never spends Claude credit.
+        var scoreFixtureFile = configuration[$"{ClaudeOptions.Section}:{nameof(ClaudeOptions.FixtureFile)}"];
+        if (!string.IsNullOrWhiteSpace(scoreFixtureFile))
+        {
+            services.AddSingleton<IJobScorer>(FixtureJobScorer.LoadFile(scoreFixtureFile));
+        }
+        else
+        {
+            services.AddSingleton<IJobScorer, ClaudeJobScorer>();
         }
 
         services.AddSingleton<IRandom, SystemRandom>();
