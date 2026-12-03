@@ -50,6 +50,15 @@ public sealed partial class BrowserSession(
         return _page;
     }
 
+    public async Task<LoadedPage> LoadPageAsync(Uri url, CancellationToken cancellationToken)
+    {
+        var page = await PageAsync();
+        // JobStreet keeps loading background requests and never fires "load"; the settle time covers rendering.
+        await page.GotoAsync(url.AbsoluteUri, new() { WaitUntil = WaitUntilState.DOMContentLoaded });
+        await Task.Delay(options.Value.PageSettleTime, clock, cancellationToken);
+        return new LoadedPage(await page.ContentAsync(), new Uri(page.Url));
+    }
+
     public async Task<string?> SaveDebugCaptureAsync(string label, CancellationToken cancellationToken)
     {
         if (_page is not { IsClosed: false } page)

@@ -25,7 +25,12 @@ public sealed class BrowserSessionTests : IDisposable
 
     private BrowserSession Create(TimeSpan? loginWindowTimeout = null) => new(
         MsOptions.Create(new StorageOptions { DataDirectory = _dataDirectory }),
-        MsOptions.Create(new BrowserOptions { Headless = true, LoginWindowTimeout = loginWindowTimeout ?? TimeSpan.FromMinutes(15) }),
+        MsOptions.Create(new BrowserOptions
+        {
+            Headless = true,
+            LoginWindowTimeout = loginWindowTimeout ?? TimeSpan.FromMinutes(15),
+            PageSettleTime = TimeSpan.Zero,
+        }),
         _clock);
 
     private string LocalPage(string body)
@@ -44,6 +49,19 @@ public sealed class BrowserSessionTests : IDisposable
         await page.GotoAsync(LocalPage("<p>hello</p>"));
 
         Assert.NotEmpty(Directory.EnumerateFileSystemEntries(Path.Combine(_dataDirectory, "browser-profile")));
+    }
+
+    [Fact]
+    public async Task Loading_a_page_returns_its_rendered_html_and_address()
+    {
+        await using var session = Create();
+        var address = new Uri(LocalPage("<p id=\"static\">from the file</p><script>document.body.insertAdjacentHTML('beforeend', '<p>added by script</p>')</script>"));
+
+        var page = await session.LoadPageAsync(address, CancellationToken.None);
+
+        Assert.Equal(address, page.Url);
+        Assert.Contains("from the file", page.Html);
+        Assert.Contains("<p>added by script</p>", page.Html);
     }
 
     [Fact]
