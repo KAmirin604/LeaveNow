@@ -9,7 +9,7 @@ namespace LeaveNow.Infrastructure.Sites;
 
 /// <summary>
 /// LinkedIn's search results (the /jobs/search-results/ layout) and job pages, read from rendered HTML. LinkedIn's
-/// CSS class names are generated and change, so this reads only data-view-name, data-testid, componentkey and
+/// CSS class names are generated and change, so this reads only data-testid, componentkey and
 /// aria-label attributes, element order, URLs and visible text.
 /// </summary>
 public static partial class LinkedInPages
@@ -18,6 +18,7 @@ public static partial class LinkedInPages
     public const int PageSize = 25;
     private static readonly Uri Origin = new("https://www.linkedin.com/");
     private static readonly string[] LoginPaths = ["/login", "/uas/login", "/authwall", "/checkpoint/lg/", "/signup"];
+    private const string DismissButton = "[aria-label^='Dismiss '][aria-label$=' job']";
 
     /// <summary>
     /// Assumed, not yet seen on a real scan: LinkedIn honours <c>location</c> and pages with <c>start</c>. If it ignores
@@ -41,8 +42,13 @@ public static partial class LinkedInPages
     {
         var document = HtmlText.Parse(html);
         ThrowIfBlocked(document, url);
-        var cards = document.QuerySelectorAll("[data-view-name='job-search-job-card']");
-        if (cards.Length == 0)
+        // Both layouts LinkedIn serves give every card exactly one "Dismiss <title> job" button, but only one marks the card
+        // with data-view-name, so a card is the widest element around its button that holds no other card's button.
+        var cards = document.QuerySelectorAll(DismissButton)
+            .Select(button => button.Ancestors<IElement>().TakeWhile(element => element.QuerySelectorAll(DismissButton).Length == 1).LastOrDefault())
+            .OfType<IElement>()
+            .ToList();
+        if (cards.Count == 0)
         {
             if (document.Body?.TextContent.Contains("No matching jobs found", StringComparison.OrdinalIgnoreCase) == true)
             {
@@ -87,7 +93,7 @@ public static partial class LinkedInPages
     {
         // Cards have no links: the ID is only in this attribute, and the visible title repeats itself in hidden text.
         var id = card.QuerySelector("[componentkey^='job-card-component-ref-']")?.GetAttribute("componentkey")?["job-card-component-ref-".Length..];
-        var title = DismissLabel().Match(card.QuerySelector("[data-view-name='dismiss-job']")?.GetAttribute("aria-label") ?? "");
+        var title = DismissLabel().Match(card.QuerySelector(DismissButton)?.GetAttribute("aria-label") ?? "");
         var paragraphs = card.QuerySelectorAll("p").Select(HtmlText.Line).ToList();
         if (string.IsNullOrEmpty(id) || !id.All(char.IsAsciiDigit) || !title.Success || paragraphs.Count < 3 || paragraphs[1].Length == 0)
         {
