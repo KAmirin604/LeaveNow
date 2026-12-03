@@ -1,8 +1,10 @@
 using LeaveNow.Core.Discovery;
 using LeaveNow.Core.Jobs;
 using LeaveNow.Core.Profiles;
+using LeaveNow.Core.Scoring;
 using LeaveNow.Core.Settings;
 using LeaveNow.Core.Sites;
+using LeaveNow.Infrastructure.Scoring;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Storage.ValueConversion;
 
@@ -17,6 +19,7 @@ public class LeaveNowDbContext(DbContextOptions<LeaveNowDbContext> options) : Db
     public DbSet<AnswerBankEntry> AnswerBank => Set<AnswerBankEntry>();
     public DbSet<SiteState> SiteStates => Set<SiteState>();
     public DbSet<ScanSchedule> ScanSchedules => Set<ScanSchedule>();
+    public DbSet<JobScore> JobScores => Set<JobScore>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
@@ -61,6 +64,15 @@ public class LeaveNowDbContext(DbContextOptions<LeaveNowDbContext> options) : Db
         {
             schedule.Property(s => s.Id).ValueGeneratedNever();
             schedule.HasData(new ScanSchedule());
+        });
+
+        modelBuilder.Entity<JobScore>(score =>
+        {
+            // A job is scored once per stage, so a retried or repeated scoring job can't add a second row.
+            score.HasIndex(s => new { s.JobPostingId, s.Stage }).IsUnique();
+            score.Property(s => s.Stage).HasConversion<string>();
+            score.Property(s => s.Breakdown).HasConversion(ScoreBreakdownJson.Converter).HasColumnType("jsonb");
+            score.HasOne<JobPosting>().WithMany().HasForeignKey(s => s.JobPostingId).OnDelete(DeleteBehavior.Cascade);
         });
     }
 

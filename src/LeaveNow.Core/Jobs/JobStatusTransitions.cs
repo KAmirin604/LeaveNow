@@ -6,6 +6,7 @@ public static class JobStatusTransitions
     private static readonly IReadOnlyDictionary<JobStatus, JobStatus[]> Allowed = new Dictionary<JobStatus, JobStatus[]>
     {
         [JobStatus.Discovered] = [JobStatus.Screened, JobStatus.Rejected],
+        [JobStatus.Screened] = [JobStatus.BelowThreshold, JobStatus.Scored],
     };
 
     public static bool CanMove(JobStatus from, JobStatus to) =>
