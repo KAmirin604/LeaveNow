@@ -27,7 +27,7 @@ public sealed class ClaudeJobScorer(IClaudeJsonClient claude, IOptions<ClaudeOpt
     public async Task<QuickScore> QuickScoreAsync(JobPosting job, ProfileData profile, JobPreferences preferences, CancellationToken cancellationToken)
     {
         var model = options.Value.ScreeningModel;
-        var request = new ClaudeJsonRequest(model, ScoringPrompts.QuickSystem, UserMessage(job, profile, preferences), ScoringPrompts.QuickSchema, MaxTokens: 100);
+        var request = new ClaudeJsonRequest(model, ScoringPrompts.QuickSystem, UserMessage(job, profile, preferences), ScoringPrompts.QuickSchema, MaxTokens: 1000);
         return await AskAsync(request, "quick", (QuickReply reply) =>
         {
             RequireInRange(reply.Score, "score");
@@ -38,11 +38,11 @@ public sealed class ClaudeJobScorer(IClaudeJsonClient claude, IOptions<ClaudeOpt
     public async Task<FullScore> FullScoreAsync(JobPosting job, ProfileData profile, JobPreferences preferences, CancellationToken cancellationToken)
     {
         var model = options.Value.WritingModel;
-        var request = new ClaudeJsonRequest(model, ScoringPrompts.FullSystem, UserMessage(job, profile, preferences), ScoringPrompts.FullSchema, MaxTokens: 1000);
+        var request = new ClaudeJsonRequest(model, ScoringPrompts.FullSystem, UserMessage(job, profile, preferences), ScoringPrompts.FullSchema, MaxTokens: 2000);
         return await AskAsync(request, "full", (FullReply reply) =>
         {
             var breakdown = new ScoreBreakdown(reply.Skills, reply.Seniority, reply.Domain, reply.LocationSalary);
-            if (!breakdown.IsInRange)
+            if (!breakdown.IsInRange())
             {
                 throw new JsonException($"A sub-score is outside 0 to 100: {breakdown}.");
             }
