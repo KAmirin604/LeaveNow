@@ -60,6 +60,7 @@ public static class DependencyInjection
         services.AddSingleton<IDelay, TaskDelay>();
         services.AddScoped<DiscoveryRunner>();
         services.AddScoped<DiscoveryJobs>();
+        services.AddScoped<ScoringJobs>();
         services.AddScoped<BrowserJobs>();
         services.AddSingleton<CaptureStore>();
         services.AddScoped<CaptureJobs>();
