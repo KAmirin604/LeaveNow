@@ -81,7 +81,7 @@ public sealed class CaptureJobs(
     /// Saves the page LeaveNow's Chrome shows now, without navigating, raw and scrubbed. Besides the profile's contact
     /// details, it scrubs what the user typed into the form, since a later step may show those answers back.
     /// </summary>
-    public async Task<CaptureFiles> CaptureCurrentAsync(JobSource site, CancellationToken cancellationToken)
+    internal async Task<CaptureFiles> CaptureCurrentAsync(JobSource site, CancellationToken cancellationToken)
     {
         var profile = await ProfileAsync(cancellationToken);
         var page = await CurrentPageAsync();
