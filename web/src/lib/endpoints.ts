@@ -11,6 +11,7 @@ import type {
   JobStatus,
   ProfileData,
   ProfileResponse,
+  QuestionItem,
   SavedSearch,
   SavedSearchInput,
   SiteState,
@@ -62,3 +63,10 @@ export const resumeSite = (site: JobSource) => api.send<SiteState>('POST', `/api
 export const openLoginWindow = (site: JobSource) => api.send<void>('POST', `/api/sites/${site}/login`)
 
 export const getTelegram = () => api.get<TelegramStatus>('/api/telegram')
+
+export const setDryRun = (site: JobSource, dryRunOnly: boolean) =>
+  api.send<SiteState>('PUT', `/api/sites/${site}/dry-run`, { dryRunOnly })
+
+export const getQuestions = () => api.get<QuestionItem[]>('/api/questions')
+export const answerQuestion = (id: number, answer: string) =>
+  api.send<{ id: number; answer: string }>('POST', `/api/questions/${id}/answer`, { answer })
