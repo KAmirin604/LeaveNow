@@ -71,7 +71,7 @@ public sealed class FakeTelegramClient : ITelegramBotClient
             SendMessageRequest send => new Message { Id = Interlocked.Increment(ref _messageId), Chat = new Chat { Id = send.ChatId.Identifier ?? 0 }, Text = send.Text },
             EditMessageTextRequest edit => new Message { Id = edit.MessageId, Chat = new Chat { Id = edit.ChatId.Identifier ?? 0 }, Text = edit.Text },
             AnswerCallbackQueryRequest => true,
-            GetMeRequest => new User { Id = BotId, IsBot = true, FirstName = "LeaveNow", Username = BotUsername },
+            GetMeRequest => new BotFullInfo { Id = BotId, IsBot = true, FirstName = "LeaveNow", Username = BotUsername },
             _ => throw new NotSupportedException($"The fake Telegram client doesn't handle {request.GetType().Name}."),
         };
         return (TResponse)response;

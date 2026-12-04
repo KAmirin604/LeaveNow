@@ -82,6 +82,7 @@ api.MapAnswerBankEndpoints();
 api.MapJobEndpoints();
 api.MapDiscoveryEndpoints();
 api.MapSiteEndpoints();
+api.MapTelegramEndpoints();
 if (app.Environment.IsDevelopment())
 {
     api.MapCaptureEndpoints();

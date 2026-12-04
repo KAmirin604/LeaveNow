@@ -114,7 +114,9 @@ function Start-Server([string]$name, [string]$exe, [string]$arguments, [string]$
 }
 
 $apiDll = Join-Path $binDir 'LeaveNow.Api.dll'
-$api = Start-Server 'api' (Get-Command dotnet).Source "`"$apiDll`"" (Join-Path $repo 'src\LeaveNow.Api')
+# Command-line settings beat user-secrets, so a bot token the user set for their own app never starts the bot here and
+# nothing reaches Telegram. An environment variable can't do this: PowerShell drops one set to an empty string.
+$api = Start-Server 'api' (Get-Command dotnet).Source "`"$apiDll`" --Telegram:BotToken= --Telegram:ChatId=0" (Join-Path $repo 'src\LeaveNow.Api')
 
 $viteJs = Join-Path $repo 'web\node_modules\vite\bin\vite.js'
 $web = Start-Server 'web' (Get-Command node).Source "`"$viteJs`" --port $WebPort --strictPort --bypass-lock" (Join-Path $repo 'web')
