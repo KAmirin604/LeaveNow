@@ -6,6 +6,7 @@ using LeaveNow.Api.Security;
 using LeaveNow.Infrastructure;
 using LeaveNow.Infrastructure.Browser;
 using LeaveNow.Infrastructure.Discovery;
+using LeaveNow.Infrastructure.Notifications;
 using LeaveNow.Infrastructure.Options;
 using LeaveNow.Infrastructure.Persistence;
 using Microsoft.EntityFrameworkCore;
@@ -20,9 +21,10 @@ builder.Services.AddInfrastructure(builder.Configuration);
 builder.Services.PostConfigure<StorageOptions>(options =>
     options.DataDirectory = Path.GetFullPath(options.DataDirectory, builder.Environment.ContentRootPath));
 
-builder.Services.AddHangfire(config => config
+builder.Services.AddHangfire((services, config) => config
     .UseSimpleAssemblyNameTypeSerializer()
     .UseRecommendedSerializerSettings()
+    .UseFilter(services.GetRequiredService<ScoringFailureFilter>())
     .UsePostgreSqlStorage(
         options => options.UseNpgsqlConnection(builder.Configuration.GetConnectionString("LeaveNow")),
         new PostgreSqlStorageOptions
@@ -55,6 +57,7 @@ using (var scope = app.Services.CreateScope())
     scope.ServiceProvider.GetRequiredService<LeaveNowDbContext>().Database.Migrate();
 }
 
+TelegramJobs.Register(app.Services.GetRequiredService<IRecurringJobManager>());
 DiscoveryJobs.Register(
     app.Services.GetRequiredService<IRecurringJobManager>(),
     app.Services.GetRequiredService<IOptions<DiscoveryOptions>>().Value.AutoScan);

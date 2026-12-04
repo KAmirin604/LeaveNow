@@ -24,6 +24,7 @@
     <Compile Include="..\Shared\FixedRandom.cs" Link="FixedRandom.cs" />
     <Compile Include="..\Shared\TestClock.cs" Link="TestClock.cs" />
     <Compile Include="..\Shared\RecordingJobClient.cs" Link="RecordingJobClient.cs" />
+    <Compile Include="..\Shared\FakeTelegramClient.cs" Link="FakeTelegramClient.cs" />
   </ItemGroup>
 
   <ItemGroup>

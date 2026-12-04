@@ -7,7 +7,7 @@ namespace LeaveNow.Infrastructure.Tests;
 /// <summary>A fresh Postgres database with all migrations applied. Dropped when disposed.</summary>
 public sealed class TestDb : IDisposable
 {
-    private readonly string _connectionString = TestPostgres.CreateDatabase();
+    public string ConnectionString { get; } = TestPostgres.CreateDatabase();
 
     public TestDb()
     {
@@ -17,7 +17,7 @@ public sealed class TestDb : IDisposable
 
     /// <summary>A fresh context (empty change tracker) over the same database.</summary>
     public LeaveNowDbContext Create() =>
-        new(new DbContextOptionsBuilder<LeaveNowDbContext>().UseNpgsql(_connectionString).Options);
+        new(new DbContextOptionsBuilder<LeaveNowDbContext>().UseNpgsql(ConnectionString).Options);
 
-    public void Dispose() => TestPostgres.DropDatabase(_connectionString);
+    public void Dispose() => TestPostgres.DropDatabase(ConnectionString);
 }

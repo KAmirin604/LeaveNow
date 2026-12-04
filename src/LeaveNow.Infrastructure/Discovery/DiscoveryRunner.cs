@@ -5,6 +5,7 @@ using LeaveNow.Core.Screening;
 using LeaveNow.Core.Settings;
 using LeaveNow.Core.Sites;
 using LeaveNow.Infrastructure.Browser;
+using LeaveNow.Infrastructure.Notifications;
 using LeaveNow.Infrastructure.Options;
 using LeaveNow.Infrastructure.Persistence;
 using LeaveNow.Infrastructure.Scoring;
@@ -18,7 +19,8 @@ namespace LeaveNow.Infrastructure.Discovery;
 /// One discovery pass (design §4 steps 1-2). For each site that isn't paused: finish jobs a previous run left in
 /// Discovered, then read 1-3 result pages per enabled saved search, store new listings, read each listing and screen
 /// it. Every step is saved before the next page load, so after a crash or restart the next run carries on where this
-/// one stopped. A failed page load is recorded on the site (design §7) and may pause it for the rest of the run.
+/// one stopped. A failed page load is recorded on the site (design §7) and may pause it for the rest of the run; a
+/// pause adds a notice for Telegram in the same save.
 /// Each job that passes screening is queued for scoring (step 3) on the general workers, so scoring never holds the
 /// browser worker.
 /// </summary>
@@ -202,7 +204,14 @@ public sealed class DiscoveryRunner(
         {
             var problem = exception is SiteProblemException siteProblem ? siteProblem.Problem : SiteProblem.PageFailed;
             var capture = await browser.SaveDebugCaptureAsync($"{scan.Site.Source}-{what}", cancellationToken);
-            scan.State.RecordProblem(problem, exception.Message, clock.GetUtcNow(), Policy);
+            var now = clock.GetUtcNow();
+            var wasPaused = scan.State.IsPaused(now);
+            scan.State.RecordProblem(problem, exception.Message, now, Policy);
+            if (!wasPaused && scan.State.IsPaused(now))
+            {
+                db.Notices.Add(Notice.SitePaused(scan.State, now));
+            }
+
             await db.SaveChangesAsync(cancellationToken);
             logger.LogWarning(exception, "{Site} {What} page failed ({Problem}); debug capture: {Capture}", scan.Site.Source, what, problem, capture ?? "none");
             return null;
