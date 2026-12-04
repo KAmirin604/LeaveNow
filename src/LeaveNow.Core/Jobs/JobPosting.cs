@@ -26,6 +26,8 @@ public class JobPosting
     public string? RejectReason { get; private set; }
     /// <summary>Why the last step failed. Null unless <see cref="Status"/> is Failed.</summary>
     public string? FailReason { get; private set; }
+    /// <summary>Where Retry takes the job: the status its failed step starts from. Null unless <see cref="Status"/> is Failed.</summary>
+    public JobStatus? RetryTo { get; private set; }
     /// <summary>The score that decided the status (see <see cref="ScoringDecision"/>); null until the job is scored.</summary>
     public int? Score { get; private set; }
     /// <summary>The saved search that found the job; null once that search is deleted.</summary>
@@ -71,13 +73,17 @@ public class JobPosting
         if (next != JobStatus.Failed)
         {
             FailReason = null;
+            RetryTo = null;
         }
     }
 
+    /// <summary>Tailoring fails while Approved and is retried from there; applying fails while Applying and is retried from Tailored.</summary>
     public void Fail(string reason)
     {
+        var retryTo = Status == JobStatus.Applying ? JobStatus.Tailored : JobStatus.Approved;
         MoveTo(JobStatus.Failed);
         FailReason = reason;
+        RetryTo = retryTo;
     }
 
     public void Reject(string reason)
