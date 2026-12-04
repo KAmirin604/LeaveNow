@@ -23,7 +23,7 @@ dotnet run .claude/skills/verify-leavenow/scripts/drive.cs -- applying
 
 Run it after `scoring` in the same launch: it approves the Data Analyst job, which `scoring` expects to find Below threshold. On a fresh launch it runs the same set-up and scan itself. `fixtures/sites.json` gives LinkedIn a three-step form: Full name, Email (prefilled), Expected salary, "Are you authorised to work in Malaysia?" (Yes or No), "How did you hear about this job?" (a select) and a Resume upload. The fixture site draws the filled form as a PNG with QuestPDF and logs "Fixture LinkedIn form submitted for <url>" only when it submits.
 
-Steps: save the profile as `tailoring` does; in Settings add the bank answer "Are you authorised to work in Malaysia?" = Yes; on Jobs click **Approve Data Analyst**; in Settings wait (up to 90 s) for **Open questions** to list "How did you hear about this job?" and nothing else, choose LinkedIn and **Save answer**, and expect the region gone and the answer in the bank; wait for LinkedIn's dry-run thumbnail of Data Analyst, save it as `dry-run-form.png`, and check `api.log` has no "form submitted" line; untick dry run; on Jobs wait for Applied, open **Why?** and expect Applied, "Dry run: filled, not sent" and "Stopped at a question" under Applications, and the submit line in `api.log`.
+Steps: save the profile as `tailoring` does; in Settings save an expected monthly salary of 9000 and add the bank answer "Are you authorised to work in Malaysia?" = Yes; on Jobs click **Approve Data Analyst**; in Settings wait (up to 90 s) for **Open questions** to list "How did you hear about this job?" and nothing else, choose LinkedIn and **Save answer**, and expect the region gone and the answer in the bank; wait for LinkedIn's dry-run thumbnail of Data Analyst, save it as `dry-run-form.png`, and check `api.log` has no "form submitted" line; click the dry-run checkbox (it is controlled, so it changes once the API answers) and expect it unticked; on Jobs wait for Applied, open **Why?** and expect Applied, "Dry run: filled, not sent" and "Stopped at a question" under Applications, and the submit line in `api.log`.
 
 End state that proves it: `RESULT PASS`, screenshots `bank`, `approved`, `question`, `answered`, `dry-run` and `applied`, and `dry-run-form.png` in the evidence folder.
 
@@ -31,4 +31,5 @@ End state that proves it: `RESULT PASS`, screenshots `bank`, `approved`, `questi
 
 - Dry run is proven by the log line, not the checkbox: the fixture site logs a submit only when it submits.
 - After this journey Data Analyst is Applied and LinkedIn is no longer dry run only. Relaunch for a clean run.
+- The minimum monthly salary is a screening rule, not an answer: the form's salary field is filled from the expected monthly salary only. Without one, salary becomes an open question too.
 - launch.ps1 sets the cancel window and the gap to zero. With the defaults (15 minutes, 3 to 8 minutes) the journey would time out.
