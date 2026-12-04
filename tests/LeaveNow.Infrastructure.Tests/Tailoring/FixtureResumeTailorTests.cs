@@ -16,7 +16,7 @@ public class FixtureResumeTailorTests
         var content = await tailor.TailorAsync(job, profile, null, [], CancellationToken.None);
         var resume = TailoredResumeBuilder.Build(content, profile);
 
-        Assert.Equal(profile.Skills.Select(s => s.Name), resume.Skills);
+        Assert.Equal(profile.Skills.Select(s => s.Name), resume.Skills.SelectMany(g => g.Skills));
         Assert.Equal(profile.Roles[0].Bullets, resume.Roles.Single().Bullets);
         Assert.Equal(["AWS SAA"], resume.Certifications);
         Assert.Empty(await tailor.VerifyAsync(content, profile, CancellationToken.None));

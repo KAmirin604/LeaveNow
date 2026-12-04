@@ -59,7 +59,7 @@ public sealed class QuestPdfResumeRenderer : IResumeRenderer
                 if (resume.Skills.Count > 0)
                 {
                     Heading(column, "Skills");
-                    column.Item().Text(string.Join(", ", resume.Skills));
+                    column.Item().Text(string.Join(", ", resume.Skills.SelectMany(group => group.Skills)));
                 }
 
                 if (resume.Roles.Count > 0)

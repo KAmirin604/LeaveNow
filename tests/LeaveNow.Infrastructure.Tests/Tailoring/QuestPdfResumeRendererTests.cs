@@ -32,7 +32,7 @@ public partial class QuestPdfResumeRendererTests
             Assert.Contains(role.Title, flat);
             Assert.Contains(role.Company, flat);
         }
-        foreach (var skill in resume.Skills)
+        foreach (var skill in resume.Skills.SelectMany(group => group.Skills))
         {
             Assert.Contains(skill, flat);
         }
@@ -107,7 +107,7 @@ public partial class QuestPdfResumeRendererTests
             LinkedInUrl = "linkedin.com/in/aisha",
         },
         "Backend engineer with eight years building payment systems on .NET.",
-        ["C#", ".NET", "React", "SQL Server", "PostgreSQL"],
+        [new SkillGroup("", ["C#", ".NET", "React", "SQL Server", "PostgreSQL"])],
         [
             new ResumeRole("Senior Software Engineer", "Acme Sdn Bhd", "Kuala Lumpur", "2021-03", "Present",
                 ["Built a payments API in ASP.NET Core serving 2 million requests a day", "Led a team of four engineers"]),

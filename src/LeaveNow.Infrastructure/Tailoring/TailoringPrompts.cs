@@ -16,7 +16,8 @@ public static class TailoringPrompts
           this job. Each bullet lists in sources the indices of that role's own profile bullets it rests on, at least one.
           A bullet may merge or shorten its sources, but must not claim more than they say.
         - projects: the profile projects to show, by projectIndex, each with a description reworded from the profile's.
-        - certifications and achievements: the indices of the ones to show.
+        - certifications and achievements: the indices of the ones to show. Never pick an achievement that repeats a
+          project you chose, such as the same hackathon result.
         - Never change the degree of a fact: "helped with" stays "helped with", never "led". Keep every number as written.
         - Never invent a number, a tool, a team size, a result or a duration that the profile doesn't state.
         - The skills the job wants and the profile lacks are between <missing_skills> tags. Never claim them.
