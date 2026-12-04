@@ -76,6 +76,38 @@ public sealed class TailoringEndpointsTests : IDisposable
     }
 
     [Fact]
+    public async Task Rendering_again_rebuilds_the_pdf_from_the_stored_content_and_the_current_profile()
+    {
+        var jobId = await SeedAsync(JobStatus.BelowThreshold);
+        await _client.PostAsync($"/api/jobs/{jobId}/approve", null);
+        using (var scope = _factory.Services.CreateScope())
+        {
+            await scope.ServiceProvider.GetRequiredService<TailoringJobs>().TailorAsync(jobId, CancellationToken.None);
+            var db = scope.ServiceProvider.GetRequiredService<LeaveNowDbContext>();
+            var profile = db.Profiles.Single();
+            profile.Data = profile.Data with { Skills = [new Skill("C#", 6, SkillLevel.Expert, "Backend")] };
+            await db.SaveChangesAsync();
+        }
+        var tailorRequests = _factory.Jobs.Created.Count;
+
+        var response = await _client.PostAsync($"/api/jobs/{jobId}/resume/render", null);
+
+        Assert.Equal(HttpStatusCode.NoContent, response.StatusCode);
+        var pdf = await _client.GetByteArrayAsync($"/api/jobs/{jobId}/resume");
+        Assert.Contains("Backend: C#", LeaveNow.Infrastructure.Resumes.PdfText.Extract(pdf));
+        Assert.Equal(tailorRequests, _factory.Jobs.Created.Count);
+    }
+
+    [Fact]
+    public async Task Rendering_again_needs_a_tailored_job()
+    {
+        var jobId = await SeedAsync(JobStatus.BelowThreshold);
+
+        Assert.Equal(HttpStatusCode.Conflict, (await _client.PostAsync($"/api/jobs/{jobId}/resume/render", null)).StatusCode);
+        Assert.Equal(HttpStatusCode.NotFound, (await _client.PostAsync($"/api/jobs/{jobId + 1000}/resume/render", null)).StatusCode);
+    }
+
+    [Fact]
     public async Task A_scored_job_not_yet_sent_cannot_be_approved()
     {
         var jobId = await SeedAsync(JobStatus.Scored);

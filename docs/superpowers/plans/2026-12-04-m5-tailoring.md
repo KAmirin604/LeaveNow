@@ -39,7 +39,15 @@
 
    `JobPosting` gains `FailReason`. A `TailoredResume` row (job 1:1, content JSON, PDF path, verified flag, unsupported claims) is replaced on each run, not versioned (spec §5). This is one migration.
 6. **Tailoring is a Hangfire job on `default`, and it converges.** GO and the dashboard's Approve button enqueue `TailorAsync(jobId)`, with the same retries as scoring. It does nothing unless the job is `Approved`. The end of each scan, and API startup, enqueue every `Approved` job. That also picks up the Tokio Marine job from milestone 4.
-7. **The PDF is one plain template.** It is single-column and ATS-friendly, built with QuestPDF's Community license, which is free for an individual. It uses one font and no images, tables or colour blocks, so job-site parsers read it cleanly. Its sections are header, summary, skills, experience, projects, education, certifications and achievements, then languages. Empty sections are left out. It is saved to `data/resumes/{jobId}.pdf`. A content check keeps it to two pages. If a third page starts, the renderer drops the oldest roles' extra bullets first and tries again.
+7. **The PDF is one fixed template laid out like the user's own resume.** It is a compact single column, built with QuestPDF's Community license, which is free for an individual. It has no images, tables or colour blocks, so job-site parsers read it cleanly.
+   - **Font.** Liberation Serif, a Times-compatible font under the SIL Open Font License, is embedded in the Infrastructure assembly. The PDF looks the same whatever fonts the machine has.
+   - **Header.** The name is bold and centred. The address goes on the line below, then "phone – email". The LinkedIn URL isn't printed.
+   - **Sections.** Headings are bold, underlined capitals, in this order: SUMMARY, WORK EXPERIENCE, PROTOTYPES & HACKATHONS (projects), EDUCATION, SKILLS, OTHER. Empty sections are left out.
+   - **Entries.** Each role, project and school has its company, project title or institution in bold on its own line. Below it is an italic line with the title, placement or qualification on the left and the dates on the right, then "•" bullets with a hanging indent. Dates read like "March 2024 – Present", or a bare year when only the year is known. A project name such as "Impact Hack (Top 10 Finalist, 2023)" splits into the title, the placement and the year. Education details become one bullet per ";".
+   - **Skills.** Profile skills carry an optional group. The parser fills it from labels like "Backend:", and the Profile form edits it. Each group is one bullet, "**Backend:** C#, .NET", in the profile's group order with tailoring's order inside the group. Ungrouped skills follow in one bullet, then "**Languages:**" from the profile's languages.
+   - **Other.** Certifications and achievements are bullets. An achievement that only repeats a project on the resume is left out, matched by normalised name, and the tailoring prompt asks Claude not to pick one. Other facts aren't printed.
+   - **Length.** It aims for one page. It is saved to `data/resumes/{jobId}.pdf`. A content check keeps it to two pages. If a third page starts, the renderer drops the oldest roles' extra bullets first and tries again.
+   - **Render again.** `POST /api/jobs/{id}/resume/render` rebuilds a Tailored job's PDF from its stored `TailoredResume` content and the current profile, without calling Claude, and overwrites the file. It is for after the template or the skill groups change. An unknown job or one with no resume gets 404. A job that isn't Tailored, or whose stored content no longer fits the profile, gets 409.
 8. **Telegram.**
    - The PDF is sent as a document, with the job title, the missing skills from the full score (spec: reported, never added) and a Cancel button.
    - Cancel works only while the job is `Tailored`, so it moves the job to `Declined`.
@@ -87,8 +95,10 @@ Task 1 comes first. Task 2 needs it. Tasks 3 and 4 both need 2 and touch differe
 - `QuestPdfResumeRenderer : IResumeRenderer` renders the template from decision 7.
 - **Tests with PdfPig.**
   - A rendered resume reads back with the name, every chosen role's company and title, and every skill, in section order. That proves what the user approved is what an employer's parser reads.
-  - A typical profile is 1 or 2 pages. A profile with ten long roles still comes out at two pages, with the newest roles whole.
+  - A typical profile is 1 page. A profile with ten long roles still comes out at two pages, with the newest roles whole.
   - Empty sections leave no heading behind.
+  - Headings are the capital ones in decision 7's order, dates read "March 2021 – Present", each skill group is one "Backend: C#, .NET" line, and an achievement that repeats a shown project isn't printed.
+- **API test.** `POST /api/jobs/{id}/resume/render` rewrites a Tailored job's PDF with the current profile's skill groups and queues no tailoring. A job that isn't Tailored gets 409 and an unknown job 404.
 
 ### Task 5. Tailoring job and Telegram
 
