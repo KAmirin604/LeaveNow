@@ -1,0 +1,238 @@
+using System.Globalization;
+using System.Text;
+using Hangfire;
+using LeaveNow.Core.Jobs;
+using LeaveNow.Core.Notifications;
+using LeaveNow.Core.Sites;
+using LeaveNow.Infrastructure.Discovery;
+using LeaveNow.Infrastructure.Options;
+using LeaveNow.Infrastructure.Persistence;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Options;
+using Telegram.Bot;
+using Telegram.Bot.Exceptions;
+using Telegram.Bot.Types;
+using Telegram.Bot.Types.Enums;
+
+namespace LeaveNow.Infrastructure.Notifications;
+
+/// <summary>
+/// Answers one Telegram update (design §6): a tap on a job alert or a command. Only the user's own chat is heard. Until
+/// the chat ID is set, the one thing answered is /start, with the chat's ID, so the user can finish setup.
+/// </summary>
+public sealed class TelegramUpdateHandler(
+    LeaveNowDbContext db,
+    ITelegramBotClient bot,
+    INotifier notifier,
+    IBackgroundJobClient backgroundJobs,
+    IDelay delay,
+    TimeProvider clock,
+    IOptions<TelegramOptions> telegramOptions,
+    IOptions<DiscoveryOptions> discoveryOptions)
+{
+    public const int PendingLimit = 10;
+
+    private const string Commands = """
+        /status  jobs, scans and sites
+        /pending  re-send jobs waiting for your answer
+        /scan  scan now
+        /pause  stop automatic scans
+        /resume  start automatic scans again
+        """;
+
+    public async Task HandleAsync(Update update, CancellationToken cancellationToken)
+    {
+        if (ChatOf(update) is not { } chatId)
+        {
+            return;
+        }
+
+        var ownChat = telegramOptions.Value.ChatId;
+        if (ownChat == 0)
+        {
+            if (CommandOf(update.Message) == "/start")
+            {
+                await ReplyAsync(chatId, SetupText(chatId), cancellationToken);
+            }
+
+            return;
+        }
+
+        if (chatId != ownChat)
+        {
+            return;
+        }
+
+        if (update.CallbackQuery is { } tap)
+        {
+            await HandleTapAsync(tap, cancellationToken);
+        }
+        else if (CommandOf(update.Message) is { } command)
+        {
+            await ReplyAsync(chatId, await RunAsync(command, cancellationToken), cancellationToken);
+        }
+    }
+
+    private static long? ChatOf(Update update) =>
+        update.Message?.Chat.Id ?? update.CallbackQuery?.Message?.Chat.Id ?? update.CallbackQuery?.From.Id;
+
+    /// <summary>"/pending@leavenow_bot extra" reads as "/pending".</summary>
+    private static string? CommandOf(Message? message)
+    {
+        var text = message?.Text?.Trim();
+        if (text is null || !text.StartsWith('/'))
+        {
+            return null;
+        }
+
+        var word = text.Split(' ', 2)[0];
+        return word.Split('@', 2)[0].ToLowerInvariant();
+    }
+
+    private static string SetupText(long chatId) => $"""
+        This chat's ID is {chatId}. Set it on the PC that runs LeaveNow:
+
+        dotnet user-secrets set "Telegram:ChatId" "{chatId}" --project src/LeaveNow.Api
+
+        Then restart LeaveNow and send /start again.
+        """;
+
+    private Task ReplyAsync(long chatId, string text, CancellationToken cancellationToken) =>
+        bot.SendMessage(chatId, text, cancellationToken: cancellationToken);
+
+    private async Task HandleTapAsync(CallbackQuery tap, CancellationToken cancellationToken)
+    {
+        var data = CallbackData.Parse(tap.Data);
+        var job = data is null ? null : await db.Jobs.SingleOrDefaultAsync(j => j.Id == data.JobId, cancellationToken);
+        if (data is null || job is null)
+        {
+            await bot.AnswerCallbackQuery(tap.Id, "That button no longer works.", cancellationToken: cancellationToken);
+            return;
+        }
+
+        var next = JobDecision.Decide(job.Status, data.Choice);
+        if (next is { } status && status != job.Status)
+        {
+            job.MoveTo(status);
+            await db.SaveChangesAsync(cancellationToken);
+        }
+
+        var outcome = JobDecision.Describe(job.Status);
+        await bot.AnswerCallbackQuery(tap.Id, next is null ? $"Already answered. {outcome}" : outcome, cancellationToken: cancellationToken);
+        if (tap.Message is { } message)
+        {
+            var alert = (await JobAlerts.LoadAsync(db, [job], cancellationToken))[job.Id];
+            await EditAsync(message, alert.ToHtml(outcome), job, cancellationToken);
+        }
+    }
+
+    /// <summary>Later keeps the buttons, so the user can still answer from the same message.</summary>
+    private async Task EditAsync(Message message, string html, JobPosting job, CancellationToken cancellationToken)
+    {
+        try
+        {
+            await bot.EditMessageText(
+                message.Chat.Id,
+                message.Id,
+                html,
+                ParseMode.Html,
+                linkPreviewOptions: TelegramNotifier.NoPreview,
+                replyMarkup: job.Status == JobStatus.Notified ? TelegramNotifier.Buttons(job.Id) : null,
+                cancellationToken: cancellationToken);
+        }
+        catch (ApiRequestException exception) when (exception.Message.Contains("message is not modified", StringComparison.OrdinalIgnoreCase))
+        {
+            // A repeated tap renders the same text, and Telegram refuses an edit that changes nothing.
+        }
+    }
+
+    private Task<string> RunAsync(string command, CancellationToken cancellationToken) => command switch
+    {
+        "/start" => Task.FromResult($"LeaveNow is connected. Good jobs arrive here as they're scored.\n\n{Commands}"),
+        "/status" => StatusAsync(cancellationToken),
+        "/pending" => PendingAsync(cancellationToken),
+        "/scan" => ScanAsync(),
+        "/pause" => SetPausedAsync(true, cancellationToken),
+        "/resume" => SetPausedAsync(false, cancellationToken),
+        _ => Task.FromResult($"Commands:\n{Commands}"),
+    };
+
+    private async Task<string> StatusAsync(CancellationToken cancellationToken)
+    {
+        var counts = await db.Jobs.GroupBy(j => j.Status).Select(g => new { Status = g.Key, Count = g.Count() }).ToListAsync(cancellationToken);
+        var schedule = await db.ScanSchedules.AsNoTracking().SingleAsync(cancellationToken);
+        var sites = await db.SiteStates.AsNoTracking().ToListAsync(cancellationToken);
+        var now = clock.GetUtcNow();
+
+        var text = new StringBuilder("Jobs: ");
+        text.AppendJoin(", ", counts.OrderBy(c => c.Status).Select(c => $"{c.Status} {c.Count}").DefaultIfEmpty("none yet"));
+        text.Append("\nLast scan: ").Append(schedule.LastStartedAt is { } started && (schedule.LastFinishedAt is not { } finished || started > finished)
+            ? "running now"
+            : schedule.LastFinishedAt is { } last ? $"finished {Format(last)}" : "none yet");
+        text.Append("\nNext scan: ").Append(
+            schedule.Paused ? "automatic scans are paused (/resume)"
+            : !discoveryOptions.Value.AutoScan ? "automatic scans are off"
+            : schedule.NextScanAt is { } next ? $"after {Format(next)}"
+            : "at the next check");
+        foreach (var site in sites.OrderBy(s => s.Site))
+        {
+            text.Append('\n').Append(JobSites.All[site.Site].DisplayName).Append(": ");
+            text.Append(site.IsPaused(now) ? $"paused ({site.PauseReason})" : "active");
+        }
+
+        return text.ToString();
+    }
+
+    private string Format(DateTimeOffset time) =>
+        TimeZoneInfo.ConvertTime(time, clock.LocalTimeZone).ToString("d MMM HH:mm", CultureInfo.InvariantCulture);
+
+    private async Task<string> PendingAsync(CancellationToken cancellationToken)
+    {
+        var pending = db.Jobs.Where(j => j.Status == JobStatus.Notified);
+        var total = await pending.CountAsync(cancellationToken);
+        if (total == 0)
+        {
+            return "Nothing is waiting for your answer.";
+        }
+
+        var jobs = await pending
+            .OrderByDescending(j => j.Score)
+            .ThenByDescending(j => j.Id)
+            .Take(PendingLimit)
+            .ToListAsync(cancellationToken);
+        var alerts = await JobAlerts.LoadAsync(db, jobs, cancellationToken);
+        foreach (var job in jobs)
+        {
+            await delay.WaitAsync(TelegramJobs.SendGap, cancellationToken);
+            await notifier.SendJobAlertAsync(alerts[job.Id], cancellationToken);
+        }
+
+        return total > jobs.Count
+            ? $"Those are the best {jobs.Count} of {total} jobs waiting for your answer."
+            : $"{total} job(s) waiting for your answer, above.";
+    }
+
+    private Task<string> ScanAsync()
+    {
+        DiscoveryJobs.EnqueueScanNow(backgroundJobs);
+        return Task.FromResult("Scan queued. Good new jobs arrive here once they're scored.");
+    }
+
+    private async Task<string> SetPausedAsync(bool paused, CancellationToken cancellationToken)
+    {
+        var schedule = await db.ScanSchedules.SingleAsync(cancellationToken);
+        if (paused)
+        {
+            schedule.Pause();
+        }
+        else
+        {
+            schedule.Resume();
+        }
+
+        await db.SaveChangesAsync(cancellationToken);
+        return paused
+            ? "Automatic scans are paused. /scan still runs one, and /resume starts them again."
+            : "Automatic scans are on again.";
+    }
+}
