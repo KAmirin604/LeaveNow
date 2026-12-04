@@ -83,6 +83,8 @@ public static class DependencyInjection
         if (!string.IsNullOrWhiteSpace(botToken))
         {
             services.AddSingleton<ITelegramBotClient>(new TelegramBotClient(botToken));
+            services.AddScoped<TelegramUpdateHandler>();
+            services.AddHostedService<TelegramBotService>();
         }
 
         services.AddSingleton<INotifier, TelegramNotifier>();

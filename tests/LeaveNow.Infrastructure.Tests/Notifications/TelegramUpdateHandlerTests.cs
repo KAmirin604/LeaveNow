@@ -1,0 +1,339 @@
+using Hangfire;
+using LeaveNow.Core.Jobs;
+using LeaveNow.Core.Notifications;
+using LeaveNow.Core.Scoring;
+using LeaveNow.Core.Settings;
+using LeaveNow.Core.Sites;
+using LeaveNow.Infrastructure.Discovery;
+using LeaveNow.Infrastructure.Notifications;
+using LeaveNow.Infrastructure.Options;
+using LeaveNow.Infrastructure.Scoring;
+using LeaveNow.Infrastructure.Sites;
+using LeaveNow.Infrastructure.Tests.Discovery;
+using LeaveNow.Tests;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Configuration;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Hosting;
+using Microsoft.Extensions.Logging.Abstractions;
+using Telegram.Bot;
+using Telegram.Bot.Types;
+using Telegram.Bot.Types.ReplyMarkups;
+using MsOptions = Microsoft.Extensions.Options.Options;
+
+namespace LeaveNow.Infrastructure.Tests.Notifications;
+
+public sealed class TelegramUpdateHandlerTests : IDisposable
+{
+    private const long OwnChat = 4242;
+    private const long Stranger = 666;
+
+    private readonly TestDb _db = new();
+    private readonly TestClock _clock = new(new DateTimeOffset(2026, 12, 4, 9, 0, 0, TimeSpan.Zero));
+    private readonly FakeTelegramClient _telegram = new();
+    private readonly RecordingJobClient _jobs = new();
+    private int _updateId;
+
+    public void Dispose() => _db.Dispose();
+
+    private async Task<int> AddJobAsync(JobStatus status, int score = 80, string title = "Backend Developer")
+    {
+        await using var db = _db.Create();
+        var job = new JobPosting { ExternalId = $"{title}-{score}", Title = title, Company = "Acme", Url = $"https://www.linkedin.com/jobs/view/{score}" };
+        job.MoveTo(JobStatus.Screened);
+        job.ApplyScoring(new ScoringDecision(JobStatus.Scored, score));
+        if (status is JobStatus.Notified or JobStatus.Approved or JobStatus.Declined)
+        {
+            job.MoveTo(JobStatus.Notified);
+        }
+
+        if (status is JobStatus.Approved or JobStatus.Declined)
+        {
+            job.MoveTo(status);
+        }
+
+        db.Jobs.Add(job);
+        await db.SaveChangesAsync();
+        db.JobScores.Add(JobScore.Full(job.Id, new FullScore(new ScoreBreakdown(score, score, score, score), ["C#"], ["Go"], "test-model"), _clock.Now));
+        await db.SaveChangesAsync();
+        return job.Id;
+    }
+
+    private async Task HandleAsync(Update update, long ownChat = OwnChat)
+    {
+        await using var db = _db.Create();
+        var telegramOptions = MsOptions.Create(new TelegramOptions { BotToken = "1:test", ChatId = ownChat });
+        var handler = new TelegramUpdateHandler(
+            db,
+            _telegram,
+            new TelegramNotifier(telegramOptions, _telegram),
+            _jobs,
+            new RecordingDelay(),
+            _clock,
+            telegramOptions,
+            MsOptions.Create(new DiscoveryOptions()));
+        await handler.HandleAsync(update, CancellationToken.None);
+    }
+
+    private Update Command(string text, long chat = OwnChat) => new()
+    {
+        Id = ++_updateId,
+        Message = new Message { Id = _updateId, Chat = new Chat { Id = chat }, Text = text },
+    };
+
+    private Update Tap(string data, long chat = OwnChat, int messageId = 77) => new()
+    {
+        Id = ++_updateId,
+        CallbackQuery = new CallbackQuery
+        {
+            Id = $"tap-{_updateId}",
+            Data = data,
+            From = new User { Id = chat, FirstName = "Me" },
+            Message = new Message { Id = messageId, Chat = new Chat { Id = chat } },
+        },
+    };
+
+    private async Task<JobStatus> StatusAsync(int jobId)
+    {
+        await using var db = _db.Create();
+        return (await db.Jobs.AsNoTracking().SingleAsync(j => j.Id == jobId)).Status;
+    }
+
+    [Fact]
+    public async Task Go_approves_a_notified_job_answers_the_tap_and_edits_the_message()
+    {
+        var jobId = await AddJobAsync(JobStatus.Notified);
+
+        await HandleAsync(Tap($"go:{jobId}"));
+
+        Assert.Equal(JobStatus.Approved, await StatusAsync(jobId));
+        Assert.Equal("GO: Approved, tailoring comes in milestone 5", Assert.Single(_telegram.Answers).Text);
+        var edit = Assert.Single(_telegram.Edits);
+        Assert.Equal(77, edit.MessageId);
+        Assert.Equal(OwnChat, edit.ChatId.Identifier);
+        Assert.StartsWith("<b>GO: Approved, tailoring comes in milestone 5</b>\n\n<b>Backend Developer</b>", edit.Text);
+        Assert.Null(edit.ReplyMarkup);
+    }
+
+    [Fact]
+    public async Task The_same_tap_again_changes_nothing_and_sends_no_new_content()
+    {
+        var jobId = await AddJobAsync(JobStatus.Notified);
+        await HandleAsync(Tap($"go:{jobId}"));
+
+        await HandleAsync(Tap($"go:{jobId}"));
+        await HandleAsync(Tap($"nogo:{jobId}"));
+
+        Assert.Equal(JobStatus.Approved, await StatusAsync(jobId));
+        Assert.Single(_telegram.Edits.Select(e => (e.Text, e.ReplyMarkup)).Distinct());
+        Assert.Equal("Already answered. GO: Approved, tailoring comes in milestone 5", _telegram.Answers[^1].Text);
+    }
+
+    [Fact]
+    public async Task No_go_declines_and_later_keeps_the_job_notified_with_its_buttons()
+    {
+        var declined = await AddJobAsync(JobStatus.Notified, score: 75);
+        var later = await AddJobAsync(JobStatus.Notified, score: 85);
+
+        await HandleAsync(Tap($"nogo:{declined}"));
+        await HandleAsync(Tap($"later:{later}"));
+
+        Assert.Equal(JobStatus.Declined, await StatusAsync(declined));
+        Assert.Equal(JobStatus.Notified, await StatusAsync(later));
+        Assert.StartsWith("<b>NO GO: Declined</b>", _telegram.Edits[0].Text);
+        Assert.StartsWith("<b>Later: kept in /pending</b>", _telegram.Edits[1].Text);
+        var buttons = Assert.IsType<InlineKeyboardMarkup>(_telegram.Edits[1].ReplyMarkup);
+        Assert.Equal([$"go:{later}", $"nogo:{later}", $"later:{later}"], buttons.InlineKeyboard.SelectMany(row => row).Select(b => b.CallbackData));
+
+        await HandleAsync(Tap($"go:{later}"));
+
+        Assert.Equal(JobStatus.Approved, await StatusAsync(later));
+    }
+
+    [Fact]
+    public async Task A_forged_button_is_answered_and_changes_nothing()
+    {
+        var jobId = await AddJobAsync(JobStatus.Notified);
+
+        await HandleAsync(Tap("go:abc"));
+        await HandleAsync(Tap("go:999999"));
+
+        Assert.Equal(JobStatus.Notified, await StatusAsync(jobId));
+        Assert.All(_telegram.Answers, answer => Assert.Equal("That button no longer works.", answer.Text));
+        Assert.Empty(_telegram.Edits);
+    }
+
+    [Fact]
+    public async Task A_stranger_can_not_tap_or_command_and_gets_no_reply()
+    {
+        var jobId = await AddJobAsync(JobStatus.Notified);
+
+        await HandleAsync(Tap($"go:{jobId}", chat: Stranger));
+        await HandleAsync(Command("/scan", chat: Stranger));
+        await HandleAsync(Command("/pause", chat: Stranger));
+
+        Assert.Equal(JobStatus.Notified, await StatusAsync(jobId));
+        Assert.Empty(_telegram.Requests);
+        Assert.Empty(_jobs.Created);
+        await using var db = _db.Create();
+        Assert.False((await db.ScanSchedules.SingleAsync()).Paused);
+    }
+
+    [Fact]
+    public async Task Start_before_setup_replies_with_the_chat_id_and_nothing_else_is_answered()
+    {
+        await HandleAsync(Command("/start", chat: Stranger), ownChat: 0);
+        await HandleAsync(Command("/scan", chat: Stranger), ownChat: 0);
+
+        var reply = Assert.Single(_telegram.Sent);
+        Assert.Equal(Stranger, reply.ChatId.Identifier);
+        Assert.Contains("This chat's ID is 666.", reply.Text);
+        Assert.Contains("dotnet user-secrets set \"Telegram:ChatId\" \"666\"", reply.Text);
+        Assert.Empty(_jobs.Created);
+    }
+
+    [Fact]
+    public async Task Once_set_up_start_from_another_chat_gets_no_reply()
+    {
+        await HandleAsync(Command("/start", chat: Stranger));
+
+        Assert.Empty(_telegram.Requests);
+
+        await HandleAsync(Command("/start"));
+
+        Assert.StartsWith("LeaveNow is connected.", Assert.Single(_telegram.Sent).Text);
+    }
+
+    [Fact]
+    public async Task Scan_queues_a_scan_like_the_dashboard()
+    {
+        await HandleAsync(Command("/scan@leavenow_test_bot"));
+
+        var job = Assert.Single(_jobs.Created);
+        Assert.Equal(typeof(DiscoveryJobs), job.Type);
+        Assert.Equal(nameof(DiscoveryJobs.ScanNowAsync), job.Method.Name);
+        Assert.StartsWith("Scan queued.", Assert.Single(_telegram.Sent).Text);
+    }
+
+    [Fact]
+    public async Task Pause_stops_the_recurring_tick_from_scanning_and_resume_clears_it()
+    {
+        await using (var db = _db.Create())
+        {
+            db.SavedSearches.Add(new SavedSearch { Keywords = "Backend" });
+            await db.SaveChangesAsync();
+        }
+
+        await HandleAsync(Command("/pause"));
+
+        var site = new FixtureJobSite(JobSource.LinkedIn, new SiteFixture { Pages = [[]] });
+        await TickAsync(site);
+        Assert.Empty(site.PagesRequested);
+        await using (var db = _db.Create())
+        {
+            var schedule = await db.ScanSchedules.AsNoTracking().SingleAsync();
+            Assert.True(schedule.Paused);
+            Assert.Null(schedule.LastStartedAt);
+        }
+
+        await HandleAsync(Command("/resume"));
+
+        await TickAsync(site);
+        Assert.Equal([1], site.PagesRequested);
+        Assert.Equal(
+            ["Automatic scans are paused. /scan still runs one, and /resume starts them again.", "Automatic scans are on again."],
+            _telegram.Sent.Select(s => s.Text));
+    }
+
+    private async Task TickAsync(FixtureJobSite site)
+    {
+        await using var db = _db.Create();
+        var options = MsOptions.Create(new DiscoveryOptions());
+        var random = new FixedRandom(0.5);
+        var runner = new DiscoveryRunner(
+            db, [site], new FakeBrowserSession(), new RecordingJobClient(), new RecordingDelay(), random, _clock, options, NullLogger<DiscoveryRunner>.Instance);
+        await new DiscoveryJobs(db, runner, random, _clock, options).TickAsync(CancellationToken.None);
+    }
+
+    [Fact]
+    public async Task Pending_resends_notified_jobs_best_first_with_their_buttons()
+    {
+        var good = await AddJobAsync(JobStatus.Notified, score: 75, title: "Backend Developer");
+        var best = await AddJobAsync(JobStatus.Notified, score: 90, title: "Platform Engineer");
+        await AddJobAsync(JobStatus.Approved, score: 95, title: "Approved Already");
+        await AddJobAsync(JobStatus.Scored, score: 99, title: "Not Sent Yet");
+
+        await HandleAsync(Command("/pending"));
+
+        var sent = _telegram.Sent;
+        Assert.Equal(3, sent.Count);
+        Assert.StartsWith("<b>Platform Engineer</b>", sent[0].Text);
+        Assert.Equal($"go:{best}", Assert.IsType<InlineKeyboardMarkup>(sent[0].ReplyMarkup).InlineKeyboard.First().First().CallbackData);
+        Assert.StartsWith("<b>Backend Developer</b>", sent[1].Text);
+        Assert.Equal($"go:{good}", Assert.IsType<InlineKeyboardMarkup>(sent[1].ReplyMarkup).InlineKeyboard.First().First().CallbackData);
+        Assert.Equal("2 job(s) waiting for your answer, above.", sent[2].Text);
+    }
+
+    [Fact]
+    public async Task Pending_with_nothing_waiting_says_so()
+    {
+        await HandleAsync(Command("/pending"));
+
+        Assert.Equal("Nothing is waiting for your answer.", Assert.Single(_telegram.Sent).Text);
+    }
+
+    [Fact]
+    public async Task Status_names_each_status_count_the_scans_and_the_sites()
+    {
+        await AddJobAsync(JobStatus.Notified, score: 75);
+        await AddJobAsync(JobStatus.Notified, score: 76);
+        await AddJobAsync(JobStatus.Approved, score: 77);
+        await HandleAsync(Command("/pause"));
+
+        await HandleAsync(Command("/status"));
+
+        var text = _telegram.Sent[^1].Text;
+        Assert.Contains("Jobs: Notified 2, Approved 1", text);
+        Assert.Contains("Last scan: none yet", text);
+        Assert.Contains("Next scan: automatic scans are paused (/resume)", text);
+        Assert.Contains("LinkedIn: active", text);
+        Assert.Contains("JobStreet: active", text);
+    }
+
+    [Fact]
+    public async Task The_bot_service_polls_updates_and_handles_each_once()
+    {
+        var settings = new Dictionary<string, string?>
+        {
+            ["ConnectionStrings:LeaveNow"] = _db.ConnectionString,
+            ["Telegram:BotToken"] = "123456:not-a-real-token",
+            ["Telegram:ChatId"] = OwnChat.ToString(),
+        };
+        var configuration = new ConfigurationBuilder().AddInMemoryCollection(settings).Build();
+        var services = new ServiceCollection().AddLogging().AddInfrastructure(configuration);
+        services.AddSingleton<ITelegramBotClient>(_telegram);
+        services.AddSingleton<IBackgroundJobClient>(_jobs);
+        await using var provider = services.BuildServiceProvider();
+        var bot = Assert.Single(provider.GetServices<IHostedService>().OfType<TelegramBotService>());
+
+        _telegram.Push(Command("/scan"));
+        await bot.StartAsync(CancellationToken.None);
+        try
+        {
+            var deadline = DateTime.UtcNow.AddSeconds(10);
+            while (_telegram.Sent.Count == 0 && DateTime.UtcNow < deadline)
+            {
+                await Task.Delay(20);
+            }
+
+            await Task.Delay(200);
+        }
+        finally
+        {
+            await bot.StopAsync(CancellationToken.None);
+        }
+
+        Assert.StartsWith("Scan queued.", Assert.Single(_telegram.Sent).Text);
+        Assert.Single(_jobs.Created);
+    }
+}
