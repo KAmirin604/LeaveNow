@@ -1,45 +1,71 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { useState } from 'react'
+import { Fragment, useState } from 'react'
 import { ErrorText } from '@/components/form'
-import { card, primaryButton } from '@/components/styles'
-import { getDiscovery, getJobs, scanNow } from '@/lib/endpoints'
+import { card, primaryButton, secondaryButton } from '@/components/styles'
+import { getDiscovery, getJob, getJobs, scanNow } from '@/lib/endpoints'
 import { formatDateTime } from '@/lib/format'
-import type { DiscoveryStatus, JobListItem, JobStatus } from '@/lib/types'
+import type { DiscoveryStatus, JobListItem, JobStatus, ScoreBreakdown } from '@/lib/types'
 
 // Scans run in the background on the API; polling shows new jobs as they arrive.
 const refetchInterval = 10_000
 
+const statusLabel: Partial<Record<JobStatus, string>> = {
+  BelowThreshold: 'Below threshold',
+}
+
+const labelOf = (status: JobStatus) => statusLabel[status] ?? status
+
 const statusFilters: { value: JobStatus | ''; label: string }[] = [
   { value: '', label: 'All' },
-  { value: 'Screened', label: 'Screened' },
-  { value: 'Rejected', label: 'Rejected' },
-  { value: 'Discovered', label: 'Discovered' },
+  ...(['Scored', 'BelowThreshold', 'Screened', 'Rejected', 'Discovered'] as const).map((value) => ({
+    value,
+    label: labelOf(value),
+  })),
 ]
 
 const statusStyle: Partial<Record<JobStatus, string>> = {
+  Scored: 'bg-blue-100 text-blue-800',
+  BelowThreshold: 'bg-slate-100 text-slate-700',
   Screened: 'bg-green-100 text-green-800',
   Rejected: 'bg-slate-200 text-slate-700',
   Discovered: 'bg-amber-100 text-amber-800',
 }
 
+type SortOrder = 'score' | 'newest'
+
+// The API returns jobs newest first, and Array.sort is stable, so equal scores stay newest first.
+const byScore = (a: JobListItem, b: JobListItem) => (b.score ?? -1) - (a.score ?? -1)
+
+const breakdownParts: { key: keyof ScoreBreakdown; label: string }[] = [
+  { key: 'skills', label: 'Skills' },
+  { key: 'seniority', label: 'Seniority' },
+  { key: 'domain', label: 'Domain' },
+  { key: 'locationSalary', label: 'Location and salary' },
+]
+
 const cell = 'px-3 py-2'
+const select = 'rounded-md border border-slate-300 bg-white px-2 py-1.5 text-sm'
 
 export default function JobsPage() {
   const [status, setStatus] = useState<JobStatus | ''>('')
+  const [sort, setSort] = useState<SortOrder>('score')
   const jobs = useQuery({ queryKey: ['jobs', status], queryFn: () => getJobs(status), refetchInterval })
 
   return (
     <div className="space-y-4">
       <ScanPanel />
-      <div className="flex items-center gap-3">
+      <div className="flex flex-wrap items-center gap-3">
         <h1 className="text-lg font-semibold">Jobs</h1>
         <label className="ml-auto flex items-center gap-2 text-sm text-slate-700">
+          Sort by
+          <select value={sort} onChange={(e) => setSort(e.target.value as SortOrder)} className={select}>
+            <option value="score">Score</option>
+            <option value="newest">Newest</option>
+          </select>
+        </label>
+        <label className="flex items-center gap-2 text-sm text-slate-700">
           Status
-          <select
-            value={status}
-            onChange={(e) => setStatus(e.target.value as JobStatus | '')}
-            className="rounded-md border border-slate-300 bg-white px-2 py-1.5 text-sm"
-          >
+          <select value={status} onChange={(e) => setStatus(e.target.value as JobStatus | '')} className={select}>
             {statusFilters.map((filter) => (
               <option key={filter.label} value={filter.value}>
                 {filter.label}
@@ -55,11 +81,11 @@ export default function JobsPage() {
       ) : jobs.data.length === 0 ? (
         <p className="text-sm text-slate-600">
           {status
-            ? `No ${status.toLowerCase()} jobs.`
+            ? `No ${labelOf(status).toLowerCase()} jobs.`
             : 'No jobs yet. Add a saved search and log in to the sites in Settings, then click Scan now.'}
         </p>
       ) : (
-        <JobTable jobs={jobs.data} />
+        <JobTable jobs={sort === 'score' ? jobs.data.toSorted(byScore) : jobs.data} />
       )}
     </div>
   )
@@ -117,11 +143,14 @@ function scanSummary({ autoScan, nextScanAt, lastStartedAt, lastFinishedAt }: Di
 }
 
 function JobTable({ jobs }: { jobs: JobListItem[] }) {
+  const [openId, setOpenId] = useState<number | null>(null)
+
   return (
     <div className="overflow-x-auto rounded-lg border border-slate-200 bg-white">
       <table className="w-full text-left text-sm">
         <thead className="bg-slate-100 text-slate-600">
           <tr>
+            <th className={cell}>Score</th>
             <th className={cell}>Job</th>
             <th className={cell}>Location</th>
             <th className={cell}>Salary</th>
@@ -131,28 +160,115 @@ function JobTable({ jobs }: { jobs: JobListItem[] }) {
           </tr>
         </thead>
         <tbody className="divide-y divide-slate-200">
-          {jobs.map((job) => (
-            <tr key={job.id} className="align-top">
-              <td className={cell}>
-                <a href={job.url} target="_blank" rel="noreferrer" className="font-medium hover:underline">
-                  {job.title}
-                </a>
-                <div className="text-slate-600">{job.company}</div>
-              </td>
-              <td className={cell}>{job.location ?? ''}</td>
-              <td className={cell}>{job.salaryText ?? <span className="text-slate-500">Not shown</span>}</td>
-              <td className={cell}>{job.source}</td>
-              <td className={cell}>
-                <span className={`rounded px-1.5 py-0.5 text-xs ${statusStyle[job.status] ?? 'bg-slate-100 text-slate-700'}`}>
-                  {job.status}
-                </span>
-                {job.rejectReason && <div className="mt-1 text-xs text-slate-600">{job.rejectReason}</div>}
-              </td>
-              <td className={cell}>{formatDateTime(job.discoveredAt)}</td>
-            </tr>
-          ))}
+          {jobs.map((job) => {
+            const open = openId === job.id
+            const detailsId = `score-details-${job.id}`
+            return (
+              <Fragment key={job.id}>
+                <tr className="align-top">
+                  <td className={cell}>
+                    {job.score === null ? (
+                      <span className="text-slate-500">–</span>
+                    ) : (
+                      <div className="flex items-center gap-2">
+                        <span className="text-base font-semibold tabular-nums">{job.score}</span>
+                        <button
+                          type="button"
+                          className={`${secondaryButton} px-2 py-0.5 text-xs`}
+                          aria-expanded={open}
+                          aria-controls={detailsId}
+                          onClick={() => setOpenId(open ? null : job.id)}
+                        >
+                          {open ? 'Hide' : 'Why?'}
+                        </button>
+                      </div>
+                    )}
+                  </td>
+                  <td className={cell}>
+                    <a href={job.url} target="_blank" rel="noreferrer" className="font-medium hover:underline">
+                      {job.title}
+                    </a>
+                    <div className="text-slate-600">{job.company}</div>
+                  </td>
+                  <td className={cell}>{job.location ?? ''}</td>
+                  <td className={cell}>{job.salaryText ?? <span className="text-slate-500">Not shown</span>}</td>
+                  <td className={cell}>{job.source}</td>
+                  <td className={cell}>
+                    <span
+                      className={`rounded px-1.5 py-0.5 text-xs ${statusStyle[job.status] ?? 'bg-slate-100 text-slate-700'}`}
+                    >
+                      {labelOf(job.status)}
+                    </span>
+                    {job.rejectReason && <div className="mt-1 text-xs text-slate-600">{job.rejectReason}</div>}
+                  </td>
+                  <td className={cell}>{formatDateTime(job.discoveredAt)}</td>
+                </tr>
+                {open && (
+                  <tr id={detailsId}>
+                    <td colSpan={7} className="bg-slate-50 px-3 py-3">
+                      <ScoreDetails job={job} />
+                    </td>
+                  </tr>
+                )}
+              </Fragment>
+            )
+          })}
         </tbody>
       </table>
     </div>
+  )
+}
+
+function ScoreDetails({ job }: { job: JobListItem }) {
+  const detail = useQuery({ queryKey: ['job', job.id], queryFn: () => getJob(job.id) })
+
+  if (detail.isPending) return <p>Loading…</p>
+  if (detail.isError) return <ErrorText error={detail.error} />
+
+  const { quickScore, fullScore } = detail.data
+  if (!fullScore) {
+    return (
+      <p className="text-slate-700">
+        {quickScore === null
+          ? 'Not scored yet.'
+          : `Quick score ${quickScore}: a clear misfit, so it wasn't given a full score.`}
+      </p>
+    )
+  }
+
+  return (
+    <section aria-label={`Score breakdown for ${job.title}`} className="grid gap-4 sm:grid-cols-3">
+      <div>
+        <h2 className="font-medium">Breakdown</h2>
+        <dl className="mt-1 grid grid-cols-[auto_auto] justify-start gap-x-4 gap-y-0.5">
+          {breakdownParts.map(({ key, label }) => (
+            <Fragment key={key}>
+              <dt className="text-slate-600">{label}</dt>
+              <dd className="tabular-nums">{fullScore.breakdown[key]}</dd>
+            </Fragment>
+          ))}
+        </dl>
+      </div>
+      <div>
+        <h2 className="font-medium">Top matches</h2>
+        <ul className="mt-1 list-disc pl-5">
+          {fullScore.topMatches.map((match) => (
+            <li key={match}>{match}</li>
+          ))}
+        </ul>
+      </div>
+      <div>
+        <h2 className="font-medium">Missing skills</h2>
+        {fullScore.missingSkills.length === 0 ? (
+          <p className="mt-1 text-slate-600">None</p>
+        ) : (
+          <ul className="mt-1 list-disc pl-5">
+            {fullScore.missingSkills.map((skill) => (
+              <li key={skill}>{skill}</li>
+            ))}
+          </ul>
+        )}
+      </div>
+    </section>
   )
 }

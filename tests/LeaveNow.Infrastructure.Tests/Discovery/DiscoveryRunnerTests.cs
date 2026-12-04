@@ -1,9 +1,11 @@
 using LeaveNow.Core.Discovery;
 using LeaveNow.Core.Jobs;
+using LeaveNow.Core.Scoring;
 using LeaveNow.Core.Settings;
 using LeaveNow.Core.Sites;
 using LeaveNow.Infrastructure.Discovery;
 using LeaveNow.Infrastructure.Options;
+using LeaveNow.Infrastructure.Scoring;
 using LeaveNow.Infrastructure.Sites;
 using LeaveNow.Tests;
 using Microsoft.EntityFrameworkCore;
@@ -18,6 +20,7 @@ public sealed class DiscoveryRunnerTests : IDisposable
     private readonly TestClock _clock = new(new DateTimeOffset(2026, 12, 1, 9, 0, 0, TimeSpan.Zero));
     private readonly RecordingDelay _delay = new();
     private readonly FakeBrowserSession _browser = new();
+    private readonly RecordingJobClient _jobs = new();
 
     public void Dispose() => _db.Dispose();
 
@@ -60,7 +63,7 @@ public sealed class DiscoveryRunnerTests : IDisposable
     {
         await using var db = _db.Create();
         var runner = new DiscoveryRunner(
-            db, sites, _browser, _delay, new FixedRandom(random), _clock,
+            db, sites, _browser, _jobs, _delay, new FixedRandom(random), _clock,
             MsOptions.Create(new DiscoveryOptions { Policy = policy ?? new DiscoveryPolicy() }),
             NullLogger<DiscoveryRunner>.Instance);
         await runner.RunAsync(CancellationToken.None);
@@ -249,6 +252,46 @@ public sealed class DiscoveryRunnerTests : IDisposable
         var job = Assert.Single(await JobsAsync());
         Assert.Equal(JobStatus.Screened, job.Status);
         Assert.Equal(["https://jobs.example/1"], site.DetailsRequested);
+    }
+
+    [Fact]
+    public async Task Queues_scoring_for_each_job_it_screens_then_for_screened_jobs_left_from_before()
+    {
+        var search = await AddSearchAsync();
+        await SavePreferencesAsync(new JobPreferences { ExcludedCompanies = ["Globex"] });
+        await SeedScreenedJobAsync(JobSource.JobStreet, Listing("backlog", title: "Data Engineer"), search.Id, _clock.Now.AddDays(-1));
+        await using (var db = _db.Create())
+        {
+            var scored = JobPosting.Discover(JobSource.JobStreet, Listing("scored", title: "QA Engineer"), search.Id, _clock.Now.AddDays(-1));
+            scored.MoveTo(JobStatus.Screened);
+            scored.ApplyScoring(new ScoringDecision(JobStatus.Scored, 80));
+            db.Jobs.Add(scored);
+            await db.SaveChangesAsync();
+        }
+
+        var site = Site(JobSource.LinkedIn, [[Listing("1"), Listing("2"), Listing("3"), Listing("4", company: "Globex")]]);
+
+        await RunAsync([site]);
+
+        var ids = (await JobsAsync()).ToDictionary(j => j.ExternalId, j => j.Id);
+        Assert.All(_jobs.Created, job =>
+        {
+            Assert.Equal(typeof(ScoringJobs), job.Type);
+            Assert.Equal(nameof(ScoringJobs.ScoreAsync), job.Method.Name);
+        });
+        Assert.Equal([ids["1"], ids["2"], ids["3"], ids["backlog"]], _jobs.Created.Select(job => (int)job.Args[0]!));
+    }
+
+    [Fact]
+    public async Task A_second_scan_queues_a_job_that_is_still_screened_again()
+    {
+        await AddSearchAsync();
+        await RunAsync([Site(JobSource.LinkedIn, [[Listing("1")]])]);
+
+        await RunAsync([Site(JobSource.LinkedIn, [[Listing("1")]])]);
+
+        var id = Assert.Single(await JobsAsync()).Id;
+        Assert.Equal([id, id], _jobs.Created.Select(job => (int)job.Args[0]!));
     }
 
     private async Task<SiteState> StateAsync(JobSource source)

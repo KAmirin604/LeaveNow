@@ -28,12 +28,38 @@
           "url": "https://example.com/fixture/linkedin/3",
           "salaryText": "RM 3,000 - 4,000 per month",
           "postedAt": null
+        },
+        {
+          "externalId": "fixture-li-4",
+          "title": "Platform Engineer",
+          "company": "Hooli",
+          "location": "Kuala Lumpur",
+          "url": "https://example.com/fixture/linkedin/4",
+          "salaryText": null,
+          "postedAt": null
+        },
+        {
+          "externalId": "fixture-li-5",
+          "title": "Data Analyst",
+          "company": "Umbrella Sdn Bhd",
+          "location": "Cyberjaya",
+          "url": "https://example.com/fixture/linkedin/5",
+          "salaryText": "RM 8,500 - 9,500 per month",
+          "postedAt": null
         }
       ]
     ],
     "details": {
       "https://example.com/fixture/linkedin/1": {
         "description": "Build and run REST APIs in C# and .NET. At least 3 years of experience.",
+        "applyType": "InSite"
+      },
+      "https://example.com/fixture/linkedin/4": {
+        "description": "Run our Linux servers, CI pipelines and PostgreSQL databases. Terraform and AWS experience needed.",
+        "applyType": "External"
+      },
+      "https://example.com/fixture/linkedin/5": {
+        "description": "Build Power BI dashboards and SQL reports for the finance team.",
         "applyType": "InSite"
       }
     }

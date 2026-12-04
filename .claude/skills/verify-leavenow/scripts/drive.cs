@@ -5,13 +5,13 @@
 // Drives a running verification instance in headless Chrome and saves evidence.
 // Usage (from anywhere inside the repo):
 //   dotnet run .claude/skills/verify-leavenow/scripts/drive.cs -- <journey> [runId]
-// Journeys: shell, hangfire, jobs, sites. Exit code 0 = PASS. Evidence: .verify/<runId>/evidence/<HHmmss>-<journey>/
+// Journeys: shell, hangfire, jobs, sites, scoring. Exit code 0 = PASS. Evidence: .verify/<runId>/evidence/<HHmmss>-<journey>/
 
 using System.Text.Json;
 using System.Text.RegularExpressions;
 using Microsoft.Playwright;
 
-var journeys = new[] { "shell", "hangfire", "jobs", "sites" };
+var journeys = new[] { "shell", "hangfire", "jobs", "sites", "scoring" };
 var journey = args.FirstOrDefault() ?? throw new ArgumentException($"Pass a journey: {string.Join(", ", journeys)}.");
 
 var repo = FindRepo(Directory.GetCurrentDirectory());
@@ -38,6 +38,7 @@ try
         case "hangfire": await Hangfire(); break;
         case "jobs": await Jobs(); break;
         case "sites": await Sites(); break;
+        case "scoring": await Scoring(); break;
         default: throw new ArgumentException($"Unknown journey '{journey}'. Known: {string.Join(", ", journeys)}.");
     }
     Note("RESULT PASS");
@@ -130,12 +131,13 @@ async Task Jobs()
     await SetUpAndScan();
 
     var rows = page.GetByRole(AriaRole.Row);
-    await Assertions.Expect(rows).ToHaveCountAsync(4, new() { Timeout = 90_000 });
+    await Assertions.Expect(rows).ToHaveCountAsync(6, new() { Timeout = 90_000 });
     await Assertions.Expect(page.GetByText("Last scan finished")).ToBeVisibleAsync(new() { Timeout = 90_000 });
-    await Assertions.Expect(rows.Filter(new() { HasText = "Acme Sdn Bhd" })).ToContainTextAsync("Screened");
+    // Acme passes screening and then moves on to Scored once the fixture scorer has scored it.
+    await Assertions.Expect(rows.Filter(new() { HasText = "Acme Sdn Bhd" })).ToContainTextAsync("Scored", new() { Timeout = 90_000 });
     await Assertions.Expect(rows.Filter(new() { HasText = "Globex Berhad" })).ToContainTextAsync("Excluded company: Globex");
     await Assertions.Expect(rows.Filter(new() { HasText = "Initech" })).ToContainTextAsync("Salary below MYR 8,000/month");
-    Note($"Scan finished; header + 3 fixture jobs, screened as expected:\n{await page.GetByRole(AriaRole.Table).InnerTextAsync()}");
+    Note($"Scan finished; header + 5 fixture jobs, screened as expected:\n{await page.GetByRole(AriaRole.Table).InnerTextAsync()}");
     await Shot("jobs");
 
     await page.GetByLabel("Status").SelectOptionAsync("Rejected");
@@ -143,6 +145,57 @@ async Task Jobs()
     await Assertions.Expect(rows.Filter(new() { HasText = "Acme Sdn Bhd" })).ToHaveCountAsync(0);
     Note("Status filter 'Rejected' shows only the two rejected jobs.");
     await Shot("rejected");
+}
+
+// Checks that every screened fixture job gets its recorded score, ranked best first, and that a score explains itself.
+// Reuses the jobs journey's scan when it ran first in this launch; scans itself otherwise.
+async Task Scoring()
+{
+    await page.GotoAsync(webUrl);
+    await Assertions.Expect(page.GetByText("Loading…")).ToHaveCountAsync(0);
+    if (await page.GetByRole(AriaRole.Row).CountAsync() == 0)
+    {
+        await SetUpAndScan();
+    }
+
+    var rows = page.Locator("tbody > tr");
+    var expected = new[] { ("Backend Developer", "83", "Scored"), ("Platform Engineer", "66", "Below threshold"), ("Data Analyst", "30", "Below threshold") };
+    for (var i = 0; i < expected.Length; i++)
+    {
+        var (title, score, status) = expected[i];
+        var row = rows.Nth(i);
+        await Assertions.Expect(row).ToContainTextAsync(title, new() { Timeout = 90_000 });
+        await Assertions.Expect(row.Locator("td").First).ToContainTextAsync(score);
+        await Assertions.Expect(row).ToContainTextAsync(status);
+    }
+    await Assertions.Expect(rows).ToHaveCountAsync(5);
+    Note($"Jobs sorted by score, best first (83 = 0.40*90 + 0.25*80 + 0.15*70 + 0.20*80 = 82.5 rounded; 66 likewise; 30 is a quick score):\n{await page.GetByRole(AriaRole.Table).InnerTextAsync()}");
+    await Shot("ranked");
+
+    await page.GetByLabel("Status").SelectOptionAsync("Scored");
+    await Assertions.Expect(rows).ToHaveCountAsync(1);
+    var acme = rows.Filter(new() { HasText = "Acme Sdn Bhd" });
+    await Assertions.Expect(acme).ToContainTextAsync("Scored");
+    Note("Status filter 'Scored' shows only the Acme job.");
+    await Shot("scored");
+
+    await acme.GetByRole(AriaRole.Button, new() { Name = "Why?" }).ClickAsync();
+    var breakdown = page.GetByRole(AriaRole.Region, new() { Name = "Score breakdown for Backend Developer" });
+    await Assertions.Expect(breakdown).ToContainTextAsync("Skills90");
+    await Assertions.Expect(breakdown).ToContainTextAsync("Location and salary80");
+    await Assertions.Expect(breakdown.GetByRole(AriaRole.Listitem)).ToHaveTextAsync(
+        ["C# and .NET REST APIs", "3+ years of backend work", "Based in Kuala Lumpur", "Kubernetes"]);
+    await Assertions.Expect(acme.GetByRole(AriaRole.Button, new() { Name = "Hide" })).ToHaveAttributeAsync("aria-expanded", "true");
+    Note($"Clicked 'Why?' on Acme; the breakdown opened in place:\n{await breakdown.InnerTextAsync()}");
+    await Shot("breakdown");
+
+    await page.GetByLabel("Status").SelectOptionAsync("Below threshold");
+    await Assertions.Expect(rows).ToHaveCountAsync(2);
+    var analyst = rows.Filter(new() { HasText = "Umbrella Sdn Bhd" });
+    await analyst.GetByRole(AriaRole.Button, new() { Name = "Why?" }).ClickAsync();
+    await Assertions.Expect(page.GetByText("Quick score 30")).ToBeVisibleAsync();
+    Note("Status filter 'Below threshold' shows the two low scorers; the Data Analyst explains it stopped at its quick score.");
+    await Shot("quick-only");
 }
 
 // Shows both sites in Settings, with JobStreet paused by the fixture CAPTCHA, and resumes it.

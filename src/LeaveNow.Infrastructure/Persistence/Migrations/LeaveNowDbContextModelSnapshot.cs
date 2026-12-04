@@ -309,12 +309,65 @@ namespace LeaveNow.Infrastructure.Persistence.Migrations
                         });
                 });
 
+            modelBuilder.Entity("LeaveNow.Infrastructure.Scoring.JobScore", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
+
+                    b.Property<string>("Breakdown")
+                        .HasColumnType("jsonb");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<int>("JobPostingId")
+                        .HasColumnType("integer");
+
+                    b.PrimitiveCollection<List<string>>("MissingSkills")
+                        .IsRequired()
+                        .HasColumnType("text[]");
+
+                    b.Property<string>("Model")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.Property<int>("Score")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("Stage")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.PrimitiveCollection<List<string>>("TopMatches")
+                        .IsRequired()
+                        .HasColumnType("text[]");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("JobPostingId", "Stage")
+                        .IsUnique();
+
+                    b.ToTable("JobScores");
+                });
+
             modelBuilder.Entity("LeaveNow.Core.Jobs.JobPosting", b =>
                 {
                     b.HasOne("LeaveNow.Core.Settings.SavedSearch", null)
                         .WithMany()
                         .HasForeignKey("SavedSearchId")
                         .OnDelete(DeleteBehavior.SetNull);
+                });
+
+            modelBuilder.Entity("LeaveNow.Infrastructure.Scoring.JobScore", b =>
+                {
+                    b.HasOne("LeaveNow.Core.Jobs.JobPosting", null)
+                        .WithMany()
+                        .HasForeignKey("JobPostingId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
                 });
 #pragma warning restore 612, 618
         }

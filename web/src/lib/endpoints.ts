@@ -4,6 +4,7 @@ import type {
   AnswerInput,
   DiscoveryStatus,
   Health,
+  JobDetail,
   JobListItem,
   JobPreferences,
   JobSource,
@@ -46,6 +47,8 @@ export const deleteAnswer = (id: number) => api.send<void>('DELETE', `/api/answe
 
 export const getJobs = (status: JobStatus | '') =>
   api.get<JobListItem[]>(status ? `/api/jobs?status=${status}` : '/api/jobs')
+
+export const getJob = (id: number) => api.get<JobDetail>(`/api/jobs/${id}`)
 
 export const getDiscovery = () => api.get<DiscoveryStatus>('/api/discovery')
 export const scanNow = () => api.send<void>('POST', '/api/discovery/scan')
