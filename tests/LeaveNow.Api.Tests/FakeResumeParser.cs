@@ -7,7 +7,7 @@ public sealed class FakeResumeParser : IResumeParser
     public ProfileData Result { get; set; } = new()
     {
         Contact = new ContactInfo { FullName = "Aisha Rahman", Email = "aisha@example.com" },
-        Skills = ["C#", "React"],
+        Skills = [new Skill("C#"), new Skill("React")],
     };
 
     public Exception? Error { get; set; }

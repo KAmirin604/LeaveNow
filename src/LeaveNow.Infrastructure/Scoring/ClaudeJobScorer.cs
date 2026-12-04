@@ -110,6 +110,8 @@ public sealed class ClaudeJobScorer(IClaudeJsonClient claude, IOptions<ClaudeOpt
         profile.Projects,
         profile.Certifications,
         profile.Achievements,
+        profile.Languages,
+        profile.OtherFacts,
         Preferences = new
         {
             preferences.SalaryCurrency,

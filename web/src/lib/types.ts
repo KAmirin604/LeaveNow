@@ -17,20 +17,30 @@ export type EducationEntry = {
   details: string
 }
 
-export type ProjectEntry = { name: string; description: string; technologies: string[] }
+export type ProjectEntry = { name: string; description: string; technologies: string[]; url: string }
+
+export const skillLevels = ['Familiar', 'Working', 'Strong', 'Expert'] as const
+
+export type SkillLevel = (typeof skillLevels)[number]
+
+export type Skill = { name: string; years: number | null; level: SkillLevel | null }
+
+export type LanguageEntry = { language: string; level: string }
 
 export type ProfileData = {
   contact: ContactInfo
   summary: string
-  skills: string[]
+  skills: Skill[]
   roles: WorkRole[]
   education: EducationEntry[]
   projects: ProjectEntry[]
   certifications: string[]
   achievements: string[]
+  languages: LanguageEntry[]
+  otherFacts: string
 }
 
-export type ProfileResponse = { data: ProfileData; hasResume: boolean; updatedAt: string }
+export type ProfileResponse = { data: ProfileData; hasResume: boolean; updatedAt: string; added: string[] }
 
 export type JobPreferences = {
   id: number
