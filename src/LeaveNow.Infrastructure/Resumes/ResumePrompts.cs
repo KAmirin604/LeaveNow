@@ -13,6 +13,8 @@ public static class ResumePrompts
         - skills: individual skills or technologies, one per item, with the name as written in the resume.
           years: only when the resume states how many years for that skill, otherwise null. Never work it out from role dates.
           level: only when the resume states a proficiency in words that map clearly to Familiar, Working, Strong or Expert, otherwise null.
+          group: the label the resume lists the skill under, as written without the colon (for "Backend: C#, .NET" both skills get "Backend"); empty string when the skills aren't grouped.
+          Spoken languages listed among the skills go in languages, not skills.
         - summary: the resume's own summary or objective section, word for word; empty if there is none.
         - achievements: awards, competitions, honours, representations, talks, open source work and similar achievements that are not part of a role, one per item, as written in the resume.
         - projects: url only when the resume gives the project's link, otherwise an empty string.
@@ -46,11 +48,12 @@ public static class ResumePrompts
               "items": {
                 "type": "object",
                 "additionalProperties": false,
-                "required": ["name", "years", "level"],
+                "required": ["name", "years", "level", "group"],
                 "properties": {
                   "name": { "type": "string" },
                   "years": { "anyOf": [{ "type": "integer" }, { "type": "null" }] },
-                  "level": { "anyOf": [{ "type": "string", "enum": ["Familiar", "Working", "Strong", "Expert"] }, { "type": "null" }] }
+                  "level": { "anyOf": [{ "type": "string", "enum": ["Familiar", "Working", "Strong", "Expert"] }, { "type": "null" }] },
+                  "group": { "type": "string" }
                 }
               }
             },

@@ -34,6 +34,7 @@ public static class ProfileMerge
             {
                 Years = mine.Years ?? theirs.Years,
                 Level = mine.Level ?? theirs.Level,
+                Group = Fill(mine.Group, theirs.Group),
             }, s => $"Skill: {s.Name}", added),
             Roles = MergeRoles(current.Roles, parsed.Roles, added),
             Education = Union(current.Education, parsed.Education, e => $"{e.Institution} {e.Qualification}", (mine, theirs) => mine with

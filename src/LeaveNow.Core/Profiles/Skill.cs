@@ -12,12 +12,13 @@ public enum SkillLevel
 }
 
 /// <summary>A skill, with how long and how well the user has used it when they've said.</summary>
+/// <param name="Group">The label the resume lists it under, such as "Backend"; empty when it has none.</param>
 [JsonConverter(typeof(SkillJsonConverter))]
-public sealed record Skill(string Name, int? Years = null, SkillLevel? Level = null);
+public sealed record Skill(string Name, int? Years = null, SkillLevel? Level = null, string Group = "");
 
 /// <summary>
-/// Writes <c>{"name", "years", "level"}</c>. Also reads a plain string as a skill with only a name, because profiles
-/// saved before skills had years and levels stored them that way.
+/// Writes <c>{"name", "years", "level", "group"}</c>. Also reads a plain string as a skill with only a name, because
+/// profiles saved before skills had years and levels stored them that way. A missing group reads as empty.
 /// </summary>
 public sealed class SkillJsonConverter : JsonConverter<Skill>
 {
@@ -36,6 +37,7 @@ public sealed class SkillJsonConverter : JsonConverter<Skill>
         var name = "";
         int? years = null;
         SkillLevel? level = null;
+        var group = "";
         while (reader.Read() && reader.TokenType != JsonTokenType.EndObject)
         {
             var property = reader.GetString()?.ToLowerInvariant();
@@ -51,13 +53,16 @@ public sealed class SkillJsonConverter : JsonConverter<Skill>
                 case "level":
                     level = reader.TokenType == JsonTokenType.Null ? null : ParseLevel(reader.GetString());
                     break;
+                case "group":
+                    group = reader.GetString() ?? "";
+                    break;
                 default:
                     reader.Skip();
                     break;
             }
         }
 
-        return new Skill(name, years, level);
+        return new Skill(name, years, level, group);
     }
 
     private static SkillLevel ParseLevel(string? text) =>
@@ -87,6 +92,7 @@ public sealed class SkillJsonConverter : JsonConverter<Skill>
             writer.WriteNull("level");
         }
 
+        writer.WriteString("group", value.Group);
         writer.WriteEndObject();
     }
 }
