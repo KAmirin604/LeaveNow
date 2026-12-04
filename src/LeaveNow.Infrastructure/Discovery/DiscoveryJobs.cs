@@ -39,6 +39,10 @@ public sealed class DiscoveryJobs(
     public async Task ScanNowAsync(CancellationToken cancellationToken) =>
         await ScanAsync(await db.ScanSchedules.SingleAsync(cancellationToken), cancellationToken);
 
+    /// <summary>What Scan now and the Telegram /scan command do: one scan at once, due or not.</summary>
+    public static void EnqueueScanNow(IBackgroundJobClient jobs) =>
+        jobs.Enqueue<DiscoveryJobs>(discovery => discovery.ScanNowAsync(CancellationToken.None));
+
     /// <summary>Runs at every startup. AddOrUpdate is keyed by the ID, so restarts never add a second schedule.</summary>
     public static void Register(IRecurringJobManager recurringJobs, bool autoScan)
     {

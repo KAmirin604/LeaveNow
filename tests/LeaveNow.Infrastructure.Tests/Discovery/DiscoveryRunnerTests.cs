@@ -300,6 +300,12 @@ public sealed class DiscoveryRunnerTests : IDisposable
         return await db.SiteStates.AsNoTracking().SingleAsync(s => s.Site == source);
     }
 
+    private async Task<List<string>> NoticesAsync()
+    {
+        await using var db = _db.Create();
+        return await db.Notices.AsNoTracking().OrderBy(n => n.Id).Select(n => n.Text).ToListAsync();
+    }
+
     [Fact]
     public async Task A_captcha_pauses_the_site_for_24_hours_and_stops_scanning_it()
     {
@@ -314,6 +320,7 @@ public sealed class DiscoveryRunnerTests : IDisposable
         var state = await StateAsync(JobSource.LinkedIn);
         Assert.Equal(SitePauseReason.Captcha, state.PauseReason);
         Assert.Equal(_clock.Now.AddHours(24), state.PausedUntil);
+        Assert.StartsWith("LinkedIn is paused. It showed a CAPTCHA", Assert.Single(await NoticesAsync()));
     }
 
     [Fact]
@@ -342,6 +349,7 @@ public sealed class DiscoveryRunnerTests : IDisposable
         Assert.Equal(3, site.DetailsRequested.Count);
         Assert.Equal(["LinkedIn-details", "LinkedIn-details", "LinkedIn-details"], _browser.DebugCaptures);
         Assert.Equal(SitePauseReason.RepeatedFailures, (await StateAsync(JobSource.LinkedIn)).PauseReason);
+        Assert.StartsWith("LinkedIn is paused. Its pages kept failing", Assert.Single(await NoticesAsync()));
     }
 
     [Fact]

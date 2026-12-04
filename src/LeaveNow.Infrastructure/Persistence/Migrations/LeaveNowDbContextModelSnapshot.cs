@@ -37,6 +37,9 @@ namespace LeaveNow.Infrastructure.Persistence.Migrations
                     b.Property<DateTimeOffset?>("NextScanAt")
                         .HasColumnType("timestamp with time zone");
 
+                    b.Property<bool>("Paused")
+                        .HasColumnType("boolean");
+
                     b.HasKey("Id");
 
                     b.ToTable("ScanSchedules");
@@ -44,7 +47,8 @@ namespace LeaveNow.Infrastructure.Persistence.Migrations
                     b.HasData(
                         new
                         {
-                            Id = 1
+                            Id = 1,
+                            Paused = false
                         });
                 });
 
@@ -307,6 +311,37 @@ namespace LeaveNow.Infrastructure.Persistence.Migrations
                             ConsecutiveFailures = 0,
                             DryRunOnly = true
                         });
+                });
+
+            modelBuilder.Entity("LeaveNow.Infrastructure.Notifications.Notice", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("DedupeKey")
+                        .HasColumnType("text");
+
+                    b.Property<DateTimeOffset?>("SentAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("Text")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("DedupeKey")
+                        .IsUnique();
+
+                    b.HasIndex("SentAt");
+
+                    b.ToTable("Notices");
                 });
 
             modelBuilder.Entity("LeaveNow.Infrastructure.Scoring.JobScore", b =>
