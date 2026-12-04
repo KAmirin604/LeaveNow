@@ -8,7 +8,9 @@ using LeaveNow.Infrastructure.Discovery;
 using LeaveNow.Infrastructure.Notifications;
 using LeaveNow.Infrastructure.Options;
 using LeaveNow.Infrastructure.Scoring;
+using LeaveNow.Core.Tailoring;
 using LeaveNow.Infrastructure.Sites;
+using LeaveNow.Infrastructure.Tailoring;
 using LeaveNow.Infrastructure.Tests.Discovery;
 using LeaveNow.Tests;
 using Microsoft.EntityFrameworkCore;
@@ -107,11 +109,11 @@ public sealed class TelegramUpdateHandlerTests : IDisposable
         await HandleAsync(Tap($"go:{jobId}"));
 
         Assert.Equal(JobStatus.Approved, await StatusAsync(jobId));
-        Assert.Equal("GO: Approved, tailoring comes in milestone 5", Assert.Single(_telegram.Answers).Text);
+        Assert.Equal("Approved: tailoring your resume now", Assert.Single(_telegram.Answers).Text);
         var edit = Assert.Single(_telegram.Edits);
         Assert.Equal(77, edit.MessageId);
         Assert.Equal(OwnChat, edit.ChatId.Identifier);
-        Assert.StartsWith("<b>GO: Approved, tailoring comes in milestone 5</b>\n\n<b>Backend Developer</b>", edit.Text);
+        Assert.StartsWith("<b>Approved: tailoring your resume now</b>\n\n<b>Backend Developer</b>", edit.Text);
         Assert.Null(edit.ReplyMarkup);
     }
 
@@ -126,7 +128,7 @@ public sealed class TelegramUpdateHandlerTests : IDisposable
 
         Assert.Equal(JobStatus.Approved, await StatusAsync(jobId));
         Assert.Single(_telegram.Edits.Select(e => (e.Text, e.ReplyMarkup)).Distinct());
-        Assert.Equal("Already answered. GO: Approved, tailoring comes in milestone 5", _telegram.Answers[^1].Text);
+        Assert.Equal("Already answered. Approved: tailoring your resume now", _telegram.Answers[^1].Text);
     }
 
     [Fact]
@@ -140,7 +142,7 @@ public sealed class TelegramUpdateHandlerTests : IDisposable
 
         Assert.Equal(JobStatus.Declined, await StatusAsync(declined));
         Assert.Equal(JobStatus.Notified, await StatusAsync(later));
-        Assert.StartsWith("<b>NO GO: Declined</b>", _telegram.Edits[0].Text);
+        Assert.StartsWith("<b>Declined</b>", _telegram.Edits[0].Text);
         Assert.StartsWith("<b>Later: kept in /pending</b>", _telegram.Edits[1].Text);
         var buttons = Assert.IsType<InlineKeyboardMarkup>(_telegram.Edits[1].ReplyMarkup);
         Assert.Equal([$"go:{later}", $"nogo:{later}", $"later:{later}"], buttons.InlineKeyboard.SelectMany(row => row).Select(b => b.CallbackData));
@@ -335,5 +337,89 @@ public sealed class TelegramUpdateHandlerTests : IDisposable
 
         Assert.StartsWith("Scan queued.", Assert.Single(_telegram.Sent).Text);
         Assert.Single(_jobs.Created);
+    }
+
+    private async Task<int> AddTailoredJobAsync(bool failed)
+    {
+        var jobId = await AddJobAsync(JobStatus.Approved);
+        await using var db = _db.Create();
+        var job = await db.Jobs.SingleAsync(j => j.Id == jobId);
+        if (failed)
+        {
+            job.Fail("Unsupported: led a team of ten");
+        }
+        else
+        {
+            job.MoveTo(JobStatus.Tailored);
+        }
+
+        db.TailoredResumes.Add(new TailoredResume
+        {
+            JobPostingId = jobId,
+            Content = new TailoredContent("", [], [], [], [], []),
+            PdfPath = "resume.pdf",
+            Verified = !failed,
+            UnsupportedClaims = failed ? ["led a team of ten"] : [],
+            CreatedAt = _clock.Now,
+            SentAt = _clock.Now,
+        });
+        await db.SaveChangesAsync();
+        return jobId;
+    }
+
+    [Fact]
+    public async Task Go_queues_tailoring_for_the_approved_job()
+    {
+        var jobId = await AddJobAsync(JobStatus.Notified);
+
+        await HandleAsync(Tap($"go:{jobId}"));
+
+        var queued = Assert.Single(_jobs.Created);
+        Assert.Equal(typeof(TailoringJobs), queued.Type);
+        Assert.Equal(jobId, queued.Args[0]);
+    }
+
+    [Fact]
+    public async Task Cancel_on_a_tailored_job_declines_it_once_and_edits_the_caption()
+    {
+        var jobId = await AddTailoredJobAsync(failed: false);
+
+        await HandleAsync(Tap($"cancel:{jobId}"));
+        await HandleAsync(Tap($"cancel:{jobId}"));
+
+        Assert.Equal(JobStatus.Declined, await StatusAsync(jobId));
+        Assert.Equal("Already answered. Declined", _telegram.Answers[^1].Text);
+        Assert.Empty(_telegram.Edits);
+        Assert.All(_telegram.CaptionEdits, edit =>
+        {
+            Assert.StartsWith("<b>Declined</b>\n\n<b>Resume for Backend Developer</b>", edit.Caption);
+            Assert.Null(edit.ReplyMarkup);
+        });
+        Assert.Empty(_jobs.Created);
+    }
+
+    [Fact]
+    public async Task Retry_on_a_failed_job_approves_it_and_queues_tailoring()
+    {
+        var jobId = await AddTailoredJobAsync(failed: true);
+
+        await HandleAsync(Tap($"retry:{jobId}"));
+
+        Assert.Equal(JobStatus.Approved, await StatusAsync(jobId));
+        var queued = Assert.Single(_jobs.Created);
+        Assert.Equal(typeof(TailoringJobs), queued.Type);
+        Assert.Equal(jobId, queued.Args[0]);
+        Assert.StartsWith("<b>Approved: tailoring your resume now</b>", Assert.Single(_telegram.CaptionEdits).Caption);
+    }
+
+    [Fact]
+    public async Task Cancel_on_a_job_that_is_not_tailored_changes_nothing()
+    {
+        var jobId = await AddJobAsync(JobStatus.Notified);
+
+        await HandleAsync(Tap($"cancel:{jobId}"));
+
+        Assert.Equal(JobStatus.Notified, await StatusAsync(jobId));
+        Assert.Empty(_jobs.Created);
     }
 }

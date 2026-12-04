@@ -9,6 +9,7 @@ using LeaveNow.Infrastructure.Discovery;
 using LeaveNow.Infrastructure.Notifications;
 using LeaveNow.Infrastructure.Options;
 using LeaveNow.Infrastructure.Persistence;
+using LeaveNow.Infrastructure.Tailoring;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Options;
 
@@ -54,7 +55,10 @@ var app = builder.Build();
 
 using (var scope = app.Services.CreateScope())
 {
-    scope.ServiceProvider.GetRequiredService<LeaveNowDbContext>().Database.Migrate();
+    var db = scope.ServiceProvider.GetRequiredService<LeaveNowDbContext>();
+    db.Database.Migrate();
+    // Picks up jobs approved while the app was down, or whose tailoring crashed or ran out of retries.
+    await TailoringJobs.EnqueueApprovedAsync(db, scope.ServiceProvider.GetRequiredService<IBackgroundJobClient>(), CancellationToken.None);
 }
 
 TelegramJobs.Register(app.Services.GetRequiredService<IRecurringJobManager>());

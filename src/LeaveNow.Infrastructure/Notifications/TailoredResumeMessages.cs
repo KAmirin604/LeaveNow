@@ -1,0 +1,22 @@
+using LeaveNow.Core.Jobs;
+using LeaveNow.Core.Notifications;
+using LeaveNow.Core.Scoring;
+using LeaveNow.Infrastructure.Persistence;
+using LeaveNow.Infrastructure.Tailoring;
+using Microsoft.EntityFrameworkCore;
+
+namespace LeaveNow.Infrastructure.Notifications;
+
+public static class TailoredResumeMessages
+{
+    /// <summary>The PDF's message for a job, with the missing skills from its full score when it has one.</summary>
+    public static async Task<TailoredResumeMessage> LoadAsync(
+        LeaveNowDbContext db, JobPosting job, TailoredResume resume, CancellationToken cancellationToken)
+    {
+        var missing = await db.JobScores.AsNoTracking()
+            .Where(s => s.JobPostingId == job.Id && s.Stage == ScoreStage.Full)
+            .Select(s => s.MissingSkills)
+            .SingleOrDefaultAsync(cancellationToken);
+        return new TailoredResumeMessage(job.Id, job.Title, job.Company, job.Status, missing ?? [], resume.UnsupportedClaims);
+    }
+}

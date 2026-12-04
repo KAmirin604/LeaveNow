@@ -38,6 +38,10 @@ public sealed class FakeTelegramClient : ITelegramBotClient
 
     public List<EditMessageTextRequest> Edits => Requests.OfType<EditMessageTextRequest>().ToList();
 
+    public List<SendDocumentRequest> Documents => Requests.OfType<SendDocumentRequest>().ToList();
+
+    public List<EditMessageCaptionRequest> CaptionEdits => Requests.OfType<EditMessageCaptionRequest>().ToList();
+
     public List<AnswerCallbackQueryRequest> Answers => Requests.OfType<AnswerCallbackQueryRequest>().ToList();
 
     /// <summary>Queues an update for the next getUpdates call that asks for it.</summary>
@@ -70,6 +74,8 @@ public sealed class FakeTelegramClient : ITelegramBotClient
         {
             SendMessageRequest send => new Message { Id = Interlocked.Increment(ref _messageId), Chat = new Chat { Id = send.ChatId.Identifier ?? 0 }, Text = send.Text },
             EditMessageTextRequest edit => new Message { Id = edit.MessageId, Chat = new Chat { Id = edit.ChatId.Identifier ?? 0 }, Text = edit.Text },
+            SendDocumentRequest document => new Message { Id = Interlocked.Increment(ref _messageId), Chat = new Chat { Id = document.ChatId.Identifier ?? 0 }, Caption = document.Caption },
+            EditMessageCaptionRequest caption => new Message { Id = caption.MessageId, Chat = new Chat { Id = caption.ChatId.Identifier ?? 0 }, Caption = caption.Caption },
             AnswerCallbackQueryRequest => true,
             GetMeRequest => new BotFullInfo { Id = BotId, IsBot = true, FirstName = "LeaveNow", Username = BotUsername },
             _ => throw new NotSupportedException($"The fake Telegram client doesn't handle {request.GetType().Name}."),
