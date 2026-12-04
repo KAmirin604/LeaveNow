@@ -1,4 +1,5 @@
 using System.Text;
+using LeaveNow.Core.Jobs;
 using LeaveNow.Core.Scoring;
 
 namespace LeaveNow.Core.Notifications;
@@ -14,7 +15,9 @@ public sealed record JobAlert(
     int Score,
     ScoreBreakdown? Breakdown,
     IReadOnlyList<string> TopMatches,
-    IReadOnlyList<string> MissingSkills)
+    IReadOnlyList<string> MissingSkills,
+    JobSource Source = JobSource.LinkedIn,
+    ApplyType ApplyType = ApplyType.Unknown)
 {
     /// <summary>Telegram's limit for one message.</summary>
     public const int MaxLength = 4096;
@@ -39,6 +42,11 @@ public sealed record JobAlert(
         if (!string.IsNullOrWhiteSpace(Location))
         {
             text.Append(", ").Append(Field(Location));
+        }
+
+        if (ApplyLabel.Describe(Source, ApplyType) is { } howToApply)
+        {
+            text.Append('\n').Append(MessageHtml.Escape(howToApply));
         }
 
         text.Append("\nSalary: ").Append(string.IsNullOrWhiteSpace(SalaryText) ? "not shown" : Field(SalaryText));

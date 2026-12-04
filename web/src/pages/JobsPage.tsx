@@ -223,6 +223,7 @@ function JobTable({ jobs }: { jobs: JobListItem[] }) {
                       {job.title}
                     </a>
                     <div className="text-slate-600">{job.company}</div>
+                    {job.applyLabel && <div className="text-xs text-slate-500">{job.applyLabel}</div>}
                   </td>
                   <td className={cell}>{job.location ?? ''}</td>
                   <td className={cell}>{job.salaryText ?? <span className="text-slate-500">Not shown</span>}</td>

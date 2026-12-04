@@ -18,6 +18,16 @@ public class JobAlertTests
         ["C#", "PostgreSQL"],
         missing ?? ["Go"]);
 
+    [Theory]
+    [InlineData(JobSource.LinkedIn, ApplyType.InSite, "Acme, Kuala Lumpur\nQuick apply on LinkedIn\nSalary:")]
+    [InlineData(JobSource.JobStreet, ApplyType.InSite, "Acme, Kuala Lumpur\nQuick apply on JobStreet\nSalary:")]
+    [InlineData(JobSource.LinkedIn, ApplyType.External, "Acme, Kuala Lumpur\nApply on the company's site\nSalary:")]
+    [InlineData(JobSource.LinkedIn, ApplyType.Unknown, "Acme, Kuala Lumpur\nSalary:")]
+    public void Says_how_the_job_is_applied_to(JobSource source, ApplyType applyType, string expected)
+    {
+        Assert.Contains(expected, (Alert() with { Source = source, ApplyType = applyType }).ToHtml());
+    }
+
     [Fact]
     public void Shows_the_job_its_score_and_reasons_and_link()
     {

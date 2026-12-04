@@ -113,6 +113,7 @@ export type JobListItem = {
   failReason: string | null
   url: string
   score: number | null
+  applyLabel: string | null
 }
 
 export type DiscoveryStatus = {

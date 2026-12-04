@@ -20,7 +20,7 @@ public static class JobAlerts
             var full = fullScores.GetValueOrDefault(job.Id);
             return new JobAlert(
                 job.Id, job.Title, job.Company, job.Location, job.SalaryText, job.Url, job.Score ?? 0,
-                full?.Breakdown, full?.TopMatches ?? [], full?.MissingSkills ?? []);
+                full?.Breakdown, full?.TopMatches ?? [], full?.MissingSkills ?? [], job.Source, job.ApplyType);
         });
     }
 }
