@@ -86,7 +86,7 @@ async Task Shell()
     await ProfileSkillLevel();
 }
 
-// Types a profile by hand with a skill, sets the skill's level, saves, and checks the level survives a reload.
+// Types a profile by hand with a skill, sets the skill's level, years and group, saves, and checks they survive a reload.
 async Task ProfileSkillLevel()
 {
     await page.GetByRole(AriaRole.Link, new() { Name = "Profile", Exact = true }).ClickAsync();
@@ -103,15 +103,17 @@ async Task ProfileSkillLevel()
     var next = await level.InputValueAsync() == "Strong" ? "Expert" : "Strong";
     await level.SelectOptionAsync(next);
     await csharp.GetByLabel("Years").FillAsync("6");
+    await csharp.GetByLabel("Group").FillAsync("Backend");
     await page.GetByRole(AriaRole.Button, new() { Name = "Save profile" }).ClickAsync();
     await Assertions.Expect(page.GetByText("Saved", new() { Exact = true })).ToBeVisibleAsync();
-    Note($"Profile saved with skill C#, 6 years, level {next}.");
+    Note($"Profile saved with skill C#, 6 years, level {next}, group Backend.");
     await Shot("profile-saved");
 
     await page.ReloadAsync();
     await Assertions.Expect(skills.Locator("[data-skill='C#']").GetByLabel("Level")).ToHaveValueAsync(next);
     await Assertions.Expect(skills.Locator("[data-skill='C#']").GetByLabel("Years")).ToHaveValueAsync("6");
-    Note($"After a reload the C# skill still shows level {next} and 6 years.");
+    await Assertions.Expect(skills.Locator("[data-skill='C#']").GetByLabel("Group")).ToHaveValueAsync("Backend");
+    Note($"After a reload the C# skill still shows level {next}, 6 years and group Backend.");
     await Shot("profile-reloaded");
 }
 
