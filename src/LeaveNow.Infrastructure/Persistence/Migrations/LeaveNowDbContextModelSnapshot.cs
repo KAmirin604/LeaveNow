@@ -86,6 +86,9 @@ namespace LeaveNow.Infrastructure.Persistence.Migrations
                         .IsRequired()
                         .HasColumnType("text");
 
+                    b.Property<string>("FailReason")
+                        .HasColumnType("text");
+
                     b.Property<string>("Location")
                         .HasColumnType("text");
 
@@ -388,6 +391,46 @@ namespace LeaveNow.Infrastructure.Persistence.Migrations
                     b.ToTable("JobScores");
                 });
 
+            modelBuilder.Entity("LeaveNow.Infrastructure.Tailoring.TailoredResume", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
+
+                    b.Property<string>("Content")
+                        .IsRequired()
+                        .HasColumnType("jsonb");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<int>("JobPostingId")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("PdfPath")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.Property<DateTimeOffset?>("SentAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.PrimitiveCollection<List<string>>("UnsupportedClaims")
+                        .IsRequired()
+                        .HasColumnType("text[]");
+
+                    b.Property<bool>("Verified")
+                        .HasColumnType("boolean");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("JobPostingId")
+                        .IsUnique();
+
+                    b.ToTable("TailoredResumes");
+                });
+
             modelBuilder.Entity("LeaveNow.Core.Jobs.JobPosting", b =>
                 {
                     b.HasOne("LeaveNow.Core.Settings.SavedSearch", null)
@@ -397,6 +440,15 @@ namespace LeaveNow.Infrastructure.Persistence.Migrations
                 });
 
             modelBuilder.Entity("LeaveNow.Infrastructure.Scoring.JobScore", b =>
+                {
+                    b.HasOne("LeaveNow.Core.Jobs.JobPosting", null)
+                        .WithMany()
+                        .HasForeignKey("JobPostingId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("LeaveNow.Infrastructure.Tailoring.TailoredResume", b =>
                 {
                     b.HasOne("LeaveNow.Core.Jobs.JobPosting", null)
                         .WithMany()
