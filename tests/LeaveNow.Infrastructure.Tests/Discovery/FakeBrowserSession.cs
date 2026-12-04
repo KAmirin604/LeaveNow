@@ -27,6 +27,11 @@ public sealed class FakeBrowserSession : IBrowserSession
         return Task.FromResult<string?>($"debug/{label}");
     }
 
+    /// <summary>What <see cref="ScreenshotAsync"/> returns, as if a page were open.</summary>
+    public byte[]? Screenshot { get; set; }
+
+    public Task<byte[]?> ScreenshotAsync(CancellationToken cancellationToken) => Task.FromResult(Screenshot);
+
     public Task OpenLoginAsync(Uri loginUrl, CancellationToken cancellationToken)
     {
         LoginPagesOpened.Add(loginUrl);

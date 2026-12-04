@@ -19,7 +19,7 @@ public sealed record TailoredResumeMessage(
     public const int MaxLength = 1024;
 
     private const int FieldLength = 150;
-    private const string TailoredTail = "\n\nApplying comes in milestone 6. Tap Cancel if you no longer want this job.";
+    private const string TailoredTail = "\n\nLeaveNow applies with this resume soon. Tap Cancel if you no longer want this job.";
     private const string FailedTail = "\n\nTap Retry to tailor it again.";
 
     /// <summary>The button the message carries while the job waits for it, or null once it has moved on.</summary>

@@ -12,6 +12,15 @@ public interface INotifier
     /// <summary>Sends the tailored PDF with its caption and its Cancel or Retry button.</summary>
     Task SendTailoredResumeAsync(TailoredResumeMessage message, byte[] pdf, CancellationToken cancellationToken);
 
+    /// <summary>Sends a form question with its option buttons. Returns the message's ID, so a reply to it can be matched.</summary>
+    Task<int> SendQuestionAsync(QuestionMessage message, CancellationToken cancellationToken);
+
+    /// <summary>Sends Applied, Failed or Dry run done, with the screenshot when there is one.</summary>
+    Task SendApplyResultAsync(ApplyResultMessage message, byte[]? screenshot, CancellationToken cancellationToken);
+
+    /// <summary>Sends Apply yourself: the link and the tailored PDF with its I applied button.</summary>
+    Task SendApplyYourselfAsync(ApplyResultMessage message, byte[] pdf, CancellationToken cancellationToken);
+
     /// <summary>Sends plain text, such as a paused site or failing Claude calls.</summary>
     Task SendNoticeAsync(string text, CancellationToken cancellationToken);
 }

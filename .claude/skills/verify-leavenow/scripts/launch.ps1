@@ -91,6 +91,11 @@ $env:Discovery__Policy__MinPageDelay = '00:00:00'
 $env:Discovery__Policy__MaxPageDelay = '00:00:01'
 # Scoring answers with recorded scores by job title instead of calling Claude.
 $env:Claude__FixtureFile = (Resolve-Path (Join-Path $PSScriptRoot '..\fixtures\scores.json')).Path
+# Applying starts as soon as a resume is tailored and tries the next job straight away, instead of waiting out the
+# cancel window and a random gap between applications.
+$env:Pipeline__ApplyCancelWindow = '00:00:00'
+$env:Pipeline__ApplyMinGap = '00:00:00'
+$env:Pipeline__ApplyMaxGap = '00:00:00'
 
 # Each server starts inside cmd.exe through the Windows shell (Start-Process without -Redirect* uses ShellExecute).
 # That passes our environment but none of our handles. With handle inheritance, a server would hold the caller's output

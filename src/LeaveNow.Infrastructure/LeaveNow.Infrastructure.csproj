@@ -19,6 +19,11 @@
   </ItemGroup>
 
   <ItemGroup>
+    <!-- Lets tests call CaptureJobs.CaptureCurrentAsync, which is not a Hangfire job and so must not be public. -->
+    <InternalsVisibleTo Include="LeaveNow.Infrastructure.Tests" />
+  </ItemGroup>
+
+  <ItemGroup>
     <EmbeddedResource Include="Tailoring\Fonts\*.ttf" LogicalName="LeaveNow.Fonts.%(Filename)%(Extension)" />
   </ItemGroup>
 
