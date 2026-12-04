@@ -32,7 +32,7 @@ public class ClaudeJobScorerTests
     private static readonly ProfileData Profile = new()
     {
         Contact = new ContactInfo { FullName = "Aisha Rahman", Email = "aisha@example.com", Location = "Kuala Lumpur" },
-        Skills = ["C#", ".NET", "PostgreSQL"],
+        Skills = [new Skill("C#", 6, SkillLevel.Expert), new Skill(".NET"), new Skill("PostgreSQL")],
         Roles = [new WorkRole { Title = "Senior Software Engineer", Company = "Initech", StartDate = "2021-03", EndDate = "Present" }],
     };
 
@@ -80,6 +80,8 @@ public class ClaudeJobScorerTests
         Assert.Contains("<title>Backend Developer</title>", message);
         Assert.Contains("<salary>RM 9,000 - 11,000 per month</salary>", message);
         Assert.Contains("\"PostgreSQL\"", message);
+        Assert.Contains("\"level\": \"Expert\"", message);
+        Assert.Contains("\"years\": 6", message);
         Assert.Contains("Senior Software Engineer", message);
         Assert.DoesNotContain("aisha@example.com", message);
         Assert.DoesNotContain("Aisha Rahman", message);

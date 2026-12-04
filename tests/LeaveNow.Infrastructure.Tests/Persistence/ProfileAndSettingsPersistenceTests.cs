@@ -20,7 +20,8 @@ public sealed class ProfileAndSettingsPersistenceTests : IDisposable
                 Data = new ProfileData
                 {
                     Contact = new ContactInfo { FullName = "Aisha Rahman" },
-                    Skills = ["C#", "React"],
+                    Skills = [new Skill("C#", 6, SkillLevel.Expert), new Skill("React")],
+                    Languages = [new LanguageEntry { Language = "Malay", Level = "Native" }],
                     Roles = [new WorkRole { Title = "Engineer", Company = "Acme", Bullets = ["Built X", "Led Y"] }],
                 },
                 OriginalResumePath = @"C:\data\resumes\original.pdf",
@@ -33,7 +34,8 @@ public sealed class ProfileAndSettingsPersistenceTests : IDisposable
 
         Assert.Equal(UserProfile.SingletonId, saved.Id);
         Assert.Equal("Aisha Rahman", saved.Data.Contact.FullName);
-        Assert.Equal(["C#", "React"], saved.Data.Skills);
+        Assert.Equal([new Skill("C#", 6, SkillLevel.Expert), new Skill("React")], saved.Data.Skills);
+        Assert.Equal("Native", saved.Data.Languages.Single().Level);
         Assert.Equal(["Built X", "Led Y"], saved.Data.Roles.Single().Bullets);
         Assert.Equal(@"C:\data\resumes\original.pdf", saved.OriginalResumePath);
     }
@@ -57,7 +59,7 @@ public sealed class ProfileAndSettingsPersistenceTests : IDisposable
     }
 
     [Fact]
-    public async Task A_profile_saved_before_achievements_existed_loads_with_none()
+    public async Task A_profile_saved_before_milestone_5_loads_with_plain_string_skills_as_names()
     {
         await using (var db = _db.Create())
         {
@@ -75,6 +77,9 @@ public sealed class ProfileAndSettingsPersistenceTests : IDisposable
         Assert.Equal("Aisha Rahman", saved.Data.Contact.FullName);
         Assert.Equal(["AWS SAA"], saved.Data.Certifications);
         Assert.Empty(saved.Data.Achievements);
+        Assert.Equal([new Skill("C#")], saved.Data.Skills);
+        Assert.Empty(saved.Data.Languages);
+        Assert.Equal("", saved.Data.OtherFacts);
     }
 
     [Fact]

@@ -7,8 +7,12 @@ public static class JobStatusTransitions
     {
         [JobStatus.Discovered] = [JobStatus.Screened, JobStatus.Rejected],
         [JobStatus.Screened] = [JobStatus.BelowThreshold, JobStatus.Scored],
+        [JobStatus.BelowThreshold] = [JobStatus.Approved],
         [JobStatus.Scored] = [JobStatus.Notified],
         [JobStatus.Notified] = [JobStatus.Approved, JobStatus.Declined],
+        [JobStatus.Approved] = [JobStatus.Tailored, JobStatus.Failed],
+        [JobStatus.Tailored] = [JobStatus.Declined],
+        [JobStatus.Failed] = [JobStatus.Approved],
     };
 
     public static bool CanMove(JobStatus from, JobStatus to) =>

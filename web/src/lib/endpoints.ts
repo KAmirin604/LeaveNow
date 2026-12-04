@@ -50,6 +50,8 @@ export const getJobs = (status: JobStatus | '') =>
   api.get<JobListItem[]>(status ? `/api/jobs?status=${status}` : '/api/jobs')
 
 export const getJob = (id: number) => api.get<JobDetail>(`/api/jobs/${id}`)
+export const approveJob = (id: number) => api.send<JobListItem>('POST', `/api/jobs/${id}/approve`)
+export const resumeUrl = (id: number) => `/api/jobs/${id}/resume`
 
 export const getDiscovery = () => api.get<DiscoveryStatus>('/api/discovery')
 export const scanNow = () => api.send<void>('POST', '/api/discovery/scan')

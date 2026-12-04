@@ -3,6 +3,7 @@ using LeaveNow.Core.Notifications;
 using LeaveNow.Core.Profiles;
 using LeaveNow.Core.Scoring;
 using LeaveNow.Core.Sites;
+using LeaveNow.Core.Tailoring;
 using LeaveNow.Infrastructure.Browser;
 using LeaveNow.Infrastructure.Capture;
 using LeaveNow.Infrastructure.Claude;
@@ -13,6 +14,7 @@ using LeaveNow.Infrastructure.Persistence;
 using LeaveNow.Infrastructure.Resumes;
 using LeaveNow.Infrastructure.Scoring;
 using LeaveNow.Infrastructure.Sites;
+using LeaveNow.Infrastructure.Tailoring;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
@@ -40,6 +42,7 @@ public static class DependencyInjection
         services.AddSingleton<IClaudeJsonClient, AnthropicJsonClient>();
         services.AddSingleton<IResumeParser, ClaudeResumeParser>();
         services.AddSingleton<ResumeFileStore>();
+        services.AddSingleton<IResumeRenderer, QuestPdfResumeRenderer>();
         services.AddScoped<IBrowserSession, BrowserSession>();
 
         // A fixture file replaces the real sites, so a verification run never reaches LinkedIn or JobStreet.
@@ -58,15 +61,17 @@ public static class DependencyInjection
             services.AddScoped<IJobSite, JobStreetSite>();
         }
 
-        // Likewise recorded scores replace Claude, so a verification run never spends Claude credit.
+        // Likewise recorded scores and a copying tailor replace Claude, so a verification run never spends Claude credit.
         var scoreFixtureFile = configuration[$"{ClaudeOptions.Section}:{nameof(ClaudeOptions.FixtureFile)}"];
         if (!string.IsNullOrWhiteSpace(scoreFixtureFile))
         {
             services.AddSingleton<IJobScorer>(FixtureJobScorer.LoadFile(scoreFixtureFile));
+            services.AddSingleton<IResumeTailor, FixtureResumeTailor>();
         }
         else
         {
             services.AddSingleton<IJobScorer, ClaudeJobScorer>();
+            services.AddSingleton<IResumeTailor, ClaudeResumeTailor>();
         }
 
         services.AddSingleton<IRandom, SystemRandom>();
@@ -74,6 +79,7 @@ public static class DependencyInjection
         services.AddScoped<DiscoveryRunner>();
         services.AddScoped<DiscoveryJobs>();
         services.AddScoped<ScoringJobs>();
+        services.AddScoped<TailoringJobs>();
         services.AddScoped<BrowserJobs>();
         services.AddSingleton<CaptureStore>();
         services.AddScoped<CaptureJobs>();

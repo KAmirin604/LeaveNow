@@ -12,15 +12,22 @@ public class ClaudeResumeParserTests
         {
           "contact": { "fullName": "Aisha Rahman", "email": "aisha@example.com", "phone": "+60 12-345 6789", "location": "Kuala Lumpur", "linkedInUrl": "" },
           "summary": "",
-          "skills": ["C#", ".NET", "React", "SQL Server"],
+          "skills": [
+            { "name": "C#", "years": 6, "level": "Expert" },
+            { "name": ".NET", "years": null, "level": null },
+            { "name": "React", "years": 3, "level": null },
+            { "name": "SQL Server", "years": null, "level": "Working" }
+          ],
           "roles": [{
             "title": "Senior Software Engineer", "company": "Acme Sdn Bhd", "location": "", "startDate": "2021-03", "endDate": "Present",
             "bullets": ["Built a payments API in ASP.NET Core serving 2 million requests a day", "Led a team of four engineers"]
           }],
           "education": [],
-          "projects": [],
+          "projects": [{ "name": "LeaveNow", "description": "Job hunting app", "technologies": ["C#"], "url": "https://github.com/aisha/leavenow" }],
           "certifications": [],
-          "achievements": ["Represented Malaysia in League of Legends at the Asian Games"]
+          "achievements": ["Represented Malaysia in League of Legends at the Asian Games"],
+          "languages": [{ "language": "Malay", "level": "Native" }, { "language": "English", "level": "Fluent" }],
+          "otherFacts": ""
         }
         """;
 
@@ -35,7 +42,12 @@ public class ClaudeResumeParserTests
         var profile = await Parser(new FakeClaudeJsonClient(ValidReply)).ParseAsync(ResumePdf, CancellationToken.None);
 
         Assert.Equal("Aisha Rahman", profile.Contact.FullName);
-        Assert.Equal(["C#", ".NET", "React", "SQL Server"], profile.Skills);
+        Assert.Equal(
+            [new Skill("C#", 6, SkillLevel.Expert), new Skill(".NET"), new Skill("React", 3), new Skill("SQL Server", null, SkillLevel.Working)],
+            profile.Skills);
+        Assert.Equal(["Malay", "English"], profile.Languages.Select(l => l.Language));
+        Assert.Equal("Native", profile.Languages[0].Level);
+        Assert.Equal("https://github.com/aisha/leavenow", Assert.Single(profile.Projects).Url);
         var role = Assert.Single(profile.Roles);
         Assert.Equal("Present", role.EndDate);
         Assert.Equal(2, role.Bullets.Count);
@@ -89,7 +101,7 @@ public class ClaudeResumeParserTests
     public void Schema_requires_exactly_the_fields_ProfileData_serializes()
     {
         var sample = JsonSerializer.SerializeToElement(
-            new ProfileData { Roles = [new()], Education = [new()], Projects = [new()] },
+            new ProfileData { Skills = [new Skill("C#")], Roles = [new()], Education = [new()], Projects = [new()], Languages = [new()] },
             new JsonSerializerOptions(JsonSerializerDefaults.Web));
         using var schema = JsonDocument.Parse(ResumePrompts.Schema);
 
@@ -98,6 +110,13 @@ public class ClaudeResumeParserTests
 
     private static void AssertSameShape(JsonElement schema, JsonElement sample, string path)
     {
+        if (schema.TryGetProperty("anyOf", out var choices))
+        {
+            var kinds = choices.EnumerateArray().Select(choice => choice.GetProperty("type").GetString()).ToArray();
+            Assert.True(kinds.Contains("null"), $"{path}: an anyOf in this schema is only for a nullable value");
+            return;
+        }
+
         switch (schema.GetProperty("type").GetString())
         {
             case "object":
