@@ -74,7 +74,7 @@ public class FixtureJobSiteTests
             """);
         try
         {
-            var sites = FixtureJobSite.LoadFile(path);
+            var sites = FixtureJobSite.LoadFile(path).Select(pair => new FixtureJobSite(pair.Key, pair.Value)).ToList();
 
             Assert.Equal([JobSource.LinkedIn, JobSource.JobStreet], sites.Select(site => site.Source));
             var page = await sites[0].SearchAsync(Search, 1, CancellationToken.None);

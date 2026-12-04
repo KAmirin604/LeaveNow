@@ -4,6 +4,7 @@ using LeaveNow.Core.Profiles;
 using LeaveNow.Core.Scoring;
 using LeaveNow.Core.Sites;
 using LeaveNow.Core.Tailoring;
+using LeaveNow.Infrastructure.Applying;
 using LeaveNow.Infrastructure.Browser;
 using LeaveNow.Infrastructure.Capture;
 using LeaveNow.Infrastructure.Claude;
@@ -18,6 +19,7 @@ using LeaveNow.Infrastructure.Tailoring;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging;
 using QuestPDF.Infrastructure;
 using Telegram.Bot;
 
@@ -49,9 +51,9 @@ public static class DependencyInjection
         var fixtureFile = configuration[$"{DiscoveryOptions.Section}:{nameof(DiscoveryOptions.FixtureFile)}"];
         if (!string.IsNullOrWhiteSpace(fixtureFile))
         {
-            foreach (var site in FixtureJobSite.LoadFile(fixtureFile))
+            foreach (var (source, fixture) in FixtureJobSite.LoadFile(fixtureFile))
             {
-                services.AddSingleton<IJobSite>(site);
+                services.AddSingleton<IJobSite>(provider => new FixtureJobSite(source, fixture, provider.GetService<ILogger<FixtureJobSite>>()));
             }
         }
         else
@@ -80,6 +82,7 @@ public static class DependencyInjection
         services.AddScoped<DiscoveryJobs>();
         services.AddScoped<ScoringJobs>();
         services.AddScoped<TailoringJobs>();
+        services.AddScoped<ApplyJobs>();
         services.AddScoped<BrowserJobs>();
         services.AddSingleton<CaptureStore>();
         services.AddScoped<CaptureJobs>();
