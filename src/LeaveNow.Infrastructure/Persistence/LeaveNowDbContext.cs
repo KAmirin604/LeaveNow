@@ -4,6 +4,7 @@ using LeaveNow.Core.Profiles;
 using LeaveNow.Core.Scoring;
 using LeaveNow.Core.Settings;
 using LeaveNow.Core.Sites;
+using LeaveNow.Infrastructure.Notifications;
 using LeaveNow.Infrastructure.Scoring;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Storage.ValueConversion;
@@ -20,6 +21,7 @@ public class LeaveNowDbContext(DbContextOptions<LeaveNowDbContext> options) : Db
     public DbSet<SiteState> SiteStates => Set<SiteState>();
     public DbSet<ScanSchedule> ScanSchedules => Set<ScanSchedule>();
     public DbSet<JobScore> JobScores => Set<JobScore>();
+    public DbSet<Notice> Notices => Set<Notice>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
@@ -73,6 +75,12 @@ public class LeaveNowDbContext(DbContextOptions<LeaveNowDbContext> options) : Db
             score.Property(s => s.Stage).HasConversion<string>();
             score.Property(s => s.Breakdown).HasConversion(ScoreBreakdownJson.Converter).HasColumnType("jsonb");
             score.HasOne<JobPosting>().WithMany().HasForeignKey(s => s.JobPostingId).OnDelete(DeleteBehavior.Cascade);
+        });
+
+        modelBuilder.Entity<Notice>(notice =>
+        {
+            notice.HasIndex(n => n.DedupeKey).IsUnique();
+            notice.HasIndex(n => n.SentAt);
         });
     }
 
