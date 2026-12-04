@@ -1,4 +1,5 @@
 using LeaveNow.Core.Jobs;
+using LeaveNow.Core.Scoring;
 using LeaveNow.Core.Screening;
 using LeaveNow.Core.Sites;
 
@@ -111,6 +112,31 @@ public class JobPostingTests
 
         Assert.Equal(JobStatus.Screened, job.Status);
         Assert.Null(job.RejectReason);
+    }
+
+    [Theory]
+    [InlineData(JobStatus.Scored, 75)]
+    [InlineData(JobStatus.BelowThreshold, 40)]
+    public void A_screened_job_takes_the_status_and_score_scoring_decided(JobStatus status, int score)
+    {
+        var job = Discovered();
+        job.MoveTo(JobStatus.Screened);
+
+        job.ApplyScoring(new ScoringDecision(status, score));
+
+        Assert.Equal(status, job.Status);
+        Assert.Equal(score, job.Score);
+    }
+
+    [Fact]
+    public void A_rejected_job_can_never_be_scored()
+    {
+        var job = Discovered();
+        job.Reject("Excluded company: Acme");
+
+        Assert.Throws<InvalidOperationException>(() => job.ApplyScoring(new ScoringDecision(JobStatus.Scored, 90)));
+        Assert.Equal(JobStatus.Rejected, job.Status);
+        Assert.Null(job.Score);
     }
 
     [Fact]

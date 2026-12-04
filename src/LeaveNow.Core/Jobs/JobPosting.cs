@@ -1,3 +1,4 @@
+using LeaveNow.Core.Scoring;
 using LeaveNow.Core.Screening;
 using LeaveNow.Core.Sites;
 
@@ -23,7 +24,8 @@ public class JobPosting
     public JobStatus Status { get; private set; } = JobStatus.Discovered;
     /// <summary>Why screening rejected the job. Null unless <see cref="Status"/> is Rejected.</summary>
     public string? RejectReason { get; private set; }
-    public int? Score { get; set; }
+    /// <summary>The score that decided the status (see <see cref="ScoringDecision"/>); null until the job is scored.</summary>
+    public int? Score { get; private set; }
     /// <summary>The saved search that found the job; null once that search is deleted.</summary>
     public int? SavedSearchId { get; set; }
     /// <summary>See <see cref="JobDedupe.Key"/>.</summary>
@@ -82,5 +84,11 @@ public class JobPosting
         {
             MoveTo(JobStatus.Screened);
         }
+    }
+
+    public void ApplyScoring(ScoringDecision decision)
+    {
+        MoveTo(decision.Status);
+        Score = decision.Score;
     }
 }

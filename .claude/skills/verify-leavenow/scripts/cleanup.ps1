@@ -41,11 +41,13 @@ if ($run.database) {
 }
 
 # Files can stay locked for a moment after the process exits.
-for ($attempt = 1; $attempt -le 10 -and (Test-Path $run.dataDir); $attempt++) {
-    Remove-Item -Recurse -Force $run.dataDir -ErrorAction SilentlyContinue
-    if (Test-Path $run.dataDir) { Start-Sleep -Milliseconds 500 }
+foreach ($dir in @($run.dataDir, $run.binDir) | Where-Object { $_ }) {
+    for ($attempt = 1; $attempt -le 10 -and (Test-Path $dir); $attempt++) {
+        Remove-Item -Recurse -Force $dir -ErrorAction SilentlyContinue
+        if (Test-Path $dir) { Start-Sleep -Milliseconds 500 }
+    }
+    if (Test-Path $dir) { Write-Host "WARNING could not delete $dir" } else { Write-Host "Deleted $dir" }
 }
-if (Test-Path $run.dataDir) { Write-Host "WARNING could not delete $($run.dataDir)" } else { Write-Host "Deleted $($run.dataDir)" }
 
 if ((Test-Path $current) -and (Get-Content $current -Raw).Trim() -eq $RunId) { Remove-Item $current }
 Write-Host "Evidence kept in $($run.evidenceDir)"

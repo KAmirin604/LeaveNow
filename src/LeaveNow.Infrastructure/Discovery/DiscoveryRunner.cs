@@ -1,3 +1,4 @@
+using Hangfire;
 using LeaveNow.Core.Discovery;
 using LeaveNow.Core.Jobs;
 using LeaveNow.Core.Screening;
@@ -6,6 +7,7 @@ using LeaveNow.Core.Sites;
 using LeaveNow.Infrastructure.Browser;
 using LeaveNow.Infrastructure.Options;
 using LeaveNow.Infrastructure.Persistence;
+using LeaveNow.Infrastructure.Scoring;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
@@ -17,11 +19,14 @@ namespace LeaveNow.Infrastructure.Discovery;
 /// Discovered, then read 1-3 result pages per enabled saved search, store new listings, read each listing and screen
 /// it. Every step is saved before the next page load, so after a crash or restart the next run carries on where this
 /// one stopped. A failed page load is recorded on the site (design §7) and may pause it for the rest of the run.
+/// Each job that passes screening is queued for scoring (step 3) on the general workers, so scoring never holds the
+/// browser worker.
 /// </summary>
 public sealed class DiscoveryRunner(
     LeaveNowDbContext db,
     IEnumerable<IJobSite> sites,
     IBrowserSession browser,
+    IBackgroundJobClient backgroundJobs,
     IDelay delay,
     IRandom random,
     TimeProvider clock,
@@ -29,6 +34,7 @@ public sealed class DiscoveryRunner(
     ILogger<DiscoveryRunner> logger)
 {
     private bool _anyPageLoaded;
+    private readonly HashSet<int> _scoringQueued = [];
 
     private DiscoveryPolicy Policy => options.Value.Policy;
 
@@ -57,6 +63,31 @@ public sealed class DiscoveryRunner(
             await db.SaveChangesAsync(cancellationToken);
             logger.LogInformation("{Site}: {Added} new listings", site.Source, scan.Added);
         }
+
+        await QueueUnscoredAsync(cancellationToken);
+    }
+
+    /// <summary>
+    /// Decision 2 of milestone 3: also queue every Screened job this run didn't queue, so a job whose scoring crashed or
+    /// ran out of retries, and jobs screened before scoring existed, get scored by the next scan.
+    /// </summary>
+    private async Task QueueUnscoredAsync(CancellationToken cancellationToken)
+    {
+        var unscored = await db.Jobs
+            .Where(j => j.Status == JobStatus.Screened)
+            .OrderBy(j => j.Id)
+            .Select(j => j.Id)
+            .ToListAsync(cancellationToken);
+        foreach (var jobId in unscored.Where(id => !_scoringQueued.Contains(id)))
+        {
+            QueueScoring(jobId);
+        }
+    }
+
+    private void QueueScoring(int jobId)
+    {
+        ScoringJobs.Enqueue(backgroundJobs, jobId);
+        _scoringQueued.Add(jobId);
     }
 
     private async Task FinishPendingAsync(SiteScan scan, JobPreferences preferences, CancellationToken cancellationToken)
@@ -142,6 +173,10 @@ public sealed class DiscoveryRunner(
 
         job.ApplyScreening(JobScreener.Screen(job, preferences));
         await db.SaveChangesAsync(cancellationToken);
+        if (job.Status == JobStatus.Screened)
+        {
+            QueueScoring(job.Id);
+        }
     }
 
     /// <summary>

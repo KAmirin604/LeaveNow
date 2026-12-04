@@ -23,7 +23,7 @@ The API runs in `Development`, so it reads the user's .NET user-secrets (e.g. `C
 powershell -NoProfile -ExecutionPolicy Bypass -File .claude/skills/verify-leavenow/scripts/launch.ps1
 ```
 
-It checks Postgres with `pg_isready`, creates the run's database (and records it in `run.json` straight away, so cleanup can drop it even if launch fails later), builds the API, then starts `LeaveNow.Api.dll` and Vite, each inside a hidden `cmd.exe` that writes its logs. It points `ConnectionStrings:LeaveNow` (EF Core, plus Hangfire in the `hangfire` schema) at the run's database, `Storage:DataDirectory` at `.verify/<runId>/data/`, and Vite's proxy at the run's API via `LEAVENOW_API_URL`. The API applies EF migrations before it listens, so the database starts empty and migrated. It also points `Discovery:FixtureFile` at `fixtures/sites.json`, turns `Discovery:AutoScan` off and shortens the page delay to at most 1 s, so a scan only happens when a journey clicks **Scan now**, finishes in seconds, and never reaches LinkedIn or JobStreet.
+It checks Postgres with `pg_isready`, creates the run's database (and records it in `run.json` straight away, so cleanup can drop it even if launch fails later), builds the API into `.verify/<runId>/bin/` (so a dev API the user has running from `src/LeaveNow.Api/bin` keeps its locked files), then starts `LeaveNow.Api.dll` and Vite, each inside a hidden `cmd.exe` that writes its logs. It points `ConnectionStrings:LeaveNow` (EF Core, plus Hangfire in the `hangfire` schema) at the run's database, `Storage:DataDirectory` at `.verify/<runId>/data/`, and Vite's proxy at the run's API via `LEAVENOW_API_URL`. The API applies EF migrations before it listens, so the database starts empty and migrated. It also points `Discovery:FixtureFile` at `fixtures/sites.json`, turns `Discovery:AutoScan` off and shortens the page delay to at most 1 s, so a scan only happens when a journey clicks **Scan now**, finishes in seconds, and never reaches LinkedIn or JobStreet. It points `Claude:FixtureFile` at `fixtures/scores.json`, so every screened job is scored from recorded scores by job title and scoring never calls Claude.
 
 The servers are started through the Windows shell so they don't inherit the caller's output pipe. That's why it's safe to call `launch.ps1` from Bash or pipe its output: it returns as soon as the app is ready. Don't change it back to `Start-Process -RedirectStandardOutput`; with that, a piped caller hangs until the servers exit.
 
@@ -53,8 +53,9 @@ dotnet run .claude/skills/verify-leavenow/scripts/drive.cs -- <journey> [runId]
 |---|---|---|
 | `shell` | [app-shell](features/app-shell.md) | App loads, header shows `API: ok`, each nav link routes and becomes `aria-current="page"` |
 | `hangfire` | [background-jobs](features/background-jobs.md) | Dashboard reachable through the web app; servers `general` and `browser` registered; `browser` has exactly 1 worker |
-| `jobs` | [jobs](features/jobs.md) | Saving preferences and a search, then **Scan now**, lists the 3 fixture LinkedIn jobs: Acme Screened, Globex rejected as a skipped company, Initech rejected for low salary; the Rejected filter shows only those two |
+| `jobs` | [jobs](features/jobs.md) | Saving preferences and a search, then **Scan now**, lists the 5 fixture LinkedIn jobs: Acme Scored, Globex rejected as a skipped company, Initech rejected for low salary; the Rejected filter shows only those two |
 | `sites` | [job-sites](features/job-sites.md) | Settings shows JobStreet paused by the fixture CAPTCHA and LinkedIn active with a last-scan time; **Resume** makes JobStreet active, also after a reload |
+| `scoring` | [scoring](features/scoring.md) | After `jobs`: the three screened fixture jobs show their recorded scores best first (83 Scored, 66 and 30 Below threshold); the Scored filter shows only Acme; **Why?** opens its breakdown, top matches and missing skills; the 30 explains it stopped at its quick score |
 
 Exit code 0 = PASS. The first run restores `Microsoft.Playwright` and takes ~1 minute.
 
@@ -89,7 +90,7 @@ When you report, quote the `RESULT` line and link the evidence folder.
 powershell -NoProfile -ExecutionPolicy Bypass -File .claude/skills/verify-leavenow/scripts/cleanup.ps1
 ```
 
-Stops only the two PIDs in `run.json` (and only if they're still `dotnet`/`node`), drops the run's database (`DROP DATABASE ... WITH (FORCE)`), deletes `.verify/<runId>/data/`, clears `current.txt`. **Keeps** `evidence/`, logs and `run.json`. Run it after every run, including failed ones. Never `Stop-Process -Name dotnet` or `node`: the user's own dev servers use the same executables.
+Stops only the two PIDs in `run.json` (and only if they're still `dotnet`/`node`), drops the run's database (`DROP DATABASE ... WITH (FORCE)`), deletes `.verify/<runId>/data/` and the run's API build in `.verify/<runId>/bin/`, clears `current.txt`. **Keeps** `evidence/`, logs and `run.json`. Run it after every run, including failed ones. Never `Stop-Process -Name dotnet` or `node`: the user's own dev servers use the same executables.
 
 Old evidence can be deleted by hand: `Remove-Item -Recurse .verify\<runId>`.
 

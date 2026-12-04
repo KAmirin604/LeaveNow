@@ -26,6 +26,8 @@ $repo = (Resolve-Path (Join-Path $PSScriptRoot '..\..\..\..')).Path
 $runId = Get-Date -Format 'yyyyMMdd-HHmmss'
 $runDir = Join-Path $repo ".verify\$runId"
 $dataDir = Join-Path $runDir 'data'
+# The API is built here, not in src\LeaveNow.Api\bin, so a dev instance the user has running keeps its locked files.
+$binDir = Join-Path $runDir 'bin'
 $evidenceDir = Join-Path $runDir 'evidence'
 $database = "leavenow_verify_$($runId -replace '-', '_')"
 $compose = Join-Path $repo 'docker-compose.yml'
@@ -49,6 +51,7 @@ $run = [ordered]@{
     runId         = $runId
     runDir        = $runDir
     dataDir       = $dataDir
+    binDir        = $binDir
     evidenceDir   = $evidenceDir
     database      = $database
     apiPid        = $null
@@ -65,7 +68,7 @@ $run | ConvertTo-Json | Set-Content -Encoding UTF8 $runFile
 Set-Content -Encoding ASCII (Join-Path $repo '.verify\current.txt') $runId
 
 Write-Host "Building API..."
-dotnet build (Join-Path $repo 'src\LeaveNow.Api') -c Debug --nologo -v quiet | Out-Host
+dotnet build (Join-Path $repo 'src\LeaveNow.Api') -c Debug -o $binDir --nologo -v quiet | Out-Host
 if ($LASTEXITCODE -ne 0) { throw 'API build failed.' }
 
 if (-not (Test-Path (Join-Path $repo 'web\node_modules'))) {
@@ -86,6 +89,8 @@ $env:Discovery__FixtureFile = (Resolve-Path (Join-Path $PSScriptRoot '..\fixture
 $env:Discovery__AutoScan = 'false'
 $env:Discovery__Policy__MinPageDelay = '00:00:00'
 $env:Discovery__Policy__MaxPageDelay = '00:00:01'
+# Scoring answers with recorded scores by job title instead of calling Claude.
+$env:Claude__FixtureFile = (Resolve-Path (Join-Path $PSScriptRoot '..\fixtures\scores.json')).Path
 
 # Each server starts inside cmd.exe through the Windows shell (Start-Process without -Redirect* uses ShellExecute).
 # That passes our environment but none of our handles. With handle inheritance, a server would hold the caller's output
@@ -108,7 +113,7 @@ function Start-Server([string]$name, [string]$exe, [string]$arguments, [string]$
     throw "$name did not start. See $errLog."
 }
 
-$apiDll = Join-Path $repo 'src\LeaveNow.Api\bin\Debug\net10.0\LeaveNow.Api.dll'
+$apiDll = Join-Path $binDir 'LeaveNow.Api.dll'
 $api = Start-Server 'api' (Get-Command dotnet).Source "`"$apiDll`"" (Join-Path $repo 'src\LeaveNow.Api')
 
 $viteJs = Join-Path $repo 'web\node_modules\vite\bin\vite.js'

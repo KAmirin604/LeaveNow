@@ -1,5 +1,6 @@
 using LeaveNow.Core.Discovery;
 using LeaveNow.Core.Profiles;
+using LeaveNow.Core.Scoring;
 using LeaveNow.Core.Sites;
 using LeaveNow.Infrastructure.Browser;
 using LeaveNow.Infrastructure.Capture;
@@ -8,6 +9,7 @@ using LeaveNow.Infrastructure.Discovery;
 using LeaveNow.Infrastructure.Options;
 using LeaveNow.Infrastructure.Persistence;
 using LeaveNow.Infrastructure.Resumes;
+using LeaveNow.Infrastructure.Scoring;
 using LeaveNow.Infrastructure.Sites;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
@@ -53,10 +55,22 @@ public static class DependencyInjection
             services.AddScoped<IJobSite, JobStreetSite>();
         }
 
+        // Likewise recorded scores replace Claude, so a verification run never spends Claude credit.
+        var scoreFixtureFile = configuration[$"{ClaudeOptions.Section}:{nameof(ClaudeOptions.FixtureFile)}"];
+        if (!string.IsNullOrWhiteSpace(scoreFixtureFile))
+        {
+            services.AddSingleton<IJobScorer>(FixtureJobScorer.LoadFile(scoreFixtureFile));
+        }
+        else
+        {
+            services.AddSingleton<IJobScorer, ClaudeJobScorer>();
+        }
+
         services.AddSingleton<IRandom, SystemRandom>();
         services.AddSingleton<IDelay, TaskDelay>();
         services.AddScoped<DiscoveryRunner>();
         services.AddScoped<DiscoveryJobs>();
+        services.AddScoped<ScoringJobs>();
         services.AddScoped<BrowserJobs>();
         services.AddSingleton<CaptureStore>();
         services.AddScoped<CaptureJobs>();
