@@ -13,11 +13,11 @@ public partial class SiteFixtureGuardTests
     public static TheoryData<string> Fixtures() => new(SiteFixtures.All.Select(path => Path.GetRelativePath(SiteFixtures.Directory, path)));
 
     [Fact]
-    public void Fixtures_for_both_sites_reach_the_test_output()
+    public void Fixtures_for_both_sites_and_their_apply_forms_reach_the_test_output()
     {
         var folders = SiteFixtures.All.Select(path => Path.GetFileName(Path.GetDirectoryName(path))).Distinct();
 
-        Assert.Equal(["jobstreet", "linkedin"], folders.Order());
+        Assert.Equal(["jobstreet", "jobstreet-apply", "linkedin", "linkedin-apply"], folders.Order());
     }
 
     [Theory]
