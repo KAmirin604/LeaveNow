@@ -172,7 +172,7 @@ async Task Tailoring()
     await File.WriteAllBytesAsync(pdfPath, bytes);
     using var pdf = PdfDocument.Open(bytes);
     var text = string.Join(" ", pdf.GetPages().SelectMany(p => p.GetWords()).Select(w => w.Text));
-    foreach (var expected in new[] { "Aisha Rahman", "Initech", "Software Engineer", "C#", "Experience" })
+    foreach (var expected in new[] { "Aisha Rahman", "Initech", "Software Engineer", "C#", "EXPERIENCE" })
     {
         if (!text.Contains(expected))
         {
@@ -186,6 +186,18 @@ async Task Tailoring()
     }
 
     Note($"Downloaded {href} ({bytes.Length} bytes, {pdf.NumberOfPages} page(s)) to {pdfPath}; PdfPig reads the name, the role and the skill.");
+
+    var rendered = await page.APIRequest.PostAsync($"{webUrl}{href}/render", new() { Headers = new Dictionary<string, string> { ["X-LeaveNow"] = "1" } });
+    if (rendered.Status != 204)
+    {
+        throw new InvalidOperationException($"POST {href}/render returned {rendered.Status}: {await rendered.TextAsync()}");
+    }
+    using var again = PdfDocument.Open(await (await page.APIRequest.GetAsync(webUrl + href)).BodyAsync());
+    if (!string.Join(" ", again.GetPages().SelectMany(p => p.GetWords()).Select(w => w.Text)).Contains("Aisha Rahman"))
+    {
+        throw new InvalidOperationException("The rendered-again PDF lost the name.");
+    }
+    Note($"POST {href}/render rebuilt the PDF without tailoring again ({again.NumberOfPages} page(s)).");
 
     await page.GetByLabel("Status").SelectOptionAsync("Tailored");
     await Assertions.Expect(page.Locator("tbody > tr")).ToHaveCountAsync(1);
