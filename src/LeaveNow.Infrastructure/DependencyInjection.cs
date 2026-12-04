@@ -85,6 +85,7 @@ public static class DependencyInjection
         services.AddScoped<ApplyJobs>();
         services.AddScoped<BrowserJobs>();
         services.AddSingleton<CaptureStore>();
+        services.AddSingleton<FormWalk>();
         services.AddScoped<CaptureJobs>();
 
         // TelegramBotClient refuses an empty token, so without one there is no client and the notifier sends nothing.

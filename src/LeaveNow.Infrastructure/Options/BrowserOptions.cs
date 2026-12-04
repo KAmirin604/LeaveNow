@@ -10,6 +10,8 @@ public class BrowserOptions
     public bool Headless { get; set; }
     /// <summary>How long the login window stays open if the user never closes it.</summary>
     public TimeSpan LoginWindowTimeout { get; set; } = TimeSpan.FromMinutes(15);
+    /// <summary>How long a job page opened for walking its apply form stays open if the user never closes it.</summary>
+    public TimeSpan FormWalkTimeout { get; set; } = TimeSpan.FromMinutes(60);
     /// <summary>How long a page gets to fill in after its DOM loads, before it is read.</summary>
     public TimeSpan PageSettleTime { get; set; } = TimeSpan.FromSeconds(5);
 }
