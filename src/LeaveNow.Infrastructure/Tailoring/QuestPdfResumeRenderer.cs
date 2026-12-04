@@ -1,4 +1,7 @@
+using System.Globalization;
+using LeaveNow.Core.Profiles;
 using LeaveNow.Core.Tailoring;
+using QuestPDF.Drawing;
 using QuestPDF.Fluent;
 using QuestPDF.Helpers;
 using QuestPDF.Infrastructure;
@@ -7,15 +10,32 @@ using UglyToad.PdfPig;
 namespace LeaveNow.Infrastructure.Tailoring;
 
 /// <summary>
-/// One plain single-column template that job-site parsers read cleanly: one font, no images, tables or colour
-/// (decision 7). Shortens the resume until it fits on two pages.
+/// One fixed template laid out like the user's own resume (decision 7): a compact single column in Liberation Serif,
+/// a centred header, and underlined capital headings for summary, work experience, prototypes and hackathons,
+/// education, skills and other. No images, tables or colour, so job-site parsers read it cleanly. Shortens the
+/// resume until it fits on two pages.
 /// </summary>
 public sealed class QuestPdfResumeRenderer : IResumeRenderer
 {
     private const int MaxPages = 2;
+    private const string FontFamily = "Liberation Serif";
+    private const float BodySize = 10.5f;
+    private const string RangeDash = "–";
+
+    // The font ships inside this assembly so a PDF looks the same on any machine, whatever fonts it has installed.
+    private static readonly Lazy<bool> FontsRegistered = new(() =>
+    {
+        var assembly = typeof(QuestPdfResumeRenderer).Assembly;
+        foreach (var name in assembly.GetManifestResourceNames().Where(n => n.StartsWith("LeaveNow.Fonts.", StringComparison.Ordinal)))
+        {
+            FontManager.RegisterFontFromEmbeddedResource(assembly, name);
+        }
+        return true;
+    });
 
     public byte[] Render(ResumeDocument resume)
     {
+        _ = FontsRegistered.Value;
         var pdf = RenderOnce(resume);
         if (PageCount(pdf) <= MaxPages)
         {
@@ -43,138 +63,170 @@ public sealed class QuestPdfResumeRenderer : IResumeRenderer
         Document.Create(container => container.Page(page =>
         {
             page.Size(PageSizes.A4);
-            page.Margin(1.8f, Unit.Centimetre);
-            page.DefaultTextStyle(style => style.FontSize(10.5f).LineHeight(1.2f));
+            page.MarginTop(2.1f, Unit.Centimetre);
+            page.MarginBottom(1.6f, Unit.Centimetre);
+            page.MarginHorizontal(1.75f, Unit.Centimetre);
+            page.DefaultTextStyle(style => style.FontFamily(FontFamily).FontSize(BodySize).LineHeight(1.05f));
             page.Content().Column(column =>
             {
-                column.Spacing(4);
-                Header(column, resume);
+                Header(column, resume.Contact);
 
                 if (!string.IsNullOrWhiteSpace(resume.Summary))
                 {
-                    Heading(column, "Summary");
+                    Heading(column, "SUMMARY");
                     column.Item().Text(resume.Summary);
                 }
 
-                if (resume.Skills.Count > 0)
-                {
-                    Heading(column, "Skills");
-                    column.Item().Text(string.Join(", ", resume.Skills.SelectMany(group => group.Skills)));
-                }
+                Section(column, "WORK EXPERIENCE", resume.Roles, (item, role) =>
+                    Entry(item, role.Company, role.Title, Range(role.StartDate, role.EndDate), role.Bullets));
 
-                if (resume.Roles.Count > 0)
+                Section(column, "PROTOTYPES & HACKATHONS", resume.Projects, (item, project) =>
+                    Entry(item, project.Title, project.Subtitle, project.Year, ProjectBullets(project)));
+
+                Section(column, "EDUCATION", resume.Education, (item, entry) =>
+                    Entry(item, entry.Institution, entry.Qualification, Range(entry.StartDate, entry.EndDate), Lines(entry.Details)));
+
+                Skills(column, resume.Skills, resume.Languages);
+
+                var other = resume.Certifications.Concat(resume.Achievements).ToList();
+                if (other.Count > 0)
                 {
-                    Heading(column, "Experience");
-                    foreach (var role in resume.Roles)
+                    Heading(column, "OTHER");
+                    foreach (var line in other)
                     {
-                        column.Item().PaddingTop(2).Text(text =>
-                        {
-                            text.Span(role.Title).Bold();
-                            text.Span($", {role.Company}");
-                        });
-                        var details = Joined(" | ", role.Location, Dates(role.StartDate, role.EndDate));
-                        if (details.Length > 0)
-                        {
-                            column.Item().Text(details).Italic();
-                        }
-                        foreach (var bullet in role.Bullets)
-                        {
-                            Bullet(column, bullet);
-                        }
+                        Bullet(column.Item(), text => text.Span(line));
                     }
-                }
-
-                if (resume.Projects.Count > 0)
-                {
-                    Heading(column, "Projects");
-                    foreach (var project in resume.Projects)
-                    {
-                        column.Item().PaddingTop(2).Text(text =>
-                        {
-                            text.Span(project.Name).Bold();
-                            if (!string.IsNullOrWhiteSpace(project.Url))
-                            {
-                                text.Span($" ({project.Url})");
-                            }
-                        });
-                        if (!string.IsNullOrWhiteSpace(project.Description))
-                        {
-                            column.Item().Text(project.Description);
-                        }
-                        if (project.Technologies.Count > 0)
-                        {
-                            column.Item().Text($"Technologies: {string.Join(", ", project.Technologies)}");
-                        }
-                    }
-                }
-
-                if (resume.Education.Count > 0)
-                {
-                    Heading(column, "Education");
-                    foreach (var entry in resume.Education)
-                    {
-                        column.Item().PaddingTop(2).Text(text =>
-                        {
-                            text.Span(entry.Qualification).Bold();
-                            if (!string.IsNullOrWhiteSpace(entry.Institution))
-                            {
-                                text.Span(string.IsNullOrWhiteSpace(entry.Qualification) ? entry.Institution : $", {entry.Institution}");
-                            }
-                        });
-                        var dates = Dates(entry.StartDate, entry.EndDate);
-                        if (dates.Length > 0)
-                        {
-                            column.Item().Text(dates).Italic();
-                        }
-                        if (!string.IsNullOrWhiteSpace(entry.Details))
-                        {
-                            column.Item().Text(entry.Details);
-                        }
-                    }
-                }
-
-                ListSection(column, "Certifications", resume.Certifications);
-                ListSection(column, "Achievements", resume.Achievements);
-
-                if (resume.Languages.Count > 0)
-                {
-                    Heading(column, "Languages");
-                    column.Item().Text(string.Join(", ", resume.Languages.Select(language =>
-                        string.IsNullOrWhiteSpace(language.Level) ? language.Language : $"{language.Language} ({language.Level})")));
                 }
             });
         })).GeneratePdf();
 
-    private static void Header(ColumnDescriptor column, ResumeDocument resume)
+    private static void Header(ColumnDescriptor column, ContactInfo contact)
     {
-        column.Item().Text(resume.Contact.FullName).FontSize(18).Bold();
-        var contact = Joined(" | ", resume.Contact.Email, resume.Contact.Phone, resume.Contact.Location, resume.Contact.LinkedInUrl);
-        if (contact.Length > 0)
+        column.Item().AlignCenter().Text(contact.FullName).FontSize(14).Bold();
+        if (!string.IsNullOrWhiteSpace(contact.Location))
         {
-            column.Item().Text(contact);
+            column.Item().AlignCenter().Text(contact.Location.Trim());
+        }
+
+        var reach = Joined($" {RangeDash} ", contact.Phone, contact.Email);
+        if (reach.Length > 0)
+        {
+            column.Item().AlignCenter().Text(reach);
         }
     }
 
     private static void Heading(ColumnDescriptor column, string title) =>
-        column.Item().PaddingTop(8).BorderBottom(0.5f).PaddingBottom(2).Text(title).FontSize(12.5f).Bold();
+        column.Item().PaddingTop(9).PaddingBottom(1).Text(title).FontSize(11.5f).Bold().Underline();
 
-    private static void Bullet(ColumnDescriptor column, string text) =>
-        column.Item().PaddingLeft(10).Text($"• {text}");
-
-    private static void ListSection(ColumnDescriptor column, string title, IReadOnlyList<string> items)
+    private static void Section<T>(ColumnDescriptor column, string title, IReadOnlyList<T> items, Action<ColumnDescriptor, T> entry)
     {
         if (items.Count == 0)
         {
             return;
         }
+
         Heading(column, title);
-        foreach (var item in items)
+        var first = true;
+        foreach (var current in items)
         {
-            Bullet(column, item);
+            column.Item().PaddingTop(first ? 0 : 5).Column(item => entry(item, current));
+            first = false;
         }
     }
 
-    private static string Dates(string start, string end) => Joined(" to ", start, end);
+    /// <summary>A bold name; then an italic line with the role or placement on the left and the dates on the right; then bullets.</summary>
+    private static void Entry(ColumnDescriptor column, string name, string subtitle, string dates, IEnumerable<string> bullets)
+    {
+        if (!string.IsNullOrWhiteSpace(name))
+        {
+            column.Item().Text(name.Trim()).Bold();
+        }
+
+        if (!string.IsNullOrWhiteSpace(subtitle) || dates.Length > 0)
+        {
+            column.Item().Row(row =>
+            {
+                row.RelativeItem().Text(subtitle.Trim()).Italic();
+                if (dates.Length > 0)
+                {
+                    row.AutoItem().PaddingLeft(12).Text(dates).Italic();
+                }
+            });
+        }
+
+        foreach (var bullet in bullets)
+        {
+            Bullet(column.Item(), text => text.Span(bullet));
+        }
+    }
+
+    private static void Skills(ColumnDescriptor column, IReadOnlyList<SkillGroup> groups, IReadOnlyList<LanguageEntry> languages)
+    {
+        var spoken = string.Join(", ", languages
+            .Where(l => !string.IsNullOrWhiteSpace(l.Language))
+            .Select(l => string.IsNullOrWhiteSpace(l.Level) ? l.Language.Trim() : $"{l.Language.Trim()} ({l.Level.Trim()})"));
+        if (groups.Count == 0 && spoken.Length == 0)
+        {
+            return;
+        }
+
+        Heading(column, "SKILLS");
+        foreach (var group in groups)
+        {
+            Bullet(column.Item(), text =>
+            {
+                if (group.Name.Length > 0)
+                {
+                    text.Span($"{group.Name}: ").Bold();
+                }
+                text.Span(string.Join(", ", group.Skills));
+            });
+        }
+
+        if (spoken.Length > 0)
+        {
+            Bullet(column.Item(), text =>
+            {
+                text.Span("Languages: ").Bold();
+                text.Span(spoken);
+            });
+        }
+    }
+
+    /// <summary>A "•" with the text hanging beside it, so wrapped lines line up under the first word.</summary>
+    private static void Bullet(IContainer container, Action<TextDescriptor> content) =>
+        container.Row(row =>
+        {
+            row.ConstantItem(18).Text("•");
+            row.RelativeItem().Text(content);
+        });
+
+    private static IEnumerable<string> ProjectBullets(ResumeProject project)
+    {
+        if (!string.IsNullOrWhiteSpace(project.Description))
+        {
+            yield return project.Description.Trim();
+        }
+        if (!string.IsNullOrWhiteSpace(project.Url))
+        {
+            yield return project.Url.Trim();
+        }
+    }
+
+    /// <summary>Education details are one string in the profile; each ";" or line break starts a bullet.</summary>
+    private static IEnumerable<string> Lines(string text) =>
+        text.Split([';', '\n'], StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries);
+
+    /// <summary>"March 2024 – Present" from "2024-03" and "Present"; a year alone stays a year.</summary>
+    private static string Range(string start, string end) => Joined($" {RangeDash} ", Date(start), Date(end));
+
+    private static string Date(string text)
+    {
+        var value = text.Trim();
+        return DateTime.TryParseExact(value, "yyyy-MM", CultureInfo.InvariantCulture, DateTimeStyles.None, out var month)
+            ? month.ToString("MMMM yyyy", CultureInfo.InvariantCulture)
+            : value;
+    }
 
     private static string Joined(string separator, params string[] parts) =>
         string.Join(separator, parts.Where(part => !string.IsNullOrWhiteSpace(part)).Select(part => part.Trim()));
