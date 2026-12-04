@@ -55,7 +55,7 @@ finally
     Console.WriteLine($"Evidence: {evidence}");
 }
 
-// Loads the app, checks it reaches the API, and walks every nav link.
+// Loads the app, checks it reaches the API, walks every nav link, and checks the bot is off in a verification run.
 async Task Shell()
 {
     await page.GotoAsync(webUrl);
@@ -74,6 +74,11 @@ async Task Shell()
         Note($"Clicked '{link}': url={page.Url}, link is current, main has content.");
         await Shot(link.ToLowerInvariant());
     }
+
+    await page.GetByRole(AriaRole.Link, new() { Name = "Settings", Exact = true }).ClickAsync();
+    await Assertions.Expect(page.GetByRole(AriaRole.Region, new() { Name = "Telegram" })).ToContainTextAsync("Telegram not set up");
+    Note("Settings shows 'Telegram not set up': launch.ps1 passes an empty bot token, so the bot never starts in a verification run.");
+    await Shot("telegram");
 }
 
 // Opens the Hangfire dashboard and checks both background servers are registered.
@@ -145,6 +150,32 @@ async Task Jobs()
     await Assertions.Expect(rows.Filter(new() { HasText = "Acme Sdn Bhd" })).ToHaveCountAsync(0);
     Note("Status filter 'Rejected' shows only the two rejected jobs.");
     await Shot("rejected");
+
+    await page.GetByLabel("Status").SelectOptionAsync("Notified");
+    await Assertions.Expect(page.GetByText("No notified jobs.")).ToBeVisibleAsync();
+    Note("Status filter 'Notified' shows no jobs: this run has no bot token, so nothing is sent and Acme stays Scored.");
+    await Shot("notified");
+
+    // Pausing is a Telegram command, so the journey pauses through the same API the bot's flag lives behind.
+    var pause = await page.APIRequest.PostAsync(webUrl + "/api/discovery/pause", new() { Headers = new Dictionary<string, string> { ["X-LeaveNow"] = "1" } });
+    if (!pause.Ok)
+    {
+        throw new InvalidOperationException($"Pause returned {pause.Status}.");
+    }
+
+    await page.ReloadAsync();
+    var scanning = page.GetByRole(AriaRole.Region, new() { Name = "Scanning" });
+    await Assertions.Expect(scanning).ToContainTextAsync("Automatic scans are paused.");
+    Note("After pausing, the Scanning bar says 'Automatic scans are paused.' and offers Resume.");
+    await Shot("paused");
+
+    await scanning.GetByRole(AriaRole.Button, new() { Name = "Resume" }).ClickAsync();
+    await Assertions.Expect(scanning).ToContainTextAsync("Automatic scans are off.");
+    await Assertions.Expect(scanning.GetByRole(AriaRole.Button, new() { Name = "Resume" })).ToHaveCountAsync(0);
+    await page.ReloadAsync();
+    await Assertions.Expect(scanning).ToContainTextAsync("Automatic scans are off.");
+    Note("Clicked Resume: the pause is gone, also after a reload (automatic scans stay off in a verification run).");
+    await Shot("resumed");
 }
 
 // Checks that every screened fixture job gets its recorded score, ranked best first, and that a score explains itself.

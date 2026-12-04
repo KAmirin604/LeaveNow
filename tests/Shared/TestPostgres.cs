@@ -13,7 +13,8 @@ public static class TestPostgres
 
     private static async Task<PostgreSqlContainer> StartAsync()
     {
-        var container = new PostgreSqlBuilder("postgres:17.6-alpine").Build();
+        // Each API test host runs Hangfire workers that hold connections, and test classes run in parallel; 100 is too few.
+        var container = new PostgreSqlBuilder("postgres:17.6-alpine").WithCommand("-c", "max_connections=300").Build();
         await container.StartAsync();
         return container;
     }

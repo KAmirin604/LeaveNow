@@ -2,6 +2,7 @@ import { AnswerBankSection } from './settings/AnswerBankSection'
 import { PreferencesSection } from './settings/PreferencesSection'
 import { SavedSearchesSection } from './settings/SavedSearchesSection'
 import { SitesSection } from './settings/SitesSection'
+import { TelegramSection } from './settings/TelegramSection'
 
 export default function SettingsPage() {
   return (
@@ -9,6 +10,7 @@ export default function SettingsPage() {
       <PreferencesSection />
       <SavedSearchesSection />
       <SitesSection />
+      <TelegramSection />
       <AnswerBankSection />
     </div>
   )
