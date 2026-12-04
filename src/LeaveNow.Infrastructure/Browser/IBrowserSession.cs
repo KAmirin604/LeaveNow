@@ -17,6 +17,9 @@ public interface IBrowserSession : IAsyncDisposable
     /// <summary>Saves the current page's HTML and a screenshot under data/debug. Returns the shared file path without extension, or null if no page is open.</summary>
     Task<string?> SaveDebugCaptureAsync(string label, CancellationToken cancellationToken);
 
+    /// <summary>A full-page PNG of the current page, or null if no page is open. Never starts Chrome.</summary>
+    Task<byte[]?> ScreenshotAsync(CancellationToken cancellationToken);
+
     /// <summary>Opens <paramref name="loginUrl"/> for the user to log in by hand, and returns when they close the window or the timeout passes.</summary>
     Task OpenLoginAsync(Uri loginUrl, CancellationToken cancellationToken);
 }

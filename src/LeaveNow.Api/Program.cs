@@ -4,6 +4,7 @@ using Hangfire.PostgreSql;
 using LeaveNow.Api.Endpoints;
 using LeaveNow.Api.Security;
 using LeaveNow.Infrastructure;
+using LeaveNow.Infrastructure.Applying;
 using LeaveNow.Infrastructure.Browser;
 using LeaveNow.Infrastructure.Discovery;
 using LeaveNow.Infrastructure.Notifications;
@@ -43,7 +44,7 @@ builder.Services.AddHangfireServer(options =>
     options.ServerName = "general";
     options.Queues = ["default"];
 });
-// Browser work (scanning, the login window, page captures) shares one Chrome profile, so exactly one runs at a time.
+// Browser work (scanning, applying, the login window, page captures) shares one Chrome profile, so exactly one runs at a time.
 builder.Services.AddHangfireServer(options =>
 {
     options.ServerName = "browser";
@@ -62,6 +63,7 @@ using (var scope = app.Services.CreateScope())
 }
 
 TelegramJobs.Register(app.Services.GetRequiredService<IRecurringJobManager>());
+ApplyJobs.Register(app.Services.GetRequiredService<IRecurringJobManager>());
 DiscoveryJobs.Register(
     app.Services.GetRequiredService<IRecurringJobManager>(),
     app.Services.GetRequiredService<IOptions<DiscoveryOptions>>().Value.AutoScan);

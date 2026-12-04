@@ -1,3 +1,4 @@
+using LeaveNow.Core.Applying;
 using LeaveNow.Core.Jobs;
 using LeaveNow.Core.Settings;
 using LeaveNow.Core.Sites;
@@ -9,6 +10,11 @@ namespace LeaveNow.Infrastructure.Sites;
 public sealed class JobStreetSite(IBrowserSession browser, TimeProvider clock) : IJobSite
 {
     public JobSource Source => JobSource.JobStreet;
+
+    public bool CanApply => false;
+
+    public Task<ApplyResult> ApplyAsync(JobPosting job, string resumePdf, AnswerResolver answers, bool dryRun, CancellationToken cancellationToken) =>
+        throw new NotSupportedException("JobStreet's apply form filler comes in milestone 6b.");
 
     public async Task<SearchPage> SearchAsync(SavedSearch search, int pageNumber, CancellationToken cancellationToken)
     {

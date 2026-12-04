@@ -33,6 +33,16 @@ public class Notice
 
     public static string ClaudeFailingKey(DateOnly localDay) => $"claude-failing:{localDay:yyyy-MM-dd}";
 
+    /// <summary>One per local day (design §6): approved jobs wait for tomorrow.</summary>
+    public static Notice ApplyCapReached(int cap, DateTimeOffset now, DateOnly localDay) => new()
+    {
+        Text = $"Today's cap of {cap} applications is reached. Approved jobs stay queued and LeaveNow applies to them tomorrow.",
+        CreatedAt = now,
+        DedupeKey = ApplyCapKey(localDay),
+    };
+
+    public static string ApplyCapKey(DateOnly localDay) => $"apply-cap:{localDay:yyyy-MM-dd}";
+
     private static string Explain(SitePauseReason? reason) => reason switch
     {
         SitePauseReason.LoggedOut => "It showed its login page. Log in with Open login window in Settings, then click Resume.",

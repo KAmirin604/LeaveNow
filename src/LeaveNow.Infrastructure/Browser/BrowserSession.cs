@@ -82,6 +82,23 @@ public sealed partial class BrowserSession(
         }
     }
 
+    public async Task<byte[]?> ScreenshotAsync(CancellationToken cancellationToken)
+    {
+        if (_page is not { IsClosed: false } page)
+        {
+            return null;
+        }
+
+        try
+        {
+            return await page.ScreenshotAsync(new() { FullPage = true });
+        }
+        catch (PlaywrightException)
+        {
+            return null;
+        }
+    }
+
     public async Task OpenLoginAsync(Uri loginUrl, CancellationToken cancellationToken)
     {
         var page = await PageAsync();

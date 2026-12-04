@@ -413,5 +413,11 @@ public sealed class DiscoveryRunnerTests : IDisposable
 
         public Task<JobDetails> GetDetailsAsync(string url, CancellationToken cancellationToken) =>
             throw new TimeoutException("Timeout 30000ms exceeded.");
+
+        public bool CanApply => false;
+
+        public Task<LeaveNow.Core.Applying.ApplyResult> ApplyAsync(
+            JobPosting job, string resumePdf, LeaveNow.Core.Applying.AnswerResolver answers, bool dryRun, CancellationToken cancellationToken) =>
+            throw new NotSupportedException();
     }
 }
