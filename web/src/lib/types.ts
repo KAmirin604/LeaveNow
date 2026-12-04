@@ -23,7 +23,7 @@ export const skillLevels = ['Familiar', 'Working', 'Strong', 'Expert'] as const
 
 export type SkillLevel = (typeof skillLevels)[number]
 
-export type Skill = { name: string; years: number | null; level: SkillLevel | null }
+export type Skill = { name: string; years: number | null; level: SkillLevel | null; group: string }
 
 export type LanguageEntry = { language: string; level: string }
 

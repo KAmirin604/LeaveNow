@@ -82,6 +82,28 @@ public class ProfileMergeTests
     }
 
     [Fact]
+    public void A_matched_skill_takes_the_parsed_group_only_when_it_has_none()
+    {
+        var mine = new ProfileData { Skills = [new Skill("C#", 6, SkillLevel.Expert, "Languages I like"), new Skill("React")] };
+        var parsed = new ProfileData { Skills = [new Skill("c#", Group: "Backend"), new Skill("react", Group: "Frontend")] };
+
+        var (merged, _) = ProfileMerge.Merge(mine, parsed);
+
+        Assert.Equal([new Skill("C#", 6, SkillLevel.Expert, "Languages I like"), new Skill("React", Group: "Frontend")], merged.Skills);
+    }
+
+    [Fact]
+    public void A_stored_skill_without_a_group_loads_with_an_empty_group_and_saves_one()
+    {
+        var skill = JsonSerializer.Deserialize<Skill>("""{"name":"C#","years":6,"level":"Expert"}""");
+
+        Assert.Equal(new Skill("C#", 6, SkillLevel.Expert), skill);
+        Assert.Equal(
+            """{"name":"C#","years":6,"level":"Expert","group":"Backend"}""",
+            JsonSerializer.Serialize(new Skill("C#", 6, SkillLevel.Expert, "Backend")));
+    }
+
+    [Fact]
     public void An_empty_profile_takes_the_whole_resume()
     {
         var (merged, _) = ProfileMerge.Merge(new ProfileData(), Parsed);

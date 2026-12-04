@@ -13,10 +13,11 @@ export function SkillsEditor({ skills, onChange }: { skills: Skill[]; onChange: 
     <fieldset className="space-y-2">
       <legend className="font-medium">Skills</legend>
       <p className="text-sm text-slate-600">
-        Years and level are optional. Tailored resumes and scoring use them only when you fill them in.
+        Years, level and group are optional. Tailored resumes and scoring use them only when you fill them in. Skills
+        with the same group, such as Backend, share one line on a tailored resume.
       </p>
       {skills.map((skill, index) => (
-        <div key={keys[index]} className="grid grid-cols-[2fr_1fr_1fr_auto] items-end gap-2" data-skill={skill.name}>
+        <div key={keys[index]} className="grid grid-cols-[2fr_1fr_1fr_1.5fr_auto] items-end gap-2" data-skill={skill.name}>
           <TextInput label="Skill" value={skill.name} onChange={(name) => update(index, { ...skill, name })} />
           <NumberInput label="Years" value={skill.years} onChange={(years) => update(index, { ...skill, years })} />
           <Select
@@ -26,6 +27,7 @@ export function SkillsEditor({ skills, onChange }: { skills: Skill[]; onChange: 
             emptyLabel="Not set"
             onChange={(level) => update(index, { ...skill, level })}
           />
+          <TextInput label="Group" value={skill.group} onChange={(group) => update(index, { ...skill, group })} />
           <button
             type="button"
             className={`${dangerLink} pb-2`}
@@ -43,7 +45,7 @@ export function SkillsEditor({ skills, onChange }: { skills: Skill[]; onChange: 
         className={secondaryButton}
         onClick={() => {
           setKeys([...keys, nextKey.current++])
-          onChange([...skills, { name: '', years: null, level: null }])
+          onChange([...skills, { name: '', years: null, level: null, group: '' }])
         }}
       >
         Add skill
