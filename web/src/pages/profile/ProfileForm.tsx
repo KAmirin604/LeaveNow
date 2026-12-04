@@ -4,6 +4,7 @@ import { ErrorText, ListTextArea, TextArea, TextInput } from '@/components/form'
 import { Repeatable } from '@/components/Repeatable'
 import { card, primaryButton } from '@/components/styles'
 import { saveProfile } from '@/lib/endpoints'
+import { SkillsEditor } from './SkillsEditor'
 import type { ContactInfo, ProfileData, ProfileResponse } from '@/lib/types'
 
 export function ProfileForm({
@@ -41,12 +42,7 @@ export function ProfileForm({
 
       <TextArea label="Summary" value={profile.summary} onChange={(summary) => setProfile({ ...profile, summary })} />
 
-      <ListTextArea
-        label="Skills (comma-separated)"
-        separator="commas"
-        value={profile.skills}
-        onChange={(skills) => setProfile({ ...profile, skills })}
-      />
+      <SkillsEditor skills={profile.skills} onChange={(skills) => setProfile({ ...profile, skills })} />
 
       <Repeatable
         title="Experience"
@@ -110,10 +106,11 @@ export function ProfileForm({
         title="Projects"
         items={profile.projects}
         onChange={(projects) => setProfile({ ...profile, projects })}
-        createItem={() => ({ name: '', description: '', technologies: [] })}
+        createItem={() => ({ name: '', description: '', technologies: [], url: '' })}
         renderItem={(project, update) => (
           <>
             <TextInput label="Name" value={project.name} onChange={(name) => update({ ...project, name })} />
+            <TextInput label="Link (optional)" value={project.url} onChange={(url) => update({ ...project, url })} />
             <TextArea
               label="Description"
               rows={3}
@@ -132,7 +129,7 @@ export function ProfileForm({
       />
 
       <ListTextArea
-        label="Achievements (one per line)"
+        label="Achievements: awards, talks, open source and similar (one per line)"
         value={profile.achievements}
         onChange={(achievements) => setProfile({ ...profile, achievements })}
       />
@@ -141,6 +138,29 @@ export function ProfileForm({
         label="Certifications (one per line)"
         value={profile.certifications}
         onChange={(certifications) => setProfile({ ...profile, certifications })}
+      />
+
+      <Repeatable
+        title="Languages"
+        items={profile.languages}
+        onChange={(languages) => setProfile({ ...profile, languages })}
+        createItem={() => ({ language: '', level: '' })}
+        renderItem={(entry, update) => (
+          <div className="grid gap-2 sm:grid-cols-2">
+            <TextInput label="Language" value={entry.language} onChange={(language) => update({ ...entry, language })} />
+            <TextInput
+              label="Level (such as Native or Fluent)"
+              value={entry.level}
+              onChange={(level) => update({ ...entry, level })}
+            />
+          </div>
+        )}
+      />
+
+      <TextArea
+        label="Other facts: anything true about you that fits nowhere else. Tailored resumes may use it."
+        value={profile.otherFacts}
+        onChange={(otherFacts) => setProfile({ ...profile, otherFacts })}
       />
 
       <div className="flex items-center gap-3">
