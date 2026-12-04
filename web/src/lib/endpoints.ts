@@ -70,3 +70,8 @@ export const setDryRun = (site: JobSource, dryRunOnly: boolean) =>
 export const getQuestions = () => api.get<QuestionItem[]>('/api/questions')
 export const answerQuestion = (id: number, answer: string) =>
   api.send<{ id: number; answer: string }>('POST', `/api/questions/${id}/answer`, { answer })
+
+export const openJobPageForCapture = (site: JobSource, url: string) =>
+  api.send<void>('POST', '/api/dev/captures/walk', { site, url })
+export const captureCurrentStep = () => api.send<{ file: string }>('POST', '/api/dev/captures/current')
+

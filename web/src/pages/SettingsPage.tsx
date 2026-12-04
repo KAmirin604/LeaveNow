@@ -1,4 +1,5 @@
 import { AnswerBankSection } from './settings/AnswerBankSection'
+import { CaptureSection } from './settings/CaptureSection'
 import { PreferencesSection } from './settings/PreferencesSection'
 import { SavedSearchesSection } from './settings/SavedSearchesSection'
 import { SitesSection } from './settings/SitesSection'
@@ -12,6 +13,7 @@ export default function SettingsPage() {
       <SitesSection />
       <TelegramSection />
       <AnswerBankSection />
+      {import.meta.env.DEV && <CaptureSection />}
     </div>
   )
 }
