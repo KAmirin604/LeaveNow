@@ -42,7 +42,8 @@ public static class JobEndpoints
         DateTimeOffset ScoredAt);
 
     /// <param name="FullScore">Null when the quick score stopped the job below the cutoff, or it isn't scored yet.</param>
-    public sealed record JobDetail(JobListItem Job, int? QuickScore, FullScoreDetail? FullScore);
+    /// <param name="Attempts">Every try at applying, newest first (milestone 6 decision 10).</param>
+    public sealed record JobDetail(JobListItem Job, int? QuickScore, FullScoreDetail? FullScore, IReadOnlyList<ApplyingEndpoints.AttemptItem> Attempts);
 
     private static readonly Expression<Func<JobPosting, JobListItem>> ToListItem = job => new JobListItem(
         job.Id, job.Source, job.Title, job.Company, job.Location, job.SalaryText, job.PostedAt,
@@ -100,7 +101,8 @@ public static class JobEndpoints
             quick?.Score,
             full is { Breakdown: { } breakdown }
                 ? new FullScoreDetail(full.Score, breakdown, full.TopMatches, full.MissingSkills, full.Model, full.CreatedAt)
-                : null));
+                : null,
+            await ApplyingEndpoints.AttemptsAsync(db, id, cancellationToken)));
     }
     /// <summary>
     /// The dashboard's Approve (design §4): a Notified or Below threshold job becomes Approved and is queued for
@@ -140,8 +142,9 @@ public static class JobEndpoints
     }
 
     /// <summary>
-    /// Lays out a Tailored job's resume again from its stored content and the current profile, overwriting the PDF,
-    /// without calling Claude. For after the template or the profile's skill groups change.
+    /// Lays out the resume of a job still waiting to be applied to (Tailored, or Needs manual for the user to apply with)
+    /// again from its stored content and the current profile, overwriting the PDF, without calling Claude. For after the
+    /// template or the profile's skill groups change.
     /// </summary>
     private static async Task<IResult> RenderResume(int id, LeaveNowDbContext db, IResumeRenderer renderer, CancellationToken cancellationToken)
     {
@@ -151,12 +154,12 @@ public static class JobEndpoints
             return Results.NotFound();
         }
 
-        if (job.Status != JobStatus.Tailored)
+        if (job.Status is not (JobStatus.Tailored or JobStatus.NeedsManual))
         {
             return Results.Problem(
                 statusCode: StatusCodes.Status409Conflict,
                 title: "This job's resume can't be rendered again.",
-                detail: $"Only a tailored job's resume can be rendered again; this one is {job.Status}.");
+                detail: $"Only the resume of a job waiting to be applied to can be rendered again; this one is {job.Status}.");
         }
 
         var resume = await db.TailoredResumes.AsNoTracking().SingleOrDefaultAsync(resume => resume.JobPostingId == id, cancellationToken);

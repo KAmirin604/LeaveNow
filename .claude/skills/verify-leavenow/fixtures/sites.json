@@ -62,7 +62,25 @@
         "description": "Build Power BI dashboards and SQL reports for the finance team.",
         "applyType": "InSite"
       }
-    }
+    },
+    "applyForm": [
+      {
+        "fields": [
+          { "id": "name", "label": "Full name", "kind": "Text", "required": true },
+          { "id": "email", "label": "Email", "kind": "Text", "required": true, "value": "aisha@example.com" }
+        ]
+      },
+      {
+        "fields": [
+          { "id": "salary", "label": "Expected salary (MYR)", "kind": "Number", "required": true },
+          { "id": "authorised", "label": "Are you authorised to work in Malaysia?", "kind": "Radio", "required": true, "options": ["Yes", "No"] },
+          { "id": "source", "label": "How did you hear about this job?", "kind": "Select", "required": true, "options": ["LinkedIn", "A friend", "Company website"] }
+        ]
+      },
+      {
+        "fields": [{ "id": "resume", "label": "Resume", "kind": "File", "required": true }]
+      }
+    ]
   },
   "JobStreet": {
     "searchProblem": "Captcha"

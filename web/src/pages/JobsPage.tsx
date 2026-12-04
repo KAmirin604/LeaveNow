@@ -4,13 +4,22 @@ import { ErrorText } from '@/components/form'
 import { card, primaryButton, secondaryButton } from '@/components/styles'
 import { approveJob, getDiscovery, getJob, getJobs, resumeScans, resumeUrl, scanNow } from '@/lib/endpoints'
 import { formatDateTime } from '@/lib/format'
-import type { DiscoveryStatus, JobListItem, JobStatus, ScoreBreakdown } from '@/lib/types'
+import type {
+  ApplyOutcome,
+  AttemptItem,
+  DiscoveryStatus,
+  FullScoreDetail,
+  JobListItem,
+  JobStatus,
+  ScoreBreakdown,
+} from '@/lib/types'
 
 // Scans run in the background on the API; polling shows new jobs as they arrive.
 const refetchInterval = 10_000
 
 const statusLabel: Partial<Record<JobStatus, string>> = {
   BelowThreshold: 'Below threshold',
+  NeedsManual: 'Needs manual',
 }
 
 const labelOf = (status: JobStatus) => statusLabel[status] ?? status
@@ -22,6 +31,9 @@ const statusFilters: { value: JobStatus | ''; label: string }[] = [
       'Notified',
       'Approved',
       'Tailored',
+      'Applying',
+      'Applied',
+      'NeedsManual',
       'Failed',
       'Declined',
       'Scored',
@@ -40,6 +52,9 @@ const statusStyle: Partial<Record<JobStatus, string>> = {
   Notified: 'bg-violet-100 text-violet-800',
   Approved: 'bg-emerald-100 text-emerald-800',
   Tailored: 'bg-teal-100 text-teal-800',
+  Applying: 'bg-sky-100 text-sky-800',
+  Applied: 'bg-emerald-200 text-emerald-900',
+  NeedsManual: 'bg-orange-100 text-orange-800',
   Failed: 'bg-red-100 text-red-800',
   Declined: 'bg-slate-200 text-slate-700',
   Scored: 'bg-blue-100 text-blue-800',
@@ -256,6 +271,16 @@ function JobTable({ jobs }: { jobs: JobListItem[] }) {
 }
 
 const approvable: JobStatus[] = ['Notified', 'BelowThreshold']
+const withResume: JobStatus[] = ['Tailored', 'Applying', 'Applied', 'NeedsManual', 'Failed']
+
+const outcomeLabel: Record<ApplyOutcome, string> = {
+  Applied: 'Applied',
+  Failed: 'Failed',
+  NeedsManual: 'Sent to you to apply yourself',
+  NeedsAnswer: 'Stopped at a question',
+  DryRun: 'Dry run: filled, not sent',
+  Cancelled: 'Interrupted',
+}
 
 /** What the user can do or read next for a job, under its status. */
 function JobActions({ job }: { job: JobListItem }) {
@@ -268,7 +293,7 @@ function JobActions({ job }: { job: JobListItem }) {
   return (
     <>
       {job.failReason && <div className="mt-1 max-w-xs text-xs text-red-800">{job.failReason}</div>}
-      {(job.status === 'Tailored' || job.status === 'Failed') && (
+      {withResume.includes(job.status) && (
         <a
           href={resumeUrl(job.id)}
           target="_blank"
@@ -300,17 +325,53 @@ function ScoreDetails({ job }: { job: JobListItem }) {
   if (detail.isPending) return <p>Loading…</p>
   if (detail.isError) return <ErrorText error={detail.error} />
 
-  const { quickScore, fullScore } = detail.data
+  const { quickScore, fullScore, attempts } = detail.data
   if (!fullScore) {
     return (
-      <p className="text-slate-700">
-        {quickScore === null
-          ? 'Not scored yet.'
-          : `Quick score ${quickScore}: a clear misfit, so it wasn't given a full score.`}
-      </p>
+      <div className="space-y-3">
+        <p className="text-slate-700">
+          {quickScore === null
+            ? 'Not scored yet.'
+            : `Quick score ${quickScore}: a clear misfit, so it wasn't given a full score.`}
+        </p>
+        <Attempts job={job} attempts={attempts} />
+      </div>
     )
   }
 
+  return (
+    <div className="space-y-3">
+      <FullScoreSection job={job} fullScore={fullScore} />
+      <Attempts job={job} attempts={attempts} />
+    </div>
+  )
+}
+
+function Attempts({ job, attempts }: { job: JobListItem; attempts: AttemptItem[] }) {
+  if (attempts.length === 0) return null
+
+  return (
+    <section aria-label={`Applications for ${job.title}`}>
+      <h2 className="font-medium">Applications</h2>
+      <ul className="mt-1 space-y-1">
+        {attempts.map((attempt) => (
+          <li key={attempt.id} className="flex flex-wrap gap-x-3">
+            <span className="tabular-nums text-slate-600">{formatDateTime(attempt.startedAt)}</span>
+            <span>{attempt.outcome ? outcomeLabel[attempt.outcome] : 'Running'}</span>
+            {attempt.error && <span className="text-slate-600">{attempt.error}</span>}
+            {attempt.screenshotUrl && (
+              <a href={attempt.screenshotUrl} target="_blank" rel="noreferrer" className="text-blue-700 hover:underline">
+                Screenshot
+              </a>
+            )}
+          </li>
+        ))}
+      </ul>
+    </section>
+  )
+}
+
+function FullScoreSection({ job, fullScore }: { job: JobListItem; fullScore: FullScoreDetail }) {
   return (
     <section aria-label={`Score breakdown for ${job.title}`} className="grid gap-4 sm:grid-cols-3">
       <div>

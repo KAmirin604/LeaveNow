@@ -1,7 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { ErrorText } from '@/components/form'
 import { card, primaryButton, secondaryButton } from '@/components/styles'
-import { getSites, openLoginWindow, resumeSite } from '@/lib/endpoints'
+import { getSites, openLoginWindow, resumeSite, setDryRun } from '@/lib/endpoints'
 import { formatDateTime } from '@/lib/format'
 import type { SitePauseReason, SiteState } from '@/lib/types'
 
@@ -47,6 +47,10 @@ function SiteRow({ site }: { site: SiteState }) {
     mutationFn: resumeSite,
     onSuccess: () => queryClient.invalidateQueries({ queryKey: ['sites'] }),
   })
+  const dryRun = useMutation({
+    mutationFn: (dryRunOnly: boolean) => setDryRun(site.site, dryRunOnly),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: ['sites'] }),
+  })
 
   return (
     <li aria-label={site.displayName} className="space-y-1 py-3 text-sm">
@@ -88,7 +92,37 @@ function SiteRow({ site }: { site: SiteState }) {
           Opening the login window on this PC. Close it when you have logged in.
         </p>
       )}
-      {(login.isError || resume.isError) && <ErrorText error={login.error ?? resume.error} />}
+      <label className="flex items-center gap-2">
+        <input
+          type="checkbox"
+          checked={site.dryRunOnly}
+          disabled={dryRun.isPending}
+          onChange={(e) => dryRun.mutate(e.target.checked)}
+        />
+        Dry run only: fill forms but stop before Submit
+      </label>
+      {site.latestDryRuns.length > 0 && (
+        <div>
+          <p className="text-slate-600">Latest dry runs. Check every field before turning dry run off.</p>
+          <ul className="mt-1 flex flex-wrap gap-3">
+            {site.latestDryRuns.map((shot) => (
+              <li key={shot.attemptId}>
+                <a href={shot.screenshotUrl} target="_blank" rel="noreferrer" className="block text-xs text-blue-700 hover:underline">
+                  <img
+                    src={shot.screenshotUrl}
+                    alt={`Dry run of ${shot.jobTitle} at ${shot.company}`}
+                    className="h-28 rounded border border-slate-200"
+                  />
+                  {shot.jobTitle}, {shot.finishedAt ? formatDateTime(shot.finishedAt) : 'running'}
+                </a>
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
+      {(login.isError || resume.isError || dryRun.isError) && (
+        <ErrorText error={login.error ?? resume.error ?? dryRun.error} />
+      )}
     </li>
   )
 }

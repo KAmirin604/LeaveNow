@@ -136,6 +136,7 @@ export type SiteState = {
   lastError: string | null
   lastScanAt: string | null
   dryRunOnly: boolean
+  latestDryRuns: DryRunShot[]
 }
 
 export type ScoreBreakdown = { skills: number; seniority: number; domain: number; locationSalary: number }
@@ -149,8 +150,47 @@ export type FullScoreDetail = {
   scoredAt: string
 }
 
-export type JobDetail = { job: JobListItem; quickScore: number | null; fullScore: FullScoreDetail | null }
+export type JobDetail = {
+  job: JobListItem
+  quickScore: number | null
+  fullScore: FullScoreDetail | null
+  attempts: AttemptItem[]
+}
 
 export type TelegramSetup = 'NotSetUp' | 'WaitingForStart' | 'Connected'
 
 export type TelegramStatus = { setup: TelegramSetup; botName: string | null }
+
+export type ApplyOutcome = 'Applied' | 'Failed' | 'NeedsManual' | 'NeedsAnswer' | 'DryRun' | 'Cancelled'
+
+export type AttemptItem = {
+  id: number
+  startedAt: string
+  finishedAt: string | null
+  outcome: ApplyOutcome | null
+  dryRun: boolean
+  error: string | null
+  screenshotUrl: string | null
+}
+
+export type DryRunShot = {
+  attemptId: number
+  jobId: number
+  jobTitle: string
+  company: string
+  finishedAt: string | null
+  screenshotUrl: string
+}
+
+export type FieldKind = 'Text' | 'Number' | 'LongText' | 'Select' | 'Radio' | 'Checkbox' | 'File'
+
+export type QuestionItem = {
+  id: number
+  jobId: number
+  jobTitle: string
+  company: string
+  question: string
+  kind: FieldKind
+  options: string[]
+  askedAt: string
+}

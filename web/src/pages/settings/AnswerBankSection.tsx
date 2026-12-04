@@ -2,8 +2,8 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useState } from 'react'
 import { ErrorText, TextInput } from '@/components/form'
 import { card, dangerLink, inputClass, primaryButton, secondaryButton } from '@/components/styles'
-import { createAnswer, deleteAnswer, getAnswers, updateAnswer } from '@/lib/endpoints'
-import type { AnswerBankEntry } from '@/lib/types'
+import { answerQuestion, createAnswer, deleteAnswer, getAnswers, getQuestions, updateAnswer } from '@/lib/endpoints'
+import type { AnswerBankEntry, QuestionItem } from '@/lib/types'
 
 export function AnswerBankSection() {
   const queryClient = useQueryClient()
@@ -18,6 +18,7 @@ export function AnswerBankSection() {
           Saved answers for application form questions. Answers you give on Telegram are added here automatically.
         </p>
       </div>
+      <OpenQuestions onAnswered={refresh} />
       {answers.isPending ? (
         <p>Loading…</p>
       ) : answers.isError ? (
@@ -33,6 +34,79 @@ export function AnswerBankSection() {
       )}
       <NewAnswerForm onCreated={refresh} />
     </section>
+  )
+}
+
+/** Questions an application form asked that nobody knew. Answering here works like answering on Telegram. */
+function OpenQuestions({ onAnswered }: { onAnswered: () => void }) {
+  const questions = useQuery({ queryKey: ['questions'], queryFn: getQuestions, refetchInterval: 10_000 })
+
+  if (questions.isPending) return null
+  if (questions.isError) return <ErrorText error={questions.error} />
+  if (questions.data.length === 0) return null
+
+  return (
+    <div aria-label="Open questions" role="region" className="rounded-md border border-amber-300 bg-amber-50 p-3">
+      <h3 className="text-sm font-semibold">Open questions</h3>
+      <p className="text-sm text-slate-600">
+        LeaveNow stopped these applications at a question it couldn't answer. Your answer is saved below and the job is
+        tried again.
+      </p>
+      <ul className="divide-y divide-amber-200">
+        {questions.data.map((question) => (
+          <OpenQuestionRow key={question.id} question={question} onAnswered={onAnswered} />
+        ))}
+      </ul>
+    </div>
+  )
+}
+
+function OpenQuestionRow({ question, onAnswered }: { question: QuestionItem; onAnswered: () => void }) {
+  const queryClient = useQueryClient()
+  const [answer, setAnswer] = useState('')
+  const save = useMutation({
+    mutationFn: () => answerQuestion(question.id, answer),
+    onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: ['questions'] })
+      onAnswered()
+    },
+  })
+  const label = `Answer to ${question.question}`
+
+  return (
+    <li className="space-y-1 py-2 text-sm">
+      <div>
+        <span className="font-medium">{question.question}</span>
+        <span className="text-slate-600">
+          {' '}
+          ({question.jobTitle}, {question.company})
+        </span>
+      </div>
+      <form
+        className="flex items-end gap-2"
+        onSubmit={(e) => {
+          e.preventDefault()
+          save.mutate()
+        }}
+      >
+        {question.options.length > 0 ? (
+          <select aria-label={label} value={answer} onChange={(e) => setAnswer(e.target.value)} className={inputClass}>
+            <option value="">Choose…</option>
+            {question.options.map((option) => (
+              <option key={option} value={option}>
+                {option}
+              </option>
+            ))}
+          </select>
+        ) : (
+          <input aria-label={label} value={answer} onChange={(e) => setAnswer(e.target.value)} className={inputClass} />
+        )}
+        <button className={primaryButton} disabled={save.isPending || answer.trim() === ''}>
+          Save answer
+        </button>
+      </form>
+      {save.isError && <ErrorText error={save.error} />}
+    </li>
   )
 }
 
