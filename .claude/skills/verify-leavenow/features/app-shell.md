@@ -19,9 +19,9 @@ Open the web app root. The header is on every page.
 dotnet run .claude/skills/verify-leavenow/scripts/drive.cs -- shell
 ```
 
-Steps: open `/`, expect title `LeaveNow` and text `API: ok`; then for each of Profile, Settings, Jobs, click `GetByRole(AriaRole.Link, Name = <label>, Exact = true)`, expect the URL, `aria-current="page"` on that link, and a non-empty `main`; then click Settings and expect the Telegram region to contain `Telegram not set up`.
+Steps: open `/`, expect title `LeaveNow` and text `API: ok`; then for each of Profile, Settings, Jobs, click `GetByRole(AriaRole.Link, Name = <label>, Exact = true)`, expect the URL, `aria-current="page"` on that link, and a non-empty `main`; then click Settings and expect the Telegram region to contain `Telegram not set up`; then on Profile fill the full name, add the skill C# if it isn't there, set its level (Strong, or Expert when it is already Strong) and 6 years, click **Save profile**, reload, and expect the C# row in the Skills group to keep that level and 6 years.
 
-End state that proves it: `RESULT PASS` in `journey.log`, and screenshots `01-home.png` … `04-jobs.png` each showing the matching link highlighted and `API: ok` in the header, and `05-telegram.png` with the Telegram section.
+End state that proves it: `RESULT PASS` in `journey.log`, and screenshots `01-home.png` … `04-jobs.png` each showing the matching link highlighted and `API: ok` in the header, `05-telegram.png` with the Telegram section, and `profile-saved` and `profile-reloaded` showing the C# skill's level.
 
 ## Gotchas
 

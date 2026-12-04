@@ -61,11 +61,12 @@ public static class DependencyInjection
             services.AddScoped<IJobSite, JobStreetSite>();
         }
 
-        // Likewise recorded scores replace Claude, so a verification run never spends Claude credit.
+        // Likewise recorded scores and a copying tailor replace Claude, so a verification run never spends Claude credit.
         var scoreFixtureFile = configuration[$"{ClaudeOptions.Section}:{nameof(ClaudeOptions.FixtureFile)}"];
         if (!string.IsNullOrWhiteSpace(scoreFixtureFile))
         {
             services.AddSingleton<IJobScorer>(FixtureJobScorer.LoadFile(scoreFixtureFile));
+            services.AddSingleton<IResumeTailor, FixtureResumeTailor>();
         }
         else
         {

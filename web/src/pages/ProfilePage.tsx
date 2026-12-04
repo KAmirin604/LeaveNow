@@ -3,9 +3,23 @@ import { useState } from 'react'
 import { ErrorText } from '@/components/form'
 import { card } from '@/components/styles'
 import { getProfile } from '@/lib/endpoints'
-import type { ProfileResponse } from '@/lib/types'
+import type { ProfileData, ProfileResponse } from '@/lib/types'
 import { ProfileForm } from './profile/ProfileForm'
 import { ResumeUpload } from './profile/ResumeUpload'
+
+// Lets the user type a profile by hand instead of uploading a resume.
+const emptyProfile: ProfileData = {
+  contact: { fullName: '', email: '', phone: '', location: '', linkedInUrl: '' },
+  summary: '',
+  skills: [],
+  roles: [],
+  education: [],
+  projects: [],
+  certifications: [],
+  achievements: [],
+  languages: [],
+  otherFacts: '',
+}
 
 export default function ProfilePage() {
   const queryClient = useQueryClient()
@@ -29,7 +43,7 @@ export default function ProfilePage() {
         }}
       />
       {added && <MergeSummary added={added} />}
-      {profile.data && <ProfileForm key={formVersion} initial={profile.data.data} onSaved={store} />}
+      <ProfileForm key={formVersion} initial={profile.data?.data ?? emptyProfile} onSaved={store} />
     </div>
   )
 }
