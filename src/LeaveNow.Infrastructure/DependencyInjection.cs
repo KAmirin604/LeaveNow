@@ -70,6 +70,7 @@ public static class DependencyInjection
         else
         {
             services.AddSingleton<IJobScorer, ClaudeJobScorer>();
+            services.AddSingleton<IResumeTailor, ClaudeResumeTailor>();
         }
 
         services.AddSingleton<IRandom, SystemRandom>();
