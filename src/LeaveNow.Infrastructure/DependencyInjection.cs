@@ -3,6 +3,7 @@ using LeaveNow.Core.Notifications;
 using LeaveNow.Core.Profiles;
 using LeaveNow.Core.Scoring;
 using LeaveNow.Core.Sites;
+using LeaveNow.Core.Tailoring;
 using LeaveNow.Infrastructure.Browser;
 using LeaveNow.Infrastructure.Capture;
 using LeaveNow.Infrastructure.Claude;
@@ -13,6 +14,7 @@ using LeaveNow.Infrastructure.Persistence;
 using LeaveNow.Infrastructure.Resumes;
 using LeaveNow.Infrastructure.Scoring;
 using LeaveNow.Infrastructure.Sites;
+using LeaveNow.Infrastructure.Tailoring;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
@@ -40,6 +42,7 @@ public static class DependencyInjection
         services.AddSingleton<IClaudeJsonClient, AnthropicJsonClient>();
         services.AddSingleton<IResumeParser, ClaudeResumeParser>();
         services.AddSingleton<ResumeFileStore>();
+        services.AddSingleton<IResumeRenderer, QuestPdfResumeRenderer>();
         services.AddScoped<IBrowserSession, BrowserSession>();
 
         // A fixture file replaces the real sites, so a verification run never reaches LinkedIn or JobStreet.
