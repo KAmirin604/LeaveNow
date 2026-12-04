@@ -1,9 +1,12 @@
 using System.Globalization;
 using System.Text;
 using Hangfire;
+using LeaveNow.Core.Applying;
 using LeaveNow.Core.Jobs;
 using LeaveNow.Core.Notifications;
+using LeaveNow.Core.Settings;
 using LeaveNow.Core.Sites;
+using LeaveNow.Infrastructure.Applying;
 using LeaveNow.Infrastructure.Discovery;
 using LeaveNow.Infrastructure.Options;
 using LeaveNow.Infrastructure.Persistence;
@@ -18,7 +21,8 @@ using Telegram.Bot.Types.Enums;
 namespace LeaveNow.Infrastructure.Notifications;
 
 /// <summary>
-/// Answers one Telegram update (design §6): a tap on a job alert or a command. Only the user's own chat is heard. Until
+/// Answers one Telegram update (design §6): a tap on a job alert, a resume, an apply result or a form question, a
+/// reply that answers a form question, or a command. Only the user's own chat is heard. Until
 /// the chat ID is set, the one thing answered is /start, with the chat's ID, so the user can finish setup.
 /// </summary>
 public sealed class TelegramUpdateHandler(
@@ -72,6 +76,75 @@ public sealed class TelegramUpdateHandler(
         {
             await ReplyAsync(chatId, await RunAsync(command, cancellationToken), cancellationToken);
         }
+        else if (update.Message is { ReplyToMessage: { } repliedTo, Text: { } text })
+        {
+            await HandleReplyAsync(chatId, repliedTo.Id, text, cancellationToken);
+        }
+    }
+
+    /// <summary>A text answer to a form question. A reply to any other message is ignored.</summary>
+    private async Task HandleReplyAsync(long chatId, int repliedToId, string text, CancellationToken cancellationToken)
+    {
+        var question = await db.PendingQuestions.SingleOrDefaultAsync(q => q.TelegramMessageId == repliedToId, cancellationToken);
+        if (question is null)
+        {
+            return;
+        }
+
+        if (!question.IsOpen)
+        {
+            await ReplyAsync(chatId, $"That question is already answered: {question.Answer}", cancellationToken);
+            return;
+        }
+
+        if (await QuestionAnswers.AnswerAsync(db, question, text, AnswerSource.Telegram, clock.GetUtcNow(), cancellationToken) is not { } answer)
+        {
+            await ReplyAsync(chatId, $"That isn't one of the options. Tap one of: {string.Join(", ", question.Options)}", cancellationToken);
+            return;
+        }
+
+        ApplyJobs.Enqueue(backgroundJobs);
+        await EditQuestionAsync(chatId, question, answer, cancellationToken);
+    }
+
+    private async Task HandleAnswerTapAsync(CallbackQuery tap, AnswerCallback data, CancellationToken cancellationToken)
+    {
+        var question = await db.PendingQuestions.SingleOrDefaultAsync(q => q.Id == data.QuestionId, cancellationToken);
+        if (question is null || data.OptionIndex >= question.Options.Count)
+        {
+            await bot.AnswerCallbackQuery(tap.Id, "That button no longer works.", cancellationToken: cancellationToken);
+            return;
+        }
+
+        var answer = question.IsOpen
+            ? await QuestionAnswers.AnswerAsync(db, question, question.Options[data.OptionIndex], AnswerSource.Telegram, clock.GetUtcNow(), cancellationToken)
+            : null;
+        if (answer is not null)
+        {
+            ApplyJobs.Enqueue(backgroundJobs);
+        }
+
+        await bot.AnswerCallbackQuery(
+            tap.Id,
+            answer is null ? $"Already answered: {question.Answer}" : $"Saved: {answer}",
+            cancellationToken: cancellationToken);
+        if (tap.Message is { } message)
+        {
+            await EditQuestionAsync(message.Chat.Id, question, question.Answer!, cancellationToken);
+        }
+    }
+
+    /// <summary>The question stays; it shows the answer and loses its buttons.</summary>
+    private async Task EditQuestionAsync(long chatId, PendingQuestion question, string answer, CancellationToken cancellationToken)
+    {
+        if (question.TelegramMessageId is not { } messageId)
+        {
+            return;
+        }
+
+        var job = await db.Jobs.AsNoTracking().SingleAsync(j => j.Id == question.JobPostingId, cancellationToken);
+        await IgnoreUnchangedAsync(bot.EditMessageText(
+            chatId, messageId, ApplyMessages.Question(question, job).ToHtml(answer), ParseMode.Html, cancellationToken: cancellationToken));
     }
 
     private static long? ChatOf(Update update) =>
@@ -103,6 +176,12 @@ public sealed class TelegramUpdateHandler(
 
     private async Task HandleTapAsync(CallbackQuery tap, CancellationToken cancellationToken)
     {
+        if (AnswerCallback.Parse(tap.Data) is { } answer)
+        {
+            await HandleAnswerTapAsync(tap, answer, cancellationToken);
+            return;
+        }
+
         var data = CallbackData.Parse(tap.Data);
         var job = data is null ? null : await db.Jobs.SingleOrDefaultAsync(j => j.Id == data.JobId, cancellationToken);
         if (data is null || job is null)
@@ -111,7 +190,9 @@ public sealed class TelegramUpdateHandler(
             return;
         }
 
-        var next = JobDecision.Decide(job.Status, data.Choice);
+        // A Retry on a failed application edits the result message; on a failed tailoring, the resume message.
+        var applyMessage = data.Choice == JobChoice.Applied || (data.Choice == JobChoice.Retry && job.RetryTo == JobStatus.Tailored);
+        var next = JobDecision.Decide(job.Status, data.Choice, job.RetryTo);
         if (next is { } status && status != job.Status)
         {
             job.MoveTo(status);
@@ -119,6 +200,10 @@ public sealed class TelegramUpdateHandler(
             if (status == JobStatus.Approved)
             {
                 TailoringJobs.Enqueue(backgroundJobs, job.Id);
+            }
+            else if (status == JobStatus.Tailored)
+            {
+                ApplyJobs.Enqueue(backgroundJobs);
             }
         }
 
@@ -129,7 +214,16 @@ public sealed class TelegramUpdateHandler(
             return;
         }
 
-        if (data.Choice is JobChoice.Cancel or JobChoice.Retry)
+        if (applyMessage)
+        {
+            var result = await ApplyMessages.LatestResultAsync(db, job, cancellationToken);
+            var caption = result?.ToCaption(outcome) ?? MessageHtml.Escape(outcome);
+            // A failed result without a screenshot went out as text, which has no caption to edit.
+            await IgnoreUnchangedAsync(message.Text is not null
+                ? bot.EditMessageText(message.Chat.Id, message.Id, caption, ParseMode.Html, linkPreviewOptions: TelegramNotifier.NoPreview, cancellationToken: cancellationToken)
+                : bot.EditMessageCaption(message.Chat.Id, message.Id, caption, ParseMode.Html, cancellationToken: cancellationToken));
+        }
+        else if (data.Choice is JobChoice.Cancel or JobChoice.Retry)
         {
             await EditResumeAsync(message, job, outcome, cancellationToken);
         }
