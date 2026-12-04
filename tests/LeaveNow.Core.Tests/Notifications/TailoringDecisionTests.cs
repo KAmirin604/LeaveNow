@@ -6,14 +6,17 @@ namespace LeaveNow.Core.Tests.Notifications;
 public class TailoringDecisionTests
 {
     [Fact]
-    public void Cancel_works_only_on_a_tailored_job_and_retry_only_on_a_failed_one()
+    public void Cancel_works_on_a_tailored_job_retry_goes_back_to_the_failed_step_and_i_applied_ends_needs_manual()
     {
-        Assert.Equal(JobStatus.Declined, JobDecision.Decide(JobStatus.Tailored, JobChoice.Cancel));
-        Assert.Equal(JobStatus.Approved, JobDecision.Decide(JobStatus.Failed, JobChoice.Retry));
-        Assert.Null(JobDecision.Decide(JobStatus.Declined, JobChoice.Cancel));
-        Assert.Null(JobDecision.Decide(JobStatus.Approved, JobChoice.Retry));
-        Assert.Null(JobDecision.Decide(JobStatus.Notified, JobChoice.Cancel));
-        Assert.Null(JobDecision.Decide(JobStatus.Tailored, JobChoice.Go));
+        Assert.Equal(JobStatus.Declined, JobDecision.Decide(JobStatus.Tailored, JobChoice.Cancel, JobStatus.Approved));
+        Assert.Equal(JobStatus.Approved, JobDecision.Decide(JobStatus.Failed, JobChoice.Retry, JobStatus.Approved));
+        Assert.Equal(JobStatus.Tailored, JobDecision.Decide(JobStatus.Failed, JobChoice.Retry, JobStatus.Tailored));
+        Assert.Equal(JobStatus.Applied, JobDecision.Decide(JobStatus.NeedsManual, JobChoice.Applied, null));
+        Assert.Null(JobDecision.Decide(JobStatus.Applied, JobChoice.Applied, null));
+        Assert.Null(JobDecision.Decide(JobStatus.Declined, JobChoice.Cancel, JobStatus.Approved));
+        Assert.Null(JobDecision.Decide(JobStatus.Approved, JobChoice.Retry, JobStatus.Approved));
+        Assert.Null(JobDecision.Decide(JobStatus.Notified, JobChoice.Cancel, JobStatus.Approved));
+        Assert.Null(JobDecision.Decide(JobStatus.Tailored, JobChoice.Go, JobStatus.Approved));
     }
 
     [Theory]
@@ -36,7 +39,7 @@ public class TailoringDecisionTests
 
         Assert.StartsWith("<b>Resume for Backend &lt;Developer&gt;</b>\nAcme", caption);
         Assert.Contains("Missing skills (reported, not added):\n- Kubernetes", caption);
-        Assert.Contains("milestone 6", caption);
+        Assert.Contains("Tap Cancel", caption);
         Assert.Equal(new CallbackData(JobChoice.Cancel, 7), message.Button);
     }
 

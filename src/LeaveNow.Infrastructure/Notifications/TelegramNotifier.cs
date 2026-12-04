@@ -42,8 +42,64 @@ public sealed class TelegramNotifier(IOptions<TelegramOptions> options, ITelegra
             cancellationToken: cancellationToken);
     }
 
+    public async Task<int> SendQuestionAsync(QuestionMessage message, CancellationToken cancellationToken)
+    {
+        var sent = await Bot.SendMessage(
+            options.Value.ChatId,
+            message.ToHtml(),
+            ParseMode.Html,
+            replyMarkup: QuestionButtons(message),
+            cancellationToken: cancellationToken);
+        return sent.Id;
+    }
+
+    public async Task SendApplyResultAsync(ApplyResultMessage message, byte[]? screenshot, CancellationToken cancellationToken)
+    {
+        if (screenshot is null)
+        {
+            await Bot.SendMessage(
+                options.Value.ChatId,
+                message.ToCaption(),
+                ParseMode.Html,
+                replyMarkup: ButtonOf(message.Button),
+                linkPreviewOptions: NoPreview,
+                cancellationToken: cancellationToken);
+            return;
+        }
+
+        using var stream = new MemoryStream(screenshot);
+        await Bot.SendPhoto(
+            options.Value.ChatId,
+            InputFile.FromStream(stream, $"Job {message.JobId}.png"),
+            message.ToCaption(),
+            ParseMode.Html,
+            replyMarkup: ButtonOf(message.Button),
+            cancellationToken: cancellationToken);
+    }
+
+    public async Task SendApplyYourselfAsync(ApplyResultMessage message, byte[] pdf, CancellationToken cancellationToken)
+    {
+        using var stream = new MemoryStream(pdf);
+        await Bot.SendDocument(
+            options.Value.ChatId,
+            InputFile.FromStream(stream, message.FileName),
+            message.ToCaption(),
+            ParseMode.Html,
+            replyMarkup: ButtonOf(message.Button),
+            cancellationToken: cancellationToken);
+    }
+
     public Task SendNoticeAsync(string text, CancellationToken cancellationToken) =>
         Bot.SendMessage(options.Value.ChatId, text, cancellationToken: cancellationToken);
+
+    /// <summary>One button per option, one per row so long options stay readable.</summary>
+    public static InlineKeyboardMarkup? QuestionButtons(QuestionMessage message) => message.Buttons.Count > 0
+        ? new InlineKeyboardMarkup(message.Buttons.Select(b => new[] { InlineKeyboardButton.WithCallbackData(b.Label, b.Data.ToString()) }))
+        : null;
+
+    public static InlineKeyboardMarkup? ButtonOf(CallbackData? button) => button is null
+        ? null
+        : new InlineKeyboardMarkup([[InlineKeyboardButton.WithCallbackData(button.Choice == JobChoice.Applied ? "I applied" : button.Choice.ToString(), button.ToString())]]);
 
     public static InlineKeyboardMarkup Buttons(int jobId) => new(
     [
@@ -55,7 +111,5 @@ public sealed class TelegramNotifier(IOptions<TelegramOptions> options, ITelegra
     ]);
 
     /// <summary>Cancel or Retry while the job waits for it; no buttons once it has moved on.</summary>
-    public static InlineKeyboardMarkup? ResumeButtons(TailoredResumeMessage message) => message.Button is { } button
-        ? new InlineKeyboardMarkup([[InlineKeyboardButton.WithCallbackData(button.Choice.ToString(), button.ToString())]])
-        : null;
+    public static InlineKeyboardMarkup? ResumeButtons(TailoredResumeMessage message) => ButtonOf(message.Button);
 }

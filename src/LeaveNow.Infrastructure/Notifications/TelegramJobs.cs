@@ -1,4 +1,5 @@
 using Hangfire;
+using LeaveNow.Core.Applying;
 using LeaveNow.Core.Jobs;
 using LeaveNow.Core.Notifications;
 using LeaveNow.Infrastructure.Discovery;
@@ -10,7 +11,8 @@ namespace LeaveNow.Infrastructure.Notifications;
 
 /// <summary>
 /// Sends what the database says is unsent (decisions 1 to 3 of milestone 4): every Scored job as an alert, best score
-/// first, then each unsent tailored PDF (milestone 5 decision 8), then each unsent notice. A sent alert moves its job to Notified, so the database is the outbox. A failed send
+/// first, then each unsent tailored PDF (milestone 5 decision 8), each unasked form question and unreported apply result
+/// (milestone 6 decision 7), then each unsent notice. A sent alert moves its job to Notified, so the database is the outbox. A failed send
 /// ends the pass and leaves the rest for the next one, so an outage loses nothing.
 /// </summary>
 public sealed class TelegramJobs(LeaveNowDbContext db, INotifier notifier, IDelay delay, TimeProvider clock, ILogger<TelegramJobs> logger)
@@ -74,6 +76,39 @@ public sealed class TelegramJobs(LeaveNowDbContext db, INotifier notifier, IDela
             await db.SaveChangesAsync(cancellationToken);
         }
 
+        var questions = await db.PendingQuestions
+            .Where(q => q.TelegramMessageId == null && q.Answer == null)
+            .Join(db.Jobs, q => q.JobPostingId, j => j.Id, (q, j) => new { Question = q, Job = j })
+            .OrderBy(pair => pair.Question.Id)
+            .ToListAsync(cancellationToken);
+        foreach (var (question, job) in questions.Select(pair => (pair.Question, pair.Job)))
+        {
+            var messageId = 0;
+            if (!await TrySendAsync(async () => messageId = await notifier.SendQuestionAsync(ApplyMessages.Question(question, job), cancellationToken), $"question {question.Id}", cancellationToken))
+            {
+                return;
+            }
+
+            question.TelegramMessageId = messageId;
+            await db.SaveChangesAsync(cancellationToken);
+        }
+
+        var results = await db.ApplicationAttempts
+            .Where(a => a.NotifiedAt == null && ApplicationAttempt.ReportedOutcomes.Contains(a.Outcome))
+            .Join(db.Jobs, a => a.JobPostingId, j => j.Id, (a, j) => new { Attempt = a, Job = j })
+            .OrderBy(pair => pair.Attempt.Id)
+            .ToListAsync(cancellationToken);
+        foreach (var (attempt, job) in results.Select(pair => (pair.Attempt, pair.Job)))
+        {
+            if (!await TrySendAsync(() => SendResultAsync(attempt, job, cancellationToken), $"apply result {attempt.Id}", cancellationToken))
+            {
+                return;
+            }
+
+            attempt.NotifiedAt = clock.GetUtcNow();
+            await db.SaveChangesAsync(cancellationToken);
+        }
+
         var notices = await db.Notices.Where(notice => notice.SentAt == null).OrderBy(notice => notice.Id).ToListAsync(cancellationToken);
         foreach (var notice in notices)
         {
@@ -85,6 +120,20 @@ public sealed class TelegramJobs(LeaveNowDbContext db, INotifier notifier, IDela
             notice.SentAt = clock.GetUtcNow();
             await db.SaveChangesAsync(cancellationToken);
         }
+    }
+
+    private async Task SendResultAsync(ApplicationAttempt attempt, JobPosting job, CancellationToken cancellationToken)
+    {
+        var message = ApplyMessages.Result(attempt, job);
+        if (attempt.Outcome == ApplyOutcome.NeedsManual)
+        {
+            var pdfPath = await db.TailoredResumes.Where(r => r.JobPostingId == job.Id).Select(r => r.PdfPath).SingleAsync(cancellationToken);
+            await notifier.SendApplyYourselfAsync(message, await File.ReadAllBytesAsync(pdfPath, cancellationToken), cancellationToken);
+            return;
+        }
+
+        var screenshot = attempt.ScreenshotPath is { } path && File.Exists(path) ? await File.ReadAllBytesAsync(path, cancellationToken) : null;
+        await notifier.SendApplyResultAsync(message, screenshot, cancellationToken);
     }
 
     private async Task<bool> TrySendAsync(Func<Task> send, string what, CancellationToken cancellationToken)

@@ -11,7 +11,7 @@ public class JobDecisionTests
     [InlineData(JobChoice.Later, JobStatus.Notified)]
     public void A_tap_on_a_notified_job_decides_it(JobChoice choice, JobStatus expected)
     {
-        Assert.Equal(expected, JobDecision.Decide(JobStatus.Notified, choice));
+        Assert.Equal(expected, JobDecision.Decide(JobStatus.Notified, choice, null));
     }
 
     public static TheoryData<JobStatus, JobChoice> DecidedTaps()
@@ -32,7 +32,7 @@ public class JobDecisionTests
     [MemberData(nameof(DecidedTaps))]
     public void A_tap_on_a_job_that_is_not_notified_is_already_decided(JobStatus current, JobChoice choice)
     {
-        Assert.Null(JobDecision.Decide(current, choice));
+        Assert.Null(JobDecision.Decide(current, choice, JobStatus.Approved));
     }
 
     [Fact]

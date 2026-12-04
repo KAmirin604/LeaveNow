@@ -1,0 +1,76 @@
+using System.Text;
+using LeaveNow.Core.Applying;
+using LeaveNow.Core.Jobs;
+
+namespace LeaveNow.Core.Notifications;
+
+/// <summary>
+/// How an application went (design §6, milestone 6 decision 7): Applied and Dry run done with their screenshot, Failed
+/// with its reason, screenshot and Retry, and Apply yourself with the link, the PDF and I applied.
+/// </summary>
+/// <param name="Status">The job's status now, which decides whether the button still works.</param>
+public sealed record ApplyResultMessage(
+    int JobId,
+    string Title,
+    string Company,
+    string Url,
+    string SiteName,
+    ApplyOutcome Outcome,
+    JobStatus Status,
+    string? Error)
+{
+    /// <summary>Telegram's limit for a photo or document caption.</summary>
+    public const int MaxLength = 1024;
+
+    private const int FieldLength = 150;
+    private const int ErrorLength = 400;
+
+    public CallbackData? Button => (Outcome, Status) switch
+    {
+        (ApplyOutcome.Failed, JobStatus.Failed) => new CallbackData(JobChoice.Retry, JobId),
+        (ApplyOutcome.NeedsManual, JobStatus.NeedsManual) => new CallbackData(JobChoice.Applied, JobId),
+        _ => null,
+    };
+
+    public string FileName => $"Resume {JobId}.pdf";
+
+    /// <param name="outcome">Shown on top once the user has tapped (see <see cref="JobDecision.Describe"/>).</param>
+    public string ToCaption(string? outcome = null)
+    {
+        var text = new StringBuilder();
+        if (outcome is not null)
+        {
+            text.Append("<b>").Append(MessageHtml.Escape(outcome)).Append("</b>\n\n");
+        }
+
+        text.Append("<b>").Append(Heading).Append(Field(Title)).Append("</b>\n").Append(Field(Company));
+        text.Append("\n<a href=\"").Append(MessageHtml.Escape(Url)).Append("\">Open the listing</a>");
+        switch (Outcome)
+        {
+            case ApplyOutcome.Failed:
+                text.Append("\n\nReason: ").Append(MessageHtml.Escape(MessageHtml.Cut(Error ?? "unknown", ErrorLength)));
+                text.Append(outcome is null ? "\n\nNothing was submitted. Tap Retry to try again." : "");
+                break;
+            case ApplyOutcome.DryRun:
+                text.Append("\n\nThe form was filled and not sent. Check the screenshot; when the fields look right, turn dry run off for ")
+                    .Append(MessageHtml.Escape(SiteName)).Append(" in Settings.");
+                break;
+            case ApplyOutcome.NeedsManual:
+                text.Append(outcome is null ? "\n\nThis job applies on another website. Apply there with the attached resume, then tap I applied." : "");
+                break;
+        }
+
+        return text.ToString();
+    }
+
+    private string Heading => Outcome switch
+    {
+        ApplyOutcome.Applied => "Applied: ",
+        ApplyOutcome.Failed => "Couldn't apply: ",
+        ApplyOutcome.DryRun => "Dry run done: ",
+        ApplyOutcome.NeedsManual => "Apply yourself: ",
+        _ => "",
+    };
+
+    private static string Field(string value) => MessageHtml.Escape(MessageHtml.Cut(value, FieldLength));
+}
