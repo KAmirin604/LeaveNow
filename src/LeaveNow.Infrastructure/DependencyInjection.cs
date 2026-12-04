@@ -1,4 +1,5 @@
 using LeaveNow.Core.Discovery;
+using LeaveNow.Core.Notifications;
 using LeaveNow.Core.Profiles;
 using LeaveNow.Core.Scoring;
 using LeaveNow.Core.Sites;
@@ -6,6 +7,7 @@ using LeaveNow.Infrastructure.Browser;
 using LeaveNow.Infrastructure.Capture;
 using LeaveNow.Infrastructure.Claude;
 using LeaveNow.Infrastructure.Discovery;
+using LeaveNow.Infrastructure.Notifications;
 using LeaveNow.Infrastructure.Options;
 using LeaveNow.Infrastructure.Persistence;
 using LeaveNow.Infrastructure.Resumes;
@@ -15,6 +17,7 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using QuestPDF.Infrastructure;
+using Telegram.Bot;
 
 namespace LeaveNow.Infrastructure;
 
@@ -74,6 +77,19 @@ public static class DependencyInjection
         services.AddScoped<BrowserJobs>();
         services.AddSingleton<CaptureStore>();
         services.AddScoped<CaptureJobs>();
+
+        // TelegramBotClient refuses an empty token, so without one there is no client and the notifier sends nothing.
+        var botToken = configuration[$"{TelegramOptions.Section}:{nameof(TelegramOptions.BotToken)}"];
+        if (!string.IsNullOrWhiteSpace(botToken))
+        {
+            services.AddSingleton<ITelegramBotClient>(new TelegramBotClient(botToken));
+            services.AddScoped<TelegramUpdateHandler>();
+            services.AddHostedService<TelegramBotService>();
+        }
+
+        services.AddSingleton<INotifier, TelegramNotifier>();
+        services.AddScoped<TelegramJobs>();
+        services.AddSingleton<ScoringFailureFilter>();
 
         // Free for individuals and companies under USD 1M revenue: https://www.questpdf.com/license/
         QuestPDF.Settings.License = LicenseType.Community;

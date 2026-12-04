@@ -2,7 +2,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Fragment, useState } from 'react'
 import { ErrorText } from '@/components/form'
 import { card, primaryButton, secondaryButton } from '@/components/styles'
-import { getDiscovery, getJob, getJobs, scanNow } from '@/lib/endpoints'
+import { getDiscovery, getJob, getJobs, resumeScans, scanNow } from '@/lib/endpoints'
 import { formatDateTime } from '@/lib/format'
 import type { DiscoveryStatus, JobListItem, JobStatus, ScoreBreakdown } from '@/lib/types'
 
@@ -17,13 +17,18 @@ const labelOf = (status: JobStatus) => statusLabel[status] ?? status
 
 const statusFilters: { value: JobStatus | ''; label: string }[] = [
   { value: '', label: 'All' },
-  ...(['Scored', 'BelowThreshold', 'Screened', 'Rejected', 'Discovered'] as const).map((value) => ({
+  ...(
+    ['Notified', 'Approved', 'Declined', 'Scored', 'BelowThreshold', 'Screened', 'Rejected', 'Discovered'] as const
+  ).map((value) => ({
     value,
     label: labelOf(value),
   })),
 ]
 
 const statusStyle: Partial<Record<JobStatus, string>> = {
+  Notified: 'bg-violet-100 text-violet-800',
+  Approved: 'bg-emerald-100 text-emerald-800',
+  Declined: 'bg-slate-200 text-slate-700',
   Scored: 'bg-blue-100 text-blue-800',
   BelowThreshold: 'bg-slate-100 text-slate-700',
   Screened: 'bg-green-100 text-green-800',
@@ -98,6 +103,10 @@ function ScanPanel() {
     mutationFn: scanNow,
     onSuccess: () => queryClient.invalidateQueries({ queryKey: ['discovery'] }),
   })
+  const resume = useMutation({
+    mutationFn: resumeScans,
+    onSuccess: (status) => queryClient.setQueryData(['discovery'], status),
+  })
 
   return (
     <section aria-label="Scanning" className={`${card} flex flex-wrap items-center gap-3 text-sm`}>
@@ -108,9 +117,19 @@ function ScanPanel() {
       ) : (
         <span className="text-slate-700">{scanSummary(discovery.data)}</span>
       )}
+      {discovery.data?.paused && (
+        <button
+          type="button"
+          className={`${secondaryButton} ml-auto`}
+          disabled={resume.isPending}
+          onClick={() => resume.mutate()}
+        >
+          Resume
+        </button>
+      )}
       <button
         type="button"
-        className={`${primaryButton} ml-auto`}
+        className={`${primaryButton} ${discovery.data?.paused ? '' : 'ml-auto'}`}
         disabled={scan.isPending}
         onClick={() => scan.mutate()}
       >
@@ -121,12 +140,12 @@ function ScanPanel() {
           Scan queued. New jobs appear below as they're found.
         </span>
       )}
-      {scan.isError && <ErrorText error={scan.error} />}
+      {(scan.isError || resume.isError) && <ErrorText error={scan.error ?? resume.error} />}
     </section>
   )
 }
 
-function scanSummary({ autoScan, nextScanAt, lastStartedAt, lastFinishedAt }: DiscoveryStatus) {
+function scanSummary({ autoScan, paused, nextScanAt, lastStartedAt, lastFinishedAt }: DiscoveryStatus) {
   const running =
     lastStartedAt !== null && (lastFinishedAt === null || Date.parse(lastStartedAt) > Date.parse(lastFinishedAt))
   const last = running
@@ -134,11 +153,13 @@ function scanSummary({ autoScan, nextScanAt, lastStartedAt, lastFinishedAt }: Di
     : lastFinishedAt
       ? `Last scan finished ${formatDateTime(lastFinishedAt)}.`
       : 'No scan yet.'
-  const next = !autoScan
-    ? 'Automatic scans are off.'
-    : nextScanAt
-      ? `Next automatic scan after ${formatDateTime(nextScanAt)}.`
-      : 'First automatic scan within 15 minutes.'
+  const next = paused
+    ? 'Automatic scans are paused.'
+    : !autoScan
+      ? 'Automatic scans are off.'
+      : nextScanAt
+        ? `Next automatic scan after ${formatDateTime(nextScanAt)}.`
+        : 'First automatic scan within 15 minutes.'
   return `${last} ${next}`
 }
 

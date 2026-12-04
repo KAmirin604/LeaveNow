@@ -37,9 +37,33 @@ Secrets live in .NET user-secrets, never in `appsettings.json`:
 
 ```powershell
 dotnet user-secrets set "Claude:ApiKey" "<your key>" --project src/LeaveNow.Api
-dotnet user-secrets set "Telegram:BotToken" "<token from @BotFather>" --project src/LeaveNow.Api
-dotnet user-secrets set "Telegram:ChatId" "<your chat id>" --project src/LeaveNow.Api
 ```
+
+### Telegram bot
+
+LeaveNow sends each job scoring 70 or more to Telegram, where you answer GO, NO GO or Later. Without a bot token it runs as before and sends nothing.
+
+1. In Telegram, open @BotFather, send `/newbot` and follow its questions. It replies with a token like `123456789:AA...`.
+2. Set the token, then restart the API:
+   ```powershell
+   dotnet user-secrets set "Telegram:BotToken" "<token from @BotFather>" --project src/LeaveNow.Api
+   ```
+   Settings → Telegram now says **Waiting for /start**.
+3. Send `/start` to your bot. It replies with your chat ID.
+4. Set the chat ID, then restart the API again:
+   ```powershell
+   dotnet user-secrets set "Telegram:ChatId" "<the ID the bot sent>" --project src/LeaveNow.Api
+   ```
+   Settings → Telegram now says **Connected**, and `/start` answers with the command list.
+
+The bot ignores every chat except that ID, so a typo in it silences the bot: if nothing arrives, send `/start` again and compare the ID. A token in the wrong format stops the API at startup with "Bot token invalid"; a revoked token shows in the API log as failed polling.
+
+What it does:
+
+- **Alerts.** Every `Scored` job is sent once, best score first, with its score, reasons and link, and becomes `Notified`. If Telegram is unreachable, alerts wait and go out once it answers again. The first run sends every job already scored.
+- **Buttons.** GO makes the job `Approved` (tailoring comes in milestone 5), NO GO makes it `Declined`, Later keeps it `Notified`. The message changes to show your answer, and a second tap changes nothing.
+- **Notices.** A paused site, and Claude calls that keep failing (at most one warning a day).
+- **Commands.** `/status` (job counts, scans, sites), `/pending` (re-sends up to 10 jobs waiting for an answer), `/scan` (Scan now), `/pause` and `/resume` (stop and restart automatic scans; the Jobs page shows the pause and has a Resume button).
 
 ## Run
 
@@ -63,6 +87,8 @@ Two Hangfire servers run in the API:
 
 - `general`: the `default` queue, with several workers, for scoring, tailoring and Telegram.
 - `browser`: the `browser` queue, with **one** worker, so only one Playwright job uses the Chrome profile at a time. Scans, the login window and page captures run here. Every job class that drives the browser marks its methods `[Queue(BrowserQueue.Name)]` and `[AutomaticRetry(Attempts = 0)]`; `BrowserQueueTests` fails if one doesn't.
+
+`telegram-flush` runs every minute (and right after a job is scored) and sends unsent alerts and notices. The Telegram bot itself listens outside Hangfire, in the API process.
 
 Discovery is the recurring job `discovery`. It fires every 15 minutes and scans only when the next scan is due, 2 to 4 hours (at random) after the last one finished. **Scan now** on the Jobs page queues a scan at once. Set `"Discovery": { "AutoScan": false }` to stop automatic scans; startup then removes the recurring job. Pacing and pause limits live in `src/LeaveNow.Core/Discovery/DiscoveryPolicy.cs` and can be overridden under `Discovery:Policy`, for example `"MaxNewJobsPerSiteRun": 10`.
 

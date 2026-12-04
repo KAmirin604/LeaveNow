@@ -4,6 +4,7 @@ The frame around every page: the **LeaveNow** header, the nav links **Jobs**, **
 
 ## Sub-features
 
+- Settings has a **Telegram** section: "Telegram not set up" without a bot token, "Waiting for /start" with a token but no chat ID, "Connected to @<bot>" with both (`GET /api/telegram`). A verification run has no token, so the journey checks the first.
 - Nav links route client-side with React Router: Jobs → `/`, Profile → `/profile`, Settings → `/settings`.
 - The active link is highlighted and has `aria-current="page"`.
 - The header shows `API: …` while loading, then `API: ok` when `GET /api/health` (through the Vite proxy) succeeds, or `API: offline` if it fails.
@@ -18,9 +19,9 @@ Open the web app root. The header is on every page.
 dotnet run .claude/skills/verify-leavenow/scripts/drive.cs -- shell
 ```
 
-Steps: open `/`, expect title `LeaveNow` and text `API: ok`; then for each of Profile, Settings, Jobs, click `GetByRole(AriaRole.Link, Name = <label>, Exact = true)`, expect the URL, `aria-current="page"` on that link, and a non-empty `main`.
+Steps: open `/`, expect title `LeaveNow` and text `API: ok`; then for each of Profile, Settings, Jobs, click `GetByRole(AriaRole.Link, Name = <label>, Exact = true)`, expect the URL, `aria-current="page"` on that link, and a non-empty `main`; then click Settings and expect the Telegram region to contain `Telegram not set up`.
 
-End state that proves it: `RESULT PASS` in `journey.log`, and screenshots `01-home.png` … `04-jobs.png` each showing the matching link highlighted and `API: ok` in the header.
+End state that proves it: `RESULT PASS` in `journey.log`, and screenshots `01-home.png` … `04-jobs.png` each showing the matching link highlighted and `API: ok` in the header, and `05-telegram.png` with the Telegram section.
 
 ## Gotchas
 

@@ -14,6 +14,7 @@ import type {
   SavedSearch,
   SavedSearchInput,
   SiteState,
+  TelegramStatus,
 } from './types'
 
 export const getHealth = () => api.get<Health>('/api/health')
@@ -52,7 +53,10 @@ export const getJob = (id: number) => api.get<JobDetail>(`/api/jobs/${id}`)
 
 export const getDiscovery = () => api.get<DiscoveryStatus>('/api/discovery')
 export const scanNow = () => api.send<void>('POST', '/api/discovery/scan')
+export const resumeScans = () => api.send<DiscoveryStatus>('POST', '/api/discovery/resume')
 
 export const getSites = () => api.get<SiteState[]>('/api/sites')
 export const resumeSite = (site: JobSource) => api.send<SiteState>('POST', `/api/sites/${site}/resume`)
 export const openLoginWindow = (site: JobSource) => api.send<void>('POST', `/api/sites/${site}/login`)
+
+export const getTelegram = () => api.get<TelegramStatus>('/api/telegram')

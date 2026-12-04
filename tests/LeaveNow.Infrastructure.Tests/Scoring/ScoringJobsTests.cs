@@ -2,6 +2,7 @@ using System.Reflection;
 using Hangfire;
 using LeaveNow.Core.Jobs;
 using LeaveNow.Core.Scoring;
+using LeaveNow.Infrastructure.Notifications;
 using LeaveNow.Infrastructure.Options;
 using LeaveNow.Infrastructure.Scoring;
 using LeaveNow.Tests;
@@ -22,6 +23,7 @@ public sealed class ScoringJobsTests : IDisposable
 
     private readonly TestDb _db = new();
     private readonly TestClock _clock = new(new DateTimeOffset(2026, 12, 3, 9, 0, 0, TimeSpan.Zero));
+    private readonly RecordingJobClient _jobs = new();
 
     public void Dispose() => _db.Dispose();
 
@@ -47,7 +49,7 @@ public sealed class ScoringJobsTests : IDisposable
     {
         await using var db = _db.Create();
         var scorer = new ClaudeJobScorer(claude, MsOptions.Create(new ClaudeOptions { ScreeningModel = Haiku, WritingModel = Sonnet }));
-        await new ScoringJobs(db, scorer, _clock, MsOptions.Create(new PipelineOptions())).ScoreAsync(jobId, CancellationToken.None);
+        await new ScoringJobs(db, scorer, _jobs, _clock, MsOptions.Create(new PipelineOptions())).ScoreAsync(jobId, CancellationToken.None);
     }
 
     private async Task<(JobPosting Job, List<JobScore> Scores)> LoadAsync(int jobId)
@@ -74,6 +76,7 @@ public sealed class ScoringJobsTests : IDisposable
         Assert.Equal(40, quick.Score);
         Assert.Equal(Haiku, quick.Model);
         Assert.Equal([Haiku], claude.Requests.Select(r => r.Model));
+        Assert.Empty(_jobs.Created);
     }
 
     [Fact]
@@ -94,6 +97,9 @@ public sealed class ScoringJobsTests : IDisposable
         Assert.Equal(Sonnet, scores[1].Model);
         Assert.Equal(_clock.Now, scores[1].CreatedAt);
         Assert.Equal([Haiku, Sonnet], claude.Requests.Select(r => r.Model));
+        var flush = Assert.Single(_jobs.Created);
+        Assert.Equal(typeof(TelegramJobs), flush.Type);
+        Assert.Equal(nameof(TelegramJobs.FlushAsync), flush.Method.Name);
     }
 
     [Fact]

@@ -106,6 +106,7 @@ export type JobListItem = {
 
 export type DiscoveryStatus = {
   autoScan: boolean
+  paused: boolean
   nextScanAt: string | null
   lastStartedAt: string | null
   lastFinishedAt: string | null
@@ -137,3 +138,7 @@ export type FullScoreDetail = {
 }
 
 export type JobDetail = { job: JobListItem; quickScore: number | null; fullScore: FullScoreDetail | null }
+
+export type TelegramSetup = 'NotSetUp' | 'WaitingForStart' | 'Connected'
+
+export type TelegramStatus = { setup: TelegramSetup; botName: string | null }
