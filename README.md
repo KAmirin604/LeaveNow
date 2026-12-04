@@ -126,6 +126,18 @@ The LinkedIn and JobStreet readers are written and tested against real pages sav
 5. Before copying a scrubbed file anywhere, open it in a text editor and search for your name, email and phone.
 6. If the Hangfire job fails with "Personal data survived scrubbing", the page holds your details in an encoded form. Only the raw copy exists; capture a different page instead.
 
+### Walking an apply form
+
+The apply form fillers are written from captures of each step of real apply forms. You walk the form by hand and never submit it:
+
+1. Log in to the site as in step 1 above, and make sure your profile has your full name, email and phone.
+2. On **Settings → Capture an apply form** (shown only when the web app runs in development), choose the site, paste the job's page address and click **Open job page**. LeaveNow's Chrome window opens that page.
+3. In that window, click **Apply** (Easy Apply on LinkedIn) and fill the first step by hand.
+4. In the dashboard, click **Capture this step**. It saves the page as it is now, without clicking or navigating, and shows the saved file's name. Besides your name, email and phone, the scrubbed copy has the answers you typed into the form removed.
+5. Click **Next** in the form and repeat step 4 for every step, including the review step.
+6. **Do not click Submit.** Close the form (Discard on LinkedIn), then close the window. LeaveNow keeps the window open for at most an hour.
+7. The captures are named `<site>-apply-form-<UTC time>` in `captures/raw/` and `captures/scrubbed/`. Before copying a scrubbed file anywhere, open it in a text editor and search for your name, email and phone.
+
 ## Database migrations
 
 ```powershell

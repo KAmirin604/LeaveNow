@@ -4,6 +4,7 @@ using LeaveNow.Core.Notifications;
 using LeaveNow.Core.Profiles;
 using LeaveNow.Core.Scoring;
 using LeaveNow.Core.Tailoring;
+using LeaveNow.Infrastructure.Applying;
 using LeaveNow.Infrastructure.Notifications;
 using LeaveNow.Infrastructure.Options;
 using LeaveNow.Infrastructure.Persistence;
@@ -95,5 +96,6 @@ public sealed class TailoringJobs(
 
         await db.SaveChangesAsync(cancellationToken);
         TelegramJobs.Enqueue(backgroundJobs);
+        ApplyJobs.Enqueue(backgroundJobs);
     }
 }

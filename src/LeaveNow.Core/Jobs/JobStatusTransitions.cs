@@ -11,8 +11,12 @@ public static class JobStatusTransitions
         [JobStatus.Scored] = [JobStatus.Notified],
         [JobStatus.Notified] = [JobStatus.Approved, JobStatus.Declined],
         [JobStatus.Approved] = [JobStatus.Tailored, JobStatus.Failed],
-        [JobStatus.Tailored] = [JobStatus.Declined],
-        [JobStatus.Failed] = [JobStatus.Approved],
+        [JobStatus.Tailored] = [JobStatus.Declined, JobStatus.Applying, JobStatus.NeedsManual],
+        // Back to Tailored after a question, a dry run or an interrupted form (milestone 6 decision 3).
+        [JobStatus.Applying] = [JobStatus.Applied, JobStatus.Failed, JobStatus.Tailored, JobStatus.NeedsManual],
+        // Retry goes back to the step that failed: Approved for tailoring, Tailored for applying (design §4).
+        [JobStatus.Failed] = [JobStatus.Approved, JobStatus.Tailored],
+        [JobStatus.NeedsManual] = [JobStatus.Applied],
     };
 
     public static bool CanMove(JobStatus from, JobStatus to) =>

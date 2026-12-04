@@ -2,7 +2,7 @@ using System.Globalization;
 
 namespace LeaveNow.Core.Notifications;
 
-/// <summary>The buttons on a job alert (design §4 step 4) and on a tailored resume (design §6).</summary>
+/// <summary>The buttons on a job alert (design §4 step 4), a tailored resume and an apply result (design §6).</summary>
 public enum JobChoice
 {
     Go,
@@ -10,9 +10,11 @@ public enum JobChoice
     Later,
     Cancel,
     Retry,
+    /// <summary>"I applied" on an Apply yourself message.</summary>
+    Applied,
 }
 
-/// <summary>What a button carries (design §6): <c>go:{id}</c>, <c>nogo:{id}</c>, <c>later:{id}</c>, <c>cancel:{id}</c> or <c>retry:{id}</c>.</summary>
+/// <summary>What a button carries (design §6): <c>go:{id}</c>, <c>nogo:{id}</c>, <c>later:{id}</c>, <c>cancel:{id}</c>, <c>retry:{id}</c> or <c>done:{id}</c>.</summary>
 public sealed record CallbackData(JobChoice Choice, int JobId)
 {
     private static readonly IReadOnlyDictionary<JobChoice, string> Verbs = new Dictionary<JobChoice, string>
@@ -22,6 +24,7 @@ public sealed record CallbackData(JobChoice Choice, int JobId)
         [JobChoice.Later] = "later",
         [JobChoice.Cancel] = "cancel",
         [JobChoice.Retry] = "retry",
+        [JobChoice.Applied] = "done",
     };
 
     public override string ToString() => $"{Verbs[Choice]}:{JobId.ToString(CultureInfo.InvariantCulture)}";

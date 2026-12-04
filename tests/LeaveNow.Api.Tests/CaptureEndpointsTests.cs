@@ -49,6 +49,43 @@ public sealed class CaptureEndpointsTests : IDisposable
         Assert.Empty(_factory.Jobs.Created);
     }
 
+    private Task<HttpResponseMessage> WalkAsync(string url) =>
+        _client.PostAsJsonAsync("/api/dev/captures/walk", new CaptureEndpoints.WalkRequest(JobSource.JobStreet, url), TestJson.Options);
+
+    [Fact]
+    public async Task Opens_a_job_page_on_the_site_for_walking_its_apply_form()
+    {
+        await SaveProfileAsync();
+
+        var response = await WalkAsync("https://my.jobstreet.com/job/12345");
+
+        Assert.Equal(HttpStatusCode.Accepted, response.StatusCode);
+        var job = Assert.Single(_factory.Jobs.Created);
+        Assert.Equal(nameof(CaptureJobs.WalkFormAsync), job.Method.Name);
+        Assert.Equal(JobSource.JobStreet, job.Args[0]);
+        Assert.Equal("https://my.jobstreet.com/job/12345", job.Args[1]);
+    }
+
+    [Fact]
+    public async Task Refuses_to_walk_a_page_that_isnt_on_linkedin_or_jobstreet()
+    {
+        await SaveProfileAsync();
+
+        var response = await WalkAsync("https://careers.example.com/apply/1");
+
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+        Assert.Contains("url", (await response.Content.ReadFromJsonAsync<ValidationProblemDetails>(TestJson.Options))!.Errors.Keys);
+        Assert.Empty(_factory.Jobs.Created);
+    }
+
+    [Fact]
+    public async Task Capturing_the_current_step_without_an_open_job_page_is_a_conflict()
+    {
+        var response = await _client.PostAsync("/api/dev/captures/current", null);
+
+        Assert.Equal(HttpStatusCode.Conflict, response.StatusCode);
+    }
+
     [Fact]
     public async Task Needs_a_profile_to_scrub_with()
     {

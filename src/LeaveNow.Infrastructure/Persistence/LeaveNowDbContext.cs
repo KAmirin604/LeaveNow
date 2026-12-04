@@ -1,3 +1,4 @@
+using LeaveNow.Core.Applying;
 using LeaveNow.Core.Discovery;
 using LeaveNow.Core.Jobs;
 using LeaveNow.Core.Profiles;
@@ -24,6 +25,8 @@ public class LeaveNowDbContext(DbContextOptions<LeaveNowDbContext> options) : Db
     public DbSet<JobScore> JobScores => Set<JobScore>();
     public DbSet<Notice> Notices => Set<Notice>();
     public DbSet<TailoredResume> TailoredResumes => Set<TailoredResume>();
+    public DbSet<ApplicationAttempt> ApplicationAttempts => Set<ApplicationAttempt>();
+    public DbSet<PendingQuestion> PendingQuestions => Set<PendingQuestion>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
@@ -36,6 +39,7 @@ public class LeaveNowDbContext(DbContextOptions<LeaveNowDbContext> options) : Db
             job.Property(j => j.Source).HasConversion<string>();
             job.Property(j => j.Status).HasConversion<string>();
             job.Property(j => j.ApplyType).HasConversion<string>();
+            job.Property(j => j.RetryTo).HasConversion<string>();
             job.HasOne<SavedSearch>().WithMany().HasForeignKey(j => j.SavedSearchId).OnDelete(DeleteBehavior.SetNull);
         });
 
@@ -91,6 +95,22 @@ public class LeaveNowDbContext(DbContextOptions<LeaveNowDbContext> options) : Db
         {
             notice.HasIndex(n => n.DedupeKey).IsUnique();
             notice.HasIndex(n => n.SentAt);
+        });
+
+        modelBuilder.Entity<ApplicationAttempt>(attempt =>
+        {
+            attempt.HasIndex(a => new { a.JobPostingId, a.StartedAt });
+            attempt.HasIndex(a => a.StartedAt);
+            attempt.Property(a => a.Outcome).HasConversion<string>();
+            attempt.HasOne<JobPosting>().WithMany().HasForeignKey(a => a.JobPostingId).OnDelete(DeleteBehavior.Cascade);
+        });
+
+        modelBuilder.Entity<PendingQuestion>(question =>
+        {
+            question.HasIndex(q => q.JobPostingId);
+            question.HasIndex(q => q.TelegramMessageId);
+            question.Property(q => q.Kind).HasConversion<string>();
+            question.HasOne<JobPosting>().WithMany().HasForeignKey(q => q.JobPostingId).OnDelete(DeleteBehavior.Cascade);
         });
     }
 
