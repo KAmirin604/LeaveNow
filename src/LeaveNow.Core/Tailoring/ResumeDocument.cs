@@ -4,10 +4,12 @@ using LeaveNow.Core.Profiles;
 namespace LeaveNow.Core.Tailoring;
 
 /// <summary>The finished resume for one job: what the renderer lays out, section by section.</summary>
+/// <param name="Skills">In the profile's group order, with the ungrouped skills last.</param>
+/// <param name="Achievements">Without any that only repeat a project shown on the resume.</param>
 public sealed record ResumeDocument(
     ContactInfo Contact,
     string Summary,
-    IReadOnlyList<string> Skills,
+    IReadOnlyList<SkillGroup> Skills,
     IReadOnlyList<ResumeRole> Roles,
     IReadOnlyList<ResumeProject> Projects,
     IReadOnlyList<EducationEntry> Education,
@@ -65,4 +67,41 @@ public sealed record ResumeRole(string Title, string Company, string Location, s
     }
 }
 
-public sealed record ResumeProject(string Name, string Description, IReadOnlyList<string> Technologies, string Url);
+/// <param name="Name">The profile's group label, or empty for skills without one.</param>
+public sealed record SkillGroup(string Name, IReadOnlyList<string> Skills);
+
+public sealed record ResumeProject(string Name, string Description, IReadOnlyList<string> Technologies, string Url)
+{
+    /// <summary>
+    /// The name without a trailing "(placement, year)", which is how resumes write hackathon results:
+    /// "Impact Hack (Top 10 Finalist, 2023)" has the title "Impact Hack".
+    /// </summary>
+    public string Title => Split().Title;
+
+    /// <summary>What the parentheses say besides the year, such as "Top 10 Finalist"; empty when there is nothing.</summary>
+    public string Subtitle => Split().Subtitle;
+
+    public string Year => Split().Year;
+
+    private (string Title, string Subtitle, string Year) Split()
+    {
+        var name = Name.Trim();
+        var open = name.LastIndexOf('(');
+        if (!name.EndsWith(')') || open <= 0)
+        {
+            return (name, "", "");
+        }
+
+        var parts = name[(open + 1)..^1].Split(',', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries).ToList();
+        var year = parts.Count > 0 && IsYear(parts[^1]) ? parts[^1] : "";
+        if (year.Length > 0)
+        {
+            parts.RemoveAt(parts.Count - 1);
+        }
+
+        return (name[..open].Trim(), string.Join(", ", parts), year);
+    }
+
+    private static bool IsYear(string text) =>
+        text.Length == 4 && int.TryParse(text, NumberStyles.None, CultureInfo.InvariantCulture, out var year) && year is > 1900 and < 3000;
+}

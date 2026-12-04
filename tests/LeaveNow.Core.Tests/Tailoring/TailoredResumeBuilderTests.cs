@@ -47,7 +47,7 @@ public class TailoredResumeBuilderTests
         var resume = TailoredResumeBuilder.Build(Content(), Profile);
 
         Assert.Equal(Profile.Contact, resume.Contact);
-        Assert.Equal(["PostgreSQL", "C#"], resume.Skills);
+        Assert.Equal(["PostgreSQL", "C#"], resume.Skills.SelectMany(g => g.Skills));
         Assert.Equal(["Acme Sdn Bhd", "Beta Corp"], resume.Roles.Select(r => r.Company));
         var newest = resume.Roles[0];
         Assert.Equal(("Senior Software Engineer", "2021-03", "Present"), (newest.Title, newest.StartDate, newest.EndDate));
@@ -59,6 +59,60 @@ public class TailoredResumeBuilderTests
         var project = Assert.Single(resume.Projects);
         Assert.Equal(("LeaveNow", "https://example.com/leavenow"), (project.Name, project.Url));
         Assert.Equal("A job hunting app that tailors resumes", project.Description);
+    }
+
+    [Fact]
+    public void Groups_skills_in_profile_group_order_with_tailored_order_inside_and_ungrouped_last()
+    {
+        var profile = Profile with
+        {
+            Skills =
+            [
+                new Skill("C#", Group: "Backend"), new Skill("React", Group: "Frontend"), new Skill("Git"),
+                new Skill("SQL Server", Group: "backend "), new Skill("Vue", Group: "Frontend"),
+            ],
+        };
+        var content = Content() with { Skills = ["Git", "Vue", "SQL Server", "React", "C#"] };
+
+        var resume = TailoredResumeBuilder.Build(content, profile);
+
+        Assert.Equal(["Backend", "Frontend", ""], resume.Skills.Select(g => g.Name));
+        Assert.Equal(["SQL Server", "C#"], resume.Skills[0].Skills);
+        Assert.Equal(["Vue", "React"], resume.Skills[1].Skills);
+        Assert.Equal(["Git"], resume.Skills[2].Skills);
+    }
+
+    [Fact]
+    public void Leaves_out_an_achievement_that_repeats_a_chosen_project()
+    {
+        var profile = Profile with
+        {
+            Projects =
+            [
+                new ProjectEntry { Name = "Impact Hack (Top 10 Finalist, 2023)", Description = "A prepaid card prototype" },
+                new ProjectEntry { Name = "Can You Hack It (1st Place, 2022)", Description = "A banking prototype" },
+            ],
+            Achievements = ["Impact Hack: Top 10 Finalist 2023", "Can You Hack It: 1st Place 2022", "Asian Games esports"],
+        };
+        var content = Content() with { Projects = [new TailoredProject(0, "A prepaid card prototype")], Achievements = [0, 1, 2] };
+
+        var resume = TailoredResumeBuilder.Build(content, profile);
+
+        Assert.Equal(["Can You Hack It: 1st Place 2022", "Asian Games esports"], resume.Achievements);
+        var project = Assert.Single(resume.Projects);
+        Assert.Equal(("Impact Hack", "Top 10 Finalist", "2023"), (project.Title, project.Subtitle, project.Year));
+    }
+
+    [Theory]
+    [InlineData("LeaveNow", "LeaveNow", "", "")]
+    [InlineData("Hackathon (2022)", "Hackathon", "", "2022")]
+    [InlineData("Ledger (open source)", "Ledger", "open source", "")]
+    [InlineData("Hack (Best Design, Finalist, 2021)", "Hack", "Best Design, Finalist", "2021")]
+    public void A_project_name_splits_into_title_subtitle_and_year(string name, string title, string subtitle, string year)
+    {
+        var project = new ResumeProject(name, "", [], "");
+
+        Assert.Equal((title, subtitle, year), (project.Title, project.Subtitle, project.Year));
     }
 
     [Fact]

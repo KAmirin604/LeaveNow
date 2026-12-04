@@ -19,15 +19,7 @@ public static class TailoredResumeBuilder
     /// <exception cref="TailoringException">An index or a citation points outside the profile.</exception>
     public static ResumeDocument Build(TailoredContent content, ProfileData profile)
     {
-        var profileSkills = profile.Skills
-            .Where(s => !string.IsNullOrWhiteSpace(s.Name))
-            .GroupBy(s => WordText.Normalize(s.Name))
-            .ToDictionary(g => g.Key, g => g.First().Name);
-        var skills = content.Skills
-            .Select(name => profileSkills.GetValueOrDefault(WordText.Normalize(name)))
-            .OfType<string>()
-            .Distinct()
-            .ToList();
+        var skills = SkillGroups(content.Skills, profile.Skills);
 
         RequireDistinct(content.Roles.Select(r => r.RoleIndex), "role");
         var roles = content.Roles
@@ -70,8 +62,40 @@ public static class TailoredResumeBuilder
             projects,
             profile.Education,
             Pick(profile.Certifications, content.Certifications, "certification"),
-            Pick(profile.Achievements, content.Achievements, "achievement"),
+            Pick(profile.Achievements, content.Achievements, "achievement")
+                .Where(achievement => !projects.Any(project => Repeats(achievement, project)))
+                .ToList(),
             profile.Languages);
+    }
+
+    /// <summary>
+    /// The chosen skills that the profile has, grouped by their profile group. Groups keep the order they first appear
+    /// in the profile and skills keep the tailored order inside a group, so the resume reads like the user's own.
+    /// </summary>
+    private static List<SkillGroup> SkillGroups(List<string> chosen, List<Skill> profileSkills)
+    {
+        var byName = profileSkills
+            .Where(s => !string.IsNullOrWhiteSpace(s.Name))
+            .GroupBy(s => WordText.Normalize(s.Name))
+            .ToDictionary(g => g.Key, g => g.First());
+        var groupOrder = profileSkills.Select(s => s.Group.Trim()).Where(g => g.Length > 0).Distinct(StringComparer.OrdinalIgnoreCase).ToList();
+
+        return chosen
+            .Select(name => byName.GetValueOrDefault(WordText.Normalize(name)))
+            .OfType<Skill>()
+            .Distinct()
+            .GroupBy(s => groupOrder.FindIndex(g => g.Equals(s.Group.Trim(), StringComparison.OrdinalIgnoreCase)))
+            .OrderBy(g => g.Key < 0 ? int.MaxValue : g.Key)
+            .Select(g => new SkillGroup(g.Key < 0 ? "" : groupOrder[g.Key], g.Select(s => s.Name).ToList()))
+            .ToList();
+    }
+
+    /// <summary>"Impact Hack: Top 10 Finalist 2023" repeats the project "Impact Hack (Top 10 Finalist, 2023)".</summary>
+    private static bool Repeats(string achievement, ResumeProject project)
+    {
+        var title = WordText.Normalize(project.Title);
+        var text = WordText.Normalize(achievement);
+        return title.Length > 0 && (text == title || text.StartsWith(title + " ", StringComparison.Ordinal));
     }
 
     /// <summary>
