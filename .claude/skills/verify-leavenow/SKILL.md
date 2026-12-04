@@ -51,11 +51,12 @@ dotnet run .claude/skills/verify-leavenow/scripts/drive.cs -- <journey> [runId]
 
 | Journey | Feature | Proves |
 |---|---|---|
-| `shell` | [app-shell](features/app-shell.md) | App loads, header shows `API: ok`, each nav link routes and becomes `aria-current="page"`; Settings shows "Telegram not set up" (the bot is off in every verification run) |
+| `shell` | [app-shell](features/app-shell.md) | App loads, header shows `API: ok`, each nav link routes and becomes `aria-current="page"`; Settings shows "Telegram not set up" (the bot is off in every verification run); a skill's level and years typed on Profile survive a reload |
 | `hangfire` | [background-jobs](features/background-jobs.md) | Dashboard reachable through the web app; servers `general` and `browser` registered; `browser` has exactly 1 worker |
 | `jobs` | [jobs](features/jobs.md) | Saving preferences and a search, then **Scan now**, lists the 5 fixture LinkedIn jobs: Acme Scored, Globex rejected as a skipped company, Initech rejected for low salary; the Rejected filter shows only those two; the Notified filter shows none, since no bot sends alerts here; a paused schedule shows in the Scanning bar until **Resume** clears it |
 | `sites` | [job-sites](features/job-sites.md) | Settings shows JobStreet paused by the fixture CAPTCHA and LinkedIn active with a last-scan time; **Resume** makes JobStreet active, also after a reload |
 | `scoring` | [scoring](features/scoring.md) | After `jobs`: the three screened fixture jobs show their recorded scores best first (83 Scored, 66 and 30 Below threshold); the Scored filter shows only Acme; **Why?** opens its breakdown, top matches and missing skills; the 30 explains it stopped at its quick score |
+| `tailoring` | [tailoring](features/tailoring.md) | After `scoring`: **Approve** on the below-threshold Platform Engineer job leads to Tailored (fixture tailor, never Claude); its **Resume PDF** downloads as `application/pdf` and PdfPig reads the name, role and skill on 1 or 2 pages; the Tailored filter shows only that job |
 
 Exit code 0 = PASS. The first run restores `Microsoft.Playwright` and takes ~1 minute.
 

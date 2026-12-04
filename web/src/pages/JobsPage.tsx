@@ -2,7 +2,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Fragment, useState } from 'react'
 import { ErrorText } from '@/components/form'
 import { card, primaryButton, secondaryButton } from '@/components/styles'
-import { getDiscovery, getJob, getJobs, resumeScans, scanNow } from '@/lib/endpoints'
+import { approveJob, getDiscovery, getJob, getJobs, resumeScans, resumeUrl, scanNow } from '@/lib/endpoints'
 import { formatDateTime } from '@/lib/format'
 import type { DiscoveryStatus, JobListItem, JobStatus, ScoreBreakdown } from '@/lib/types'
 
@@ -18,7 +18,18 @@ const labelOf = (status: JobStatus) => statusLabel[status] ?? status
 const statusFilters: { value: JobStatus | ''; label: string }[] = [
   { value: '', label: 'All' },
   ...(
-    ['Notified', 'Approved', 'Declined', 'Scored', 'BelowThreshold', 'Screened', 'Rejected', 'Discovered'] as const
+    [
+      'Notified',
+      'Approved',
+      'Tailored',
+      'Failed',
+      'Declined',
+      'Scored',
+      'BelowThreshold',
+      'Screened',
+      'Rejected',
+      'Discovered',
+    ] as const
   ).map((value) => ({
     value,
     label: labelOf(value),
@@ -28,6 +39,8 @@ const statusFilters: { value: JobStatus | ''; label: string }[] = [
 const statusStyle: Partial<Record<JobStatus, string>> = {
   Notified: 'bg-violet-100 text-violet-800',
   Approved: 'bg-emerald-100 text-emerald-800',
+  Tailored: 'bg-teal-100 text-teal-800',
+  Failed: 'bg-red-100 text-red-800',
   Declined: 'bg-slate-200 text-slate-700',
   Scored: 'bg-blue-100 text-blue-800',
   BelowThreshold: 'bg-slate-100 text-slate-700',
@@ -221,6 +234,7 @@ function JobTable({ jobs }: { jobs: JobListItem[] }) {
                       {labelOf(job.status)}
                     </span>
                     {job.rejectReason && <div className="mt-1 text-xs text-slate-600">{job.rejectReason}</div>}
+                    <JobActions job={job} />
                   </td>
                   <td className={cell}>{formatDateTime(job.discoveredAt)}</td>
                 </tr>
@@ -237,6 +251,45 @@ function JobTable({ jobs }: { jobs: JobListItem[] }) {
         </tbody>
       </table>
     </div>
+  )
+}
+
+const approvable: JobStatus[] = ['Notified', 'BelowThreshold']
+
+/** What the user can do or read next for a job, under its status. */
+function JobActions({ job }: { job: JobListItem }) {
+  const queryClient = useQueryClient()
+  const approve = useMutation({
+    mutationFn: () => approveJob(job.id),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: ['jobs'] }),
+  })
+
+  return (
+    <>
+      {job.failReason && <div className="mt-1 max-w-xs text-xs text-red-800">{job.failReason}</div>}
+      {(job.status === 'Tailored' || job.status === 'Failed') && (
+        <a
+          href={resumeUrl(job.id)}
+          target="_blank"
+          rel="noreferrer"
+          className="mt-1 block text-xs text-blue-700 hover:underline"
+        >
+          Resume PDF
+        </a>
+      )}
+      {approvable.includes(job.status) && (
+        <button
+          type="button"
+          className={`${secondaryButton} mt-1 block px-2 py-0.5 text-xs`}
+          disabled={approve.isPending}
+          aria-label={`Approve ${job.title}`}
+          onClick={() => approve.mutate()}
+        >
+          Approve
+        </button>
+      )}
+      {approve.isError && <ErrorText error={approve.error} />}
+    </>
   )
 }
 

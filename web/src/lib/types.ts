@@ -110,6 +110,7 @@ export type JobListItem = {
   discoveredAt: string
   status: JobStatus
   rejectReason: string | null
+  failReason: string | null
   url: string
   score: number | null
 }

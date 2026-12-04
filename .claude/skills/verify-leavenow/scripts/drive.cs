@@ -1,17 +1,19 @@
 #:package Microsoft.Playwright@1.65.1
+#:package PdfPig@0.1.16
 // File-based apps default to native AOT, which disables the reflection JSON that Playwright needs.
 #:property PublishAot=false
 
 // Drives a running verification instance in headless Chrome and saves evidence.
 // Usage (from anywhere inside the repo):
 //   dotnet run .claude/skills/verify-leavenow/scripts/drive.cs -- <journey> [runId]
-// Journeys: shell, hangfire, jobs, sites, scoring. Exit code 0 = PASS. Evidence: .verify/<runId>/evidence/<HHmmss>-<journey>/
+// Journeys: shell, hangfire, jobs, sites, scoring, tailoring. Exit code 0 = PASS. Evidence: .verify/<runId>/evidence/<HHmmss>-<journey>/
 
 using System.Text.Json;
 using System.Text.RegularExpressions;
 using Microsoft.Playwright;
+using UglyToad.PdfPig;
 
-var journeys = new[] { "shell", "hangfire", "jobs", "sites", "scoring" };
+var journeys = new[] { "shell", "hangfire", "jobs", "sites", "scoring", "tailoring" };
 var journey = args.FirstOrDefault() ?? throw new ArgumentException($"Pass a journey: {string.Join(", ", journeys)}.");
 
 var repo = FindRepo(Directory.GetCurrentDirectory());
@@ -39,6 +41,7 @@ try
         case "jobs": await Jobs(); break;
         case "sites": await Sites(); break;
         case "scoring": await Scoring(); break;
+        case "tailoring": await Tailoring(); break;
         default: throw new ArgumentException($"Unknown journey '{journey}'. Known: {string.Join(", ", journeys)}.");
     }
     Note("RESULT PASS");
@@ -79,6 +82,116 @@ async Task Shell()
     await Assertions.Expect(page.GetByRole(AriaRole.Region, new() { Name = "Telegram" })).ToContainTextAsync("Telegram not set up");
     Note("Settings shows 'Telegram not set up': launch.ps1 passes an empty bot token, so the bot never starts in a verification run.");
     await Shot("telegram");
+
+    await ProfileSkillLevel();
+}
+
+// Types a profile by hand with a skill, sets the skill's level, saves, and checks the level survives a reload.
+async Task ProfileSkillLevel()
+{
+    await page.GetByRole(AriaRole.Link, new() { Name = "Profile", Exact = true }).ClickAsync();
+    await page.GetByLabel("Full name").FillAsync("Aisha Rahman");
+    var skills = page.GetByRole(AriaRole.Group, new() { Name = "Skills" });
+    var csharp = skills.Locator("[data-skill='C#']");
+    if (await csharp.CountAsync() == 0)
+    {
+        await skills.GetByRole(AriaRole.Button, new() { Name = "Add skill" }).ClickAsync();
+        await skills.GetByLabel("Skill", new() { Exact = true }).Last.FillAsync("C#");
+    }
+
+    var level = csharp.GetByLabel("Level");
+    var next = await level.InputValueAsync() == "Strong" ? "Expert" : "Strong";
+    await level.SelectOptionAsync(next);
+    await csharp.GetByLabel("Years").FillAsync("6");
+    await page.GetByRole(AriaRole.Button, new() { Name = "Save profile" }).ClickAsync();
+    await Assertions.Expect(page.GetByText("Saved", new() { Exact = true })).ToBeVisibleAsync();
+    Note($"Profile saved with skill C#, 6 years, level {next}.");
+    await Shot("profile-saved");
+
+    await page.ReloadAsync();
+    await Assertions.Expect(skills.Locator("[data-skill='C#']").GetByLabel("Level")).ToHaveValueAsync(next);
+    await Assertions.Expect(skills.Locator("[data-skill='C#']").GetByLabel("Years")).ToHaveValueAsync("6");
+    Note($"After a reload the C# skill still shows level {next} and 6 years.");
+    await Shot("profile-reloaded");
+}
+
+// Approves a below-threshold fixture job from the Jobs page, waits for the fixture tailor (never Claude) to tailor it,
+// and reads the downloaded PDF back with PdfPig.
+async Task Tailoring()
+{
+    await page.GotoAsync(webUrl + "/profile");
+    await page.GetByLabel("Full name").FillAsync("Aisha Rahman");
+    var experience = page.GetByRole(AriaRole.Group, new() { Name = "Experience" });
+    if (await experience.GetByLabel("Company").CountAsync() == 0)
+    {
+        await experience.GetByRole(AriaRole.Button, new() { Name = "Add" }).ClickAsync();
+        await experience.GetByLabel("Title").FillAsync("Software Engineer");
+        await experience.GetByLabel("Company").FillAsync("Initech");
+        await experience.GetByLabel("Start (YYYY-MM)").FillAsync("2021-03");
+        await experience.GetByLabel("End (YYYY-MM or Present)").FillAsync("Present");
+        await experience.GetByLabel("Bullets (one per line)").FillAsync("Built REST APIs in C# and .NET");
+    }
+
+    await page.GetByRole(AriaRole.Button, new() { Name = "Save profile" }).ClickAsync();
+    await Assertions.Expect(page.GetByText("Saved", new() { Exact = true })).ToBeVisibleAsync();
+    Note("Profile saved with a name and a role at Initech, so the tailored resume has facts to show.");
+    await Shot("profile");
+
+    await page.GetByRole(AriaRole.Link, new() { Name = "Jobs", Exact = true }).ClickAsync();
+    await Assertions.Expect(page.GetByText("Loading…")).ToHaveCountAsync(0);
+    if (await page.GetByRole(AriaRole.Row).CountAsync() == 0)
+    {
+        await SetUpAndScan();
+    }
+
+    var hooli = page.Locator("tbody > tr").Filter(new() { HasText = "Hooli" });
+    await Assertions.Expect(hooli).ToContainTextAsync(new Regex("Below threshold|Tailored"), new() { Timeout = 90_000 });
+    var approve = hooli.GetByRole(AriaRole.Button, new() { Name = "Approve Platform Engineer" });
+    if (await approve.CountAsync() > 0)
+    {
+        await Shot("before-approve");
+        await approve.ClickAsync();
+        Note("Clicked Approve on the below-threshold Platform Engineer job at Hooli.");
+    }
+
+    await Assertions.Expect(hooli).ToContainTextAsync("Tailored", new() { Timeout = 90_000 });
+    await Assertions.Expect(hooli.GetByRole(AriaRole.Button, new() { Name = "Approve Platform Engineer" })).ToHaveCountAsync(0);
+    Note("The job moved to Tailored once the background tailoring job finished.");
+    await Shot("tailored");
+
+    var link = hooli.GetByRole(AriaRole.Link, new() { Name = "Resume PDF" });
+    var href = await link.GetAttributeAsync("href") ?? throw new InvalidOperationException("Resume PDF link has no href.");
+    var response = await page.APIRequest.GetAsync(webUrl + href);
+    if (!response.Ok || response.Headers["content-type"] != "application/pdf")
+    {
+        throw new InvalidOperationException($"{href} returned {response.Status} {response.Headers.GetValueOrDefault("content-type")}.");
+    }
+
+    var bytes = await response.BodyAsync();
+    var pdfPath = Path.Combine(evidence, "resume.pdf");
+    await File.WriteAllBytesAsync(pdfPath, bytes);
+    using var pdf = PdfDocument.Open(bytes);
+    var text = string.Join(" ", pdf.GetPages().SelectMany(p => p.GetWords()).Select(w => w.Text));
+    foreach (var expected in new[] { "Aisha Rahman", "Initech", "Software Engineer", "C#", "Experience" })
+    {
+        if (!text.Contains(expected))
+        {
+            throw new InvalidOperationException($"The PDF doesn't contain '{expected}'. Text:\n{text}");
+        }
+    }
+
+    if (pdf.NumberOfPages is < 1 or > 2)
+    {
+        throw new InvalidOperationException($"The PDF has {pdf.NumberOfPages} pages.");
+    }
+
+    Note($"Downloaded {href} ({bytes.Length} bytes, {pdf.NumberOfPages} page(s)) to {pdfPath}; PdfPig reads the name, the role and the skill.");
+
+    await page.GetByLabel("Status").SelectOptionAsync("Tailored");
+    await Assertions.Expect(page.Locator("tbody > tr")).ToHaveCountAsync(1);
+    await Assertions.Expect(hooli).ToContainTextAsync("Tailored");
+    Note("Status filter 'Tailored' shows only the Hooli job.");
+    await Shot("tailored-filter");
 }
 
 // Opens the Hangfire dashboard and checks both background servers are registered.

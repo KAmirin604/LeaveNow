@@ -1,8 +1,10 @@
 using System.Linq.Expressions;
+using Hangfire;
 using LeaveNow.Core.Jobs;
 using LeaveNow.Core.Scoring;
 using LeaveNow.Core.Validation;
 using LeaveNow.Infrastructure.Persistence;
+using LeaveNow.Infrastructure.Tailoring;
 using Microsoft.EntityFrameworkCore;
 
 namespace LeaveNow.Api.Endpoints;
@@ -23,6 +25,7 @@ public static class JobEndpoints
         DateTimeOffset DiscoveredAt,
         JobStatus Status,
         string? RejectReason,
+        string? FailReason,
         string Url,
         int? Score);
 
@@ -39,12 +42,16 @@ public static class JobEndpoints
 
     private static readonly Expression<Func<JobPosting, JobListItem>> ToListItem = job => new JobListItem(
         job.Id, job.Source, job.Title, job.Company, job.Location, job.SalaryText, job.PostedAt,
-        job.DiscoveredAt, job.Status, job.RejectReason, job.Url, job.Score);
+        job.DiscoveredAt, job.Status, job.RejectReason, job.FailReason, job.Url, job.Score);
+
+    private static readonly Func<JobPosting, JobListItem> ToListItemOf = ToListItem.Compile();
 
     public static RouteGroupBuilder MapJobEndpoints(this RouteGroupBuilder api)
     {
         api.MapGet("/jobs", List);
         api.MapGet("/jobs/{id:int}", Get);
+        api.MapPost("/jobs/{id:int}/approve", Approve);
+        api.MapGet("/jobs/{id:int}/resume", Resume);
         return api;
     }
 
@@ -89,5 +96,41 @@ public static class JobEndpoints
             full is { Breakdown: { } breakdown }
                 ? new FullScoreDetail(full.Score, breakdown, full.TopMatches, full.MissingSkills, full.Model, full.CreatedAt)
                 : null));
+    }
+    /// <summary>
+    /// The dashboard's Approve (design §4): a Notified or Below threshold job becomes Approved and is queued for
+    /// tailoring, as GO does on Telegram.
+    /// </summary>
+    private static async Task<IResult> Approve(int id, LeaveNowDbContext db, IBackgroundJobClient backgroundJobs, CancellationToken cancellationToken)
+    {
+        var job = await db.Jobs.SingleOrDefaultAsync(job => job.Id == id, cancellationToken);
+        if (job is null)
+        {
+            return Results.NotFound();
+        }
+
+        if (job.Status is not (JobStatus.Notified or JobStatus.BelowThreshold))
+        {
+            return Results.Problem(
+                statusCode: StatusCodes.Status409Conflict,
+                title: "This job can't be approved.",
+                detail: $"Only a notified or below-threshold job can be approved; this one is {job.Status}.");
+        }
+
+        job.MoveTo(JobStatus.Approved);
+        await db.SaveChangesAsync(cancellationToken);
+        TailoringJobs.Enqueue(backgroundJobs, job.Id);
+        return Results.Ok(ToListItemOf(job));
+    }
+
+    private static async Task<IResult> Resume(int id, LeaveNowDbContext db, CancellationToken cancellationToken)
+    {
+        var path = await db.TailoredResumes.AsNoTracking()
+            .Where(resume => resume.JobPostingId == id)
+            .Select(resume => resume.PdfPath)
+            .SingleOrDefaultAsync(cancellationToken);
+        return path is not null && File.Exists(path)
+            ? Results.File(path, "application/pdf", $"resume-{id}.pdf")
+            : Results.NotFound();
     }
 }
