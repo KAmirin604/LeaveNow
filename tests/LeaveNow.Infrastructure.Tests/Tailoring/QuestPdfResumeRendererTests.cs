@@ -50,7 +50,8 @@ public partial class QuestPdfResumeRendererTests
 
         Assert.Contains("March 2021 – Present", flat);
         Assert.Contains("January 2018 – February 2021", flat);
-        Assert.Contains("2012 – 2016", flat);
+        Assert.Contains("Class of 2016", flat);
+        Assert.DoesNotContain("2012 – 2016", flat);
         Assert.DoesNotContain("2021-03", flat);
     }
 
@@ -63,7 +64,7 @@ public partial class QuestPdfResumeRendererTests
         var backend = flat.IndexOf("Backend: C#, .NET, ASP.NET Core", StringComparison.Ordinal);
         var cloud = flat.IndexOf("Data & Cloud: PostgreSQL, SQL Server", StringComparison.Ordinal);
         var ungrouped = flat.IndexOf("Scrum, Mentoring", StringComparison.Ordinal);
-        var languages = flat.IndexOf("Languages: Malay (Native), English (Professional working)", StringComparison.Ordinal);
+        var languages = flat.IndexOf("Languages: Native in Malay; Professional working in English", StringComparison.Ordinal);
         Assert.True(backend >= 0 && cloud > backend && ungrouped > cloud && languages > ungrouped, flat);
     }
 

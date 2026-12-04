@@ -84,7 +84,7 @@ public sealed class QuestPdfResumeRenderer : IResumeRenderer
                     Entry(item, project.Title, project.Subtitle, project.Year, ProjectBullets(project)));
 
                 Section(column, "EDUCATION", resume.Education, (item, entry) =>
-                    Entry(item, entry.Institution, entry.Qualification, Range(entry.StartDate, entry.EndDate), Lines(entry.Details)));
+                    Entry(item, entry.Institution, entry.Qualification, ClassOf(entry.EndDate), Lines(entry.Details)));
 
                 Skills(column, resume.Skills, resume.Languages);
 
@@ -162,9 +162,7 @@ public sealed class QuestPdfResumeRenderer : IResumeRenderer
 
     private static void Skills(ColumnDescriptor column, IReadOnlyList<SkillGroup> groups, IReadOnlyList<LanguageEntry> languages)
     {
-        var spoken = string.Join(", ", languages
-            .Where(l => !string.IsNullOrWhiteSpace(l.Language))
-            .Select(l => string.IsNullOrWhiteSpace(l.Level) ? l.Language.Trim() : $"{l.Language.Trim()} ({l.Level.Trim()})"));
+        var spoken = SpokenLanguages(languages);
         if (groups.Count == 0 && spoken.Length == 0)
         {
             return;
@@ -216,6 +214,31 @@ public sealed class QuestPdfResumeRenderer : IResumeRenderer
     /// <summary>Education details are one string in the profile; each ";" or line break starts a bullet.</summary>
     private static IEnumerable<string> Lines(string text) =>
         text.Split([';', '\n'], StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries);
+
+    /// <summary>
+    /// "Proficient in Malay and English": languages sharing a level make one phrase, in profile order. The level is the
+    /// profile's own word, so the line never claims more than the profile says.
+    /// </summary>
+    private static string SpokenLanguages(IReadOnlyList<LanguageEntry> languages)
+    {
+        var phrases = languages
+            .Where(l => !string.IsNullOrWhiteSpace(l.Language))
+            .GroupBy(l => l.Level.Trim(), StringComparer.OrdinalIgnoreCase)
+            .Select(group =>
+            {
+                var names = group.Select(l => l.Language.Trim()).ToList();
+                var list = names.Count == 1 ? names[0] : $"{string.Join(", ", names[..^1])} and {names[^1]}";
+                return group.Key.Length == 0 ? list : $"{group.Key} in {list}";
+            });
+        return string.Join("; ", phrases);
+    }
+
+    /// <summary>"Class of 2024" from an end date of "2024" or "2024-06"; nothing while still studying.</summary>
+    private static string ClassOf(string end)
+    {
+        var value = end.Trim();
+        return value.Length >= 4 && int.TryParse(value[..4], CultureInfo.InvariantCulture, out var year) ? $"Class of {year}" : "";
+    }
 
     /// <summary>"March 2024 – Present" from "2024-03" and "Present"; a year alone stays a year.</summary>
     private static string Range(string start, string end) => Joined($" {RangeDash} ", Date(start), Date(end));
