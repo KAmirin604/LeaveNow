@@ -16,6 +16,7 @@ public static class JobEndpoints
     public const int PageSize = 200;
 
     /// <param name="Score">The score that decided the status; null until the job is scored.</param>
+    /// <param name="ApplyLabel">How the job is applied to, such as "Quick apply on LinkedIn"; null when the listing didn't say.</param>
     public sealed record JobListItem(
         int Id,
         JobSource Source,
@@ -29,7 +30,8 @@ public static class JobEndpoints
         string? RejectReason,
         string? FailReason,
         string Url,
-        int? Score);
+        int? Score,
+        string? ApplyLabel);
 
     public sealed record FullScoreDetail(
         int Total,
@@ -44,7 +46,7 @@ public static class JobEndpoints
 
     private static readonly Expression<Func<JobPosting, JobListItem>> ToListItem = job => new JobListItem(
         job.Id, job.Source, job.Title, job.Company, job.Location, job.SalaryText, job.PostedAt,
-        job.DiscoveredAt, job.Status, job.RejectReason, job.FailReason, job.Url, job.Score);
+        job.DiscoveredAt, job.Status, job.RejectReason, job.FailReason, job.Url, job.Score, ApplyLabel.Describe(job.Source, job.ApplyType));
 
     private static readonly Func<JobPosting, JobListItem> ToListItemOf = ToListItem.Compile();
 
