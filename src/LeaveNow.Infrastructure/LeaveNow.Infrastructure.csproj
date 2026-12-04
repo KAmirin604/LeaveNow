@@ -18,6 +18,10 @@
     <PackageReference Include="Telegram.Bot" Version="22.10.5" />
   </ItemGroup>
 
+  <ItemGroup>
+    <EmbeddedResource Include="Tailoring\Fonts\*.ttf" LogicalName="LeaveNow.Fonts.%(Filename)%(Extension)" />
+  </ItemGroup>
+
   <PropertyGroup>
     <TargetFramework>net10.0</TargetFramework>
     <ImplicitUsings>enable</ImplicitUsings>
