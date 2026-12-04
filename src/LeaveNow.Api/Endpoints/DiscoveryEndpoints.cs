@@ -10,7 +10,7 @@ namespace LeaveNow.Api.Endpoints;
 
 public static class DiscoveryEndpoints
 {
-    /// <param name="Paused">Automatic scans are paused (Telegram /pause, or the dashboard). A manual scan still runs.</param>
+    /// <param name="Paused">Automatic scans are paused (Telegram /pause). A manual scan still runs.</param>
     public sealed record DiscoveryStatus(bool AutoScan, bool Paused, DateTimeOffset? NextScanAt, DateTimeOffset? LastStartedAt, DateTimeOffset? LastFinishedAt);
 
     public static RouteGroupBuilder MapDiscoveryEndpoints(this RouteGroupBuilder api)
