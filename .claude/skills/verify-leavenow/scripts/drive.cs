@@ -126,7 +126,7 @@ async Task Tailoring()
     await EnsureProfile();
     await page.GetByRole(AriaRole.Link, new() { Name = "Jobs", Exact = true }).ClickAsync();
     await Assertions.Expect(page.GetByText("Loading…")).ToHaveCountAsync(0);
-    if (await page.GetByRole(AriaRole.Row).CountAsync() == 0)
+    if (await NoJobsYet())
     {
         await SetUpAndScan();
     }
@@ -213,7 +213,7 @@ async Task Applying()
     await EnsureProfile();
     await page.GetByRole(AriaRole.Link, new() { Name = "Jobs", Exact = true }).ClickAsync();
     await Assertions.Expect(page.GetByText("Loading…")).ToHaveCountAsync(0);
-    if (await page.GetByRole(AriaRole.Row).CountAsync() == 0)
+    if (await NoJobsYet())
     {
         await SetUpAndScan();
     }
@@ -221,7 +221,12 @@ async Task Applying()
     const string authorised = "Are you authorised to work in Malaysia?";
     const string heardFrom = "How did you hear about this job?";
     await page.GetByRole(AriaRole.Link, new() { Name = "Settings", Exact = true }).ClickAsync();
+    await page.GetByLabel("Expected monthly salary").FillAsync("9000");
+    await page.GetByRole(AriaRole.Button, new() { Name = "Save preferences" }).ClickAsync();
+    await Assertions.Expect(page.GetByText("Saved", new() { Exact = true })).ToBeVisibleAsync();
+    Note("Preferences saved with an expected monthly salary of 9000, for the form's salary field.");
     await Assertions.Expect(page.GetByText("Loading…")).ToHaveCountAsync(0);
+
     if (await page.GetByText(authorised, new() { Exact = true }).CountAsync() == 0)
     {
         await page.GetByLabel("Question", new() { Exact = true }).FillAsync(authorised);
@@ -242,12 +247,14 @@ async Task Applying()
     await page.GetByRole(AriaRole.Link, new() { Name = "Settings", Exact = true }).ClickAsync();
     var questions = page.GetByRole(AriaRole.Region, new() { Name = "Open questions" });
     await Assertions.Expect(questions).ToContainTextAsync(heardFrom, new() { Timeout = 90_000 });
+    await Assertions.Expect(questions.GetByRole(AriaRole.Listitem)).ToHaveCountAsync(1);
     await Assertions.Expect(questions).Not.ToContainTextAsync(authorised);
     Note($"The fixture form stopped at the one question the bank doesn't know:\n{await questions.InnerTextAsync()}");
     await Shot("question");
 
-    await questions.GetByLabel($"Answer to {heardFrom}").SelectOptionAsync("LinkedIn");
-    await questions.GetByRole(AriaRole.Button, new() { Name = "Save answer" }).ClickAsync();
+    var question = questions.GetByRole(AriaRole.Listitem).Filter(new() { HasText = heardFrom });
+    await question.GetByLabel($"Answer to {heardFrom}").SelectOptionAsync("LinkedIn");
+    await question.GetByRole(AriaRole.Button, new() { Name = "Save answer" }).ClickAsync();
     await Assertions.Expect(questions).ToHaveCountAsync(0);
     await Assertions.Expect(page.GetByLabel($"Answer to {heardFrom}")).ToHaveValueAsync("LinkedIn");
     Note("Answered 'LinkedIn' in Settings: the question closed and the answer is now in the bank.");
@@ -274,7 +281,7 @@ async Task Applying()
     Note("LinkedIn is still dry run only; its latest dry run shows the filled form, saved as dry-run-form.png, and api.log has no 'form submitted' line.");
     await Shot("dry-run");
 
-    await dryRun.UncheckAsync();
+    await dryRun.ClickAsync();
     await Assertions.Expect(dryRun).Not.ToBeCheckedAsync();
     Note("Turned dry run off for LinkedIn.");
 
@@ -361,6 +368,14 @@ async Task SetUpAndScan()
     await ScanNow();
 }
 
+// On the Jobs page, waits until either the table or the empty message shows, so a slow first load isn't read as "no jobs".
+async Task<bool> NoJobsYet()
+{
+    var table = page.GetByRole(AriaRole.Table);
+    await Assertions.Expect(table.Or(page.GetByText("No jobs yet."))).ToBeVisibleAsync();
+    return await table.CountAsync() == 0;
+}
+
 async Task ScanNow()
 {
     await page.GetByRole(AriaRole.Link, new() { Name = "Jobs", Exact = true }).ClickAsync();
@@ -423,7 +438,7 @@ async Task Scoring()
 {
     await page.GotoAsync(webUrl);
     await Assertions.Expect(page.GetByText("Loading…")).ToHaveCountAsync(0);
-    if (await page.GetByRole(AriaRole.Row).CountAsync() == 0)
+    if (await NoJobsYet())
     {
         await SetUpAndScan();
     }
@@ -482,7 +497,7 @@ async Task Sites()
         Note("JobStreet isn't paused yet; scanning so the fixture CAPTCHA pauses it.");
         await page.GotoAsync(webUrl);
         await Assertions.Expect(page.GetByText("Loading…")).ToHaveCountAsync(0);
-        if (await page.GetByRole(AriaRole.Row).CountAsync() == 0)
+        if (await NoJobsYet())
         {
             await SetUpAndScan();
         }
