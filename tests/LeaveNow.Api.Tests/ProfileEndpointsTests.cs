@@ -42,7 +42,46 @@ public sealed class ProfileEndpointsTests : IDisposable
         Assert.True(File.Exists(Path.Combine(_factory.DataDirectory, "resumes", "original.pdf")));
 
         var reloaded = await client.GetFromJsonAsync<ProfileEndpoints.ProfileResponse>("/api/profile", TestJson.Options);
-        Assert.Equal(["C#", "React"], reloaded!.Data.Skills);
+        Assert.Equal([new Skill("C#"), new Skill("React")], reloaded!.Data.Skills);
+    }
+
+    [Fact]
+    public async Task Upload_onto_an_edited_profile_merges_and_keeps_the_edits()
+    {
+        var client = _factory.CreateAppClient();
+        var edited = new ProfileData
+        {
+            Contact = new ContactInfo { FullName = "Aisha R. (edited)" },
+            Skills = [new Skill("C#", 6, SkillLevel.Expert)],
+            Roles = [new WorkRole { Title = "Engineer", Company = "Acme", Bullets = ["My edited bullet"] }],
+        };
+        await client.PutAsJsonAsync("/api/profile", edited, TestJson.Options);
+        _factory.ResumeParser.Result = new ProfileData
+        {
+            Contact = new ContactInfo { FullName = "Aisha Rahman", Email = "aisha@example.com" },
+            Skills = [new Skill("c#"), new Skill("React")],
+            Roles =
+            [
+                new WorkRole { Title = "engineer", Company = "ACME", Bullets = ["My edited bullet", "Shipped the parser"] },
+                new WorkRole { Title = "Intern", Company = "Beta" },
+            ],
+        };
+
+        var response = await client.PostAsync("/api/profile/resume", PdfUpload());
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        var body = (await response.Content.ReadFromJsonAsync<ProfileEndpoints.ProfileResponse>(TestJson.Options))!;
+        Assert.Equal("Aisha R. (edited)", body.Data.Contact.FullName);
+        Assert.Equal("aisha@example.com", body.Data.Contact.Email);
+        Assert.Equal([new Skill("C#", 6, SkillLevel.Expert), new Skill("React")], body.Data.Skills);
+        Assert.Equal(["My edited bullet", "Shipped the parser"], body.Data.Roles[0].Bullets);
+        Assert.Equal("Intern", body.Data.Roles[1].Title);
+        Assert.Contains("Role: Intern at Beta", body.Added);
+        Assert.Contains("Skill: React", body.Added);
+
+        var reloaded = await client.GetFromJsonAsync<ProfileEndpoints.ProfileResponse>("/api/profile", TestJson.Options);
+        Assert.Equal(2, reloaded!.Data.Roles.Count);
+        Assert.Empty(reloaded.Added);
     }
 
     [Fact]

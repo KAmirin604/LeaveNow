@@ -10,7 +10,7 @@ namespace LeaveNow.Infrastructure.Notifications;
 
 /// <summary>
 /// Sends what the database says is unsent (decisions 1 to 3 of milestone 4): every Scored job as an alert, best score
-/// first, then each unsent notice. A sent alert moves its job to Notified, so the database is the outbox. A failed send
+/// first, then each unsent tailored PDF (milestone 5 decision 8), then each unsent notice. A sent alert moves its job to Notified, so the database is the outbox. A failed send
 /// ends the pass and leaves the rest for the next one, so an outage loses nothing.
 /// </summary>
 public sealed class TelegramJobs(LeaveNowDbContext db, INotifier notifier, IDelay delay, TimeProvider clock, ILogger<TelegramJobs> logger)
@@ -53,6 +53,24 @@ public sealed class TelegramJobs(LeaveNowDbContext db, INotifier notifier, IDela
             }
 
             job.MoveTo(JobStatus.Notified);
+            await db.SaveChangesAsync(cancellationToken);
+        }
+
+        var unsent = await db.TailoredResumes
+            .Where(r => r.SentAt == null)
+            .Join(db.Jobs.Where(j => j.Status == JobStatus.Tailored || j.Status == JobStatus.Failed), r => r.JobPostingId, j => j.Id, (r, j) => new { Resume = r, Job = j })
+            .OrderBy(pair => pair.Resume.Id)
+            .ToListAsync(cancellationToken);
+        foreach (var (resume, job) in unsent.Select(pair => (pair.Resume, pair.Job)))
+        {
+            var message = await TailoredResumeMessages.LoadAsync(db, job, resume, cancellationToken);
+            var pdf = await File.ReadAllBytesAsync(resume.PdfPath, cancellationToken);
+            if (!await TrySendAsync(() => notifier.SendTailoredResumeAsync(message, pdf, cancellationToken), $"resume for job {job.Id}", cancellationToken))
+            {
+                return;
+            }
+
+            resume.SentAt = clock.GetUtcNow();
             await db.SaveChangesAsync(cancellationToken);
         }
 

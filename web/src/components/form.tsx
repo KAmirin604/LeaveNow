@@ -141,3 +141,34 @@ export function ErrorText({ error }: { error: unknown }) {
     </div>
   )
 }
+
+export function Select<T extends string>({
+  label,
+  value,
+  options,
+  onChange,
+  emptyLabel,
+}: {
+  label: string
+  value: T | null
+  options: readonly T[]
+  onChange: (value: T | null) => void
+  emptyLabel: string
+}) {
+  return (
+    <Field label={label}>
+      <select
+        value={value ?? ''}
+        onChange={(e) => onChange(e.target.value === '' ? null : (e.target.value as T))}
+        className={inputClass}
+      >
+        <option value="">{emptyLabel}</option>
+        {options.map((option) => (
+          <option key={option} value={option}>
+            {option}
+          </option>
+        ))}
+      </select>
+    </Field>
+  )
+}

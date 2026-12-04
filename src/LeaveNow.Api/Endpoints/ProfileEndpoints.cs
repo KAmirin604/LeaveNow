@@ -9,7 +9,8 @@ public static class ProfileEndpoints
 {
     public const long MaxResumeBytes = 5 * 1024 * 1024;
 
-    public sealed record ProfileResponse(ProfileData Data, bool HasResume, DateTimeOffset UpdatedAt);
+    /// <param name="Added">What an upload added to the profile; empty for anything else.</param>
+    public sealed record ProfileResponse(ProfileData Data, bool HasResume, DateTimeOffset UpdatedAt, IReadOnlyList<string> Added);
 
     public static RouteGroupBuilder MapProfileEndpoints(this RouteGroupBuilder api)
     {
@@ -62,10 +63,10 @@ public static class ProfileEndpoints
         await file.CopyToAsync(buffer, cancellationToken);
         var pdf = buffer.ToArray();
 
-        ProfileData data;
+        ProfileData parsed;
         try
         {
-            data = await parser.ParseAsync(pdf, cancellationToken);
+            parsed = await parser.ParseAsync(pdf, cancellationToken);
         }
         catch (ResumeParseException ex)
         {
@@ -73,11 +74,12 @@ public static class ProfileEndpoints
         }
 
         var profile = await GetOrAddAsync(db, cancellationToken);
-        profile.Data = data;
+        var merge = ProfileMerge.Merge(profile.Data, parsed);
+        profile.Data = merge.Profile;
         profile.OriginalResumePath = await store.SaveOriginalAsync(pdf, cancellationToken);
         profile.UpdatedAt = clock.GetUtcNow();
         await db.SaveChangesAsync(cancellationToken);
-        return Results.Ok(ToResponse(profile));
+        return Results.Ok(ToResponse(profile, merge.Added));
     }
 
     private static async Task<UserProfile> GetOrAddAsync(LeaveNowDbContext db, CancellationToken cancellationToken)
@@ -91,6 +93,6 @@ public static class ProfileEndpoints
         return created;
     }
 
-    private static ProfileResponse ToResponse(UserProfile profile) =>
-        new(profile.Data, profile.OriginalResumePath is not null, profile.UpdatedAt);
+    private static ProfileResponse ToResponse(UserProfile profile, IReadOnlyList<string>? added = null) =>
+        new(profile.Data, profile.OriginalResumePath is not null, profile.UpdatedAt, added ?? []);
 }

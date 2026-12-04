@@ -15,9 +15,10 @@ export function ResumeUpload({
 
   return (
     <section className={card}>
-      <h2 className="font-semibold">{hasProfile ? 'Replace from a new resume' : 'Upload your resume'}</h2>
+      <h2 className="font-semibold">{hasProfile ? 'Add from a resume' : 'Upload your resume'}</h2>
       <p className="text-sm text-slate-600">
         PDF up to 5 MB. Claude reads it into the profile below, copying your facts exactly.
+        {hasProfile && ' It only adds what your profile lacks and never changes or removes what you have.'}
       </p>
       <input
         type="file"
@@ -28,7 +29,6 @@ export function ResumeUpload({
           const file = e.target.files?.[0]
           e.target.value = ''
           if (!file) return
-          if (hasProfile && !window.confirm('Replace your profile with this resume? Your edits will be lost.')) return
           upload.mutate(file)
         }}
       />

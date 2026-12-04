@@ -30,6 +30,18 @@ public sealed class TelegramNotifier(IOptions<TelegramOptions> options, ITelegra
             linkPreviewOptions: NoPreview,
             cancellationToken: cancellationToken);
 
+    public async Task SendTailoredResumeAsync(TailoredResumeMessage message, byte[] pdf, CancellationToken cancellationToken)
+    {
+        using var stream = new MemoryStream(pdf);
+        await Bot.SendDocument(
+            options.Value.ChatId,
+            InputFile.FromStream(stream, message.FileName),
+            message.ToCaption(),
+            ParseMode.Html,
+            replyMarkup: ResumeButtons(message),
+            cancellationToken: cancellationToken);
+    }
+
     public Task SendNoticeAsync(string text, CancellationToken cancellationToken) =>
         Bot.SendMessage(options.Value.ChatId, text, cancellationToken: cancellationToken);
 
@@ -41,4 +53,9 @@ public sealed class TelegramNotifier(IOptions<TelegramOptions> options, ITelegra
             InlineKeyboardButton.WithCallbackData("Later", new CallbackData(JobChoice.Later, jobId).ToString()),
         ],
     ]);
+
+    /// <summary>Cancel or Retry while the job waits for it; no buttons once it has moved on.</summary>
+    public static InlineKeyboardMarkup? ResumeButtons(TailoredResumeMessage message) => message.Button is { } button
+        ? new InlineKeyboardMarkup([[InlineKeyboardButton.WithCallbackData(button.Choice.ToString(), button.ToString())]])
+        : null;
 }

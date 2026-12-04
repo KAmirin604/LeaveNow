@@ -38,8 +38,8 @@ public class JobDecisionTests
     [Fact]
     public void The_shown_outcome_depends_only_on_the_status()
     {
-        Assert.Equal("GO: Approved, tailoring comes in milestone 5", JobDecision.Describe(JobStatus.Approved));
-        Assert.Equal("NO GO: Declined", JobDecision.Describe(JobStatus.Declined));
+        Assert.Equal("Approved: tailoring your resume now", JobDecision.Describe(JobStatus.Approved));
+        Assert.Equal("Declined", JobDecision.Describe(JobStatus.Declined));
         Assert.Equal("Later: kept in /pending", JobDecision.Describe(JobStatus.Notified));
     }
 }

@@ -7,6 +7,7 @@ using LeaveNow.Core.Sites;
 using LeaveNow.Infrastructure.Discovery;
 using LeaveNow.Infrastructure.Options;
 using LeaveNow.Infrastructure.Persistence;
+using LeaveNow.Infrastructure.Tailoring;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Options;
 using Telegram.Bot;
@@ -115,30 +116,53 @@ public sealed class TelegramUpdateHandler(
         {
             job.MoveTo(status);
             await db.SaveChangesAsync(cancellationToken);
+            if (status == JobStatus.Approved)
+            {
+                TailoringJobs.Enqueue(backgroundJobs, job.Id);
+            }
         }
 
         var outcome = JobDecision.Describe(job.Status);
         await bot.AnswerCallbackQuery(tap.Id, next is null ? $"Already answered. {outcome}" : outcome, cancellationToken: cancellationToken);
-        if (tap.Message is { } message)
+        if (tap.Message is not { } message)
+        {
+            return;
+        }
+
+        if (data.Choice is JobChoice.Cancel or JobChoice.Retry)
+        {
+            await EditResumeAsync(message, job, outcome, cancellationToken);
+        }
+        else
         {
             var alert = (await JobAlerts.LoadAsync(db, [job], cancellationToken))[job.Id];
-            await EditAsync(message, alert.ToHtml(outcome), job, cancellationToken);
+            await IgnoreUnchangedAsync(bot.EditMessageText(
+                message.Chat.Id,
+                message.Id,
+                alert.ToHtml(outcome),
+                ParseMode.Html,
+                linkPreviewOptions: TelegramNotifier.NoPreview,
+                // Later keeps the buttons, so the user can still answer from the same message.
+                replyMarkup: job.Status == JobStatus.Notified ? TelegramNotifier.Buttons(job.Id) : null,
+                cancellationToken: cancellationToken));
         }
     }
 
-    /// <summary>Later keeps the buttons, so the user can still answer from the same message.</summary>
-    private async Task EditAsync(Message message, string html, JobPosting job, CancellationToken cancellationToken)
+    /// <summary>The PDF stays; its caption shows the outcome and loses the button.</summary>
+    private async Task EditResumeAsync(Message message, JobPosting job, string outcome, CancellationToken cancellationToken)
+    {
+        var resume = await db.TailoredResumes.AsNoTracking().SingleOrDefaultAsync(r => r.JobPostingId == job.Id, cancellationToken);
+        var caption = resume is null
+            ? MessageHtml.Escape(outcome)
+            : (await TailoredResumeMessages.LoadAsync(db, job, resume, cancellationToken)).ToCaption(outcome);
+        await IgnoreUnchangedAsync(bot.EditMessageCaption(message.Chat.Id, message.Id, caption, ParseMode.Html, cancellationToken: cancellationToken));
+    }
+
+    private static async Task IgnoreUnchangedAsync(Task edit)
     {
         try
         {
-            await bot.EditMessageText(
-                message.Chat.Id,
-                message.Id,
-                html,
-                ParseMode.Html,
-                linkPreviewOptions: TelegramNotifier.NoPreview,
-                replyMarkup: job.Status == JobStatus.Notified ? TelegramNotifier.Buttons(job.Id) : null,
-                cancellationToken: cancellationToken);
+            await edit;
         }
         catch (ApiRequestException exception) when (exception.Message.Contains("message is not modified", StringComparison.OrdinalIgnoreCase))
         {
