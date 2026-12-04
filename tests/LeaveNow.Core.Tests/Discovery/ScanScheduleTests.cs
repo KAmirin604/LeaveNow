@@ -26,4 +26,20 @@ public class ScanScheduleTests
         Assert.False(schedule.IsDue(Now.AddHours(3)));
         Assert.True(schedule.IsDue(Now.AddMinutes(10).AddHours(3)));
     }
+
+    [Fact]
+    public void No_scan_is_due_while_paused_until_resumed()
+    {
+        var schedule = new ScanSchedule();
+
+        schedule.Pause();
+
+        Assert.True(schedule.Paused);
+        Assert.False(schedule.IsDue(Now));
+
+        schedule.Resume();
+
+        Assert.False(schedule.Paused);
+        Assert.True(schedule.IsDue(Now));
+    }
 }
