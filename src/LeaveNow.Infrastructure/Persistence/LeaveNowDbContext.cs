@@ -6,6 +6,7 @@ using LeaveNow.Core.Settings;
 using LeaveNow.Core.Sites;
 using LeaveNow.Infrastructure.Notifications;
 using LeaveNow.Infrastructure.Scoring;
+using LeaveNow.Infrastructure.Tailoring;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Storage.ValueConversion;
 
@@ -22,6 +23,7 @@ public class LeaveNowDbContext(DbContextOptions<LeaveNowDbContext> options) : Db
     public DbSet<ScanSchedule> ScanSchedules => Set<ScanSchedule>();
     public DbSet<JobScore> JobScores => Set<JobScore>();
     public DbSet<Notice> Notices => Set<Notice>();
+    public DbSet<TailoredResume> TailoredResumes => Set<TailoredResume>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
@@ -75,6 +77,14 @@ public class LeaveNowDbContext(DbContextOptions<LeaveNowDbContext> options) : Db
             score.Property(s => s.Stage).HasConversion<string>();
             score.Property(s => s.Breakdown).HasConversion(ScoreBreakdownJson.Converter).HasColumnType("jsonb");
             score.HasOne<JobPosting>().WithMany().HasForeignKey(s => s.JobPostingId).OnDelete(DeleteBehavior.Cascade);
+        });
+
+        modelBuilder.Entity<TailoredResume>(resume =>
+        {
+            // One per job: a new tailoring run replaces the row instead of adding a version (design §5).
+            resume.HasIndex(r => r.JobPostingId).IsUnique();
+            resume.Property(r => r.Content).HasConversion(TailoredContentJson.Converter, TailoredContentJson.Comparer).HasColumnType("jsonb");
+            resume.HasOne<JobPosting>().WithMany().HasForeignKey(r => r.JobPostingId).OnDelete(DeleteBehavior.Cascade);
         });
 
         modelBuilder.Entity<Notice>(notice =>

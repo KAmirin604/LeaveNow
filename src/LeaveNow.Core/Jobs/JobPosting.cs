@@ -24,6 +24,8 @@ public class JobPosting
     public JobStatus Status { get; private set; } = JobStatus.Discovered;
     /// <summary>Why screening rejected the job. Null unless <see cref="Status"/> is Rejected.</summary>
     public string? RejectReason { get; private set; }
+    /// <summary>Why the last step failed. Null unless <see cref="Status"/> is Failed.</summary>
+    public string? FailReason { get; private set; }
     /// <summary>The score that decided the status (see <see cref="ScoringDecision"/>); null until the job is scored.</summary>
     public int? Score { get; private set; }
     /// <summary>The saved search that found the job; null once that search is deleted.</summary>
@@ -66,6 +68,16 @@ public class JobPosting
         }
 
         Status = next;
+        if (next != JobStatus.Failed)
+        {
+            FailReason = null;
+        }
+    }
+
+    public void Fail(string reason)
+    {
+        MoveTo(JobStatus.Failed);
+        FailReason = reason;
     }
 
     public void Reject(string reason)
