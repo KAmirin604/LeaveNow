@@ -79,6 +79,59 @@ public class CaptureScrubberTests
     }
 
     [Fact]
+    public void Removes_what_apply_forms_show_back()
+    {
+        const string html = """
+            <a href="https://www.linkedin.com/ambry/?x-li-ambry-ep=AQJ5Pk_aErm5bg&amp;v=1">preview</a>
+            <div role="radio" aria-label="Aisha_Rahman_Resume.pdf"><span>aisha.rahman.cv.docx</span></div>
+            <div><p>Mobile phone number</p><p>123456789</p></div>
+            <span data-hj-masked="true">Built <span>payment</span> APIs at Globex</span>
+            <span data-hj-suppress="true"><span><span>+60 12-345 6789</span></span></span>
+            <div><p>Expected Salary</p><p>9000</p></div>
+            <textarea aria-label="Write a cover letter">Dear hiring team, I am Aisha.</textarea>
+            <a href="/messaging/compose/?profileUrn=urn%3Ali%3Afsd_profile%3AACoAAB12345xyz">message</a>
+            <img src="https://media.licdn.com/dms/image/v2/D56/profile-displayphoto-scale_100_100/B56/0/1?e=1&amp;t=abc">
+            <span>Mar 2024 - Present (2 years 10 months)</span><p>Dates</p><div><p>3</p><p>/</p><p>2024</p></div>
+            <h1>Backend Developer</h1>
+            """;
+
+        var result = CaptureScrubber.Scrub(html, CaptureScrubber.TermsFrom(Aisha, []));
+
+        Assert.Empty(result.Leftovers);
+        Assert.Contains("x-li-ambry-ep=[removed]&amp;v=1", result.Html);
+        Assert.Contains("aria-label=\"[removed]_Resume.pdf\"", result.Html);
+        Assert.Contains("<span>[removed].cv.docx</span>", result.Html);
+        Assert.Contains("<p>Mobile phone number</p><p>[removed]</p>", result.Html);
+        Assert.Contains("""<span data-hj-masked="true"></span>""", result.Html);
+        Assert.Contains("""<span data-hj-suppress="true"></span>""", result.Html);
+        Assert.Contains("<p>Expected Salary</p><p>[removed]</p>", result.Html);
+        Assert.Contains("""<textarea aria-label="Write a cover letter"></textarea>""", result.Html);
+        Assert.Contains("profileUrn=urn%3Ali%3Afsd_profile%3A[removed]\"", result.Html);
+        Assert.Contains("""<img src="[removed]">""", result.Html);
+        Assert.Contains("<span>[removed]</span>", result.Html);
+        Assert.Contains("<div><p>[removed]</p></div>", result.Html);
+        Assert.Contains("Backend Developer", result.Html);
+        Assert.DoesNotContain("Globex", result.Html);
+    }
+
+    [Fact]
+    public void Removes_employers_and_schools_from_the_profile()
+    {
+        var profile = new ProfileData
+        {
+            Contact = Aisha,
+            Roles = [new WorkRole { Title = "Developer", Company = "Initech Berhad" }],
+            Education = [new EducationEntry { Institution = "Universiti Contoh" }],
+        };
+
+        var result = CaptureScrubber.Scrub(
+            """<p>Company</p><p>Initech Berhad</p><button aria-label="Edit Universiti Contoh">Edit</button><h1>Developer</h1>""",
+            CaptureScrubber.TermsFrom(profile, []));
+
+        Assert.Equal("""<p>Company</p><p>[removed]</p><button aria-label="Edit [removed]">Edit</button><h1>Developer</h1>""", result.Html);
+    }
+
+    [Fact]
     public void Reports_personal_data_it_could_not_remove()
     {
         var terms = CaptureScrubber.TermsFrom(new ContactInfo { FullName = "Li Na" }, []);
