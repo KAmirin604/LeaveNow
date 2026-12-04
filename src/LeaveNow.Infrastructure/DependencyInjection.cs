@@ -78,6 +78,7 @@ public static class DependencyInjection
         services.AddScoped<DiscoveryRunner>();
         services.AddScoped<DiscoveryJobs>();
         services.AddScoped<ScoringJobs>();
+        services.AddScoped<TailoringJobs>();
         services.AddScoped<BrowserJobs>();
         services.AddSingleton<CaptureStore>();
         services.AddScoped<CaptureJobs>();

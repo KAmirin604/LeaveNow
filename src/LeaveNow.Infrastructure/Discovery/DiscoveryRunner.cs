@@ -9,6 +9,7 @@ using LeaveNow.Infrastructure.Notifications;
 using LeaveNow.Infrastructure.Options;
 using LeaveNow.Infrastructure.Persistence;
 using LeaveNow.Infrastructure.Scoring;
+using LeaveNow.Infrastructure.Tailoring;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
@@ -67,6 +68,7 @@ public sealed class DiscoveryRunner(
         }
 
         await QueueUnscoredAsync(cancellationToken);
+        await TailoringJobs.EnqueueApprovedAsync(db, backgroundJobs, cancellationToken);
     }
 
     /// <summary>

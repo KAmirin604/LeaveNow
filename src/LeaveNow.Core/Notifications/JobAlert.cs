@@ -20,8 +20,6 @@ public sealed record JobAlert(
     public const int MaxLength = 4096;
 
     private const int FieldLength = 200;
-    private const int ItemLength = 120;
-    private const int MoreLineRoom = 40;
 
     /// <summary>
     /// Telegram HTML. Every field comes from a job ad or from Claude, so each is escaped, and long fields are cut. The
@@ -58,24 +56,6 @@ public sealed record JobAlert(
 
     private static string Field(string value) => MessageHtml.Escape(MessageHtml.Cut(value, FieldLength));
 
-    private static void AppendList(StringBuilder text, string heading, IReadOnlyList<string> items)
-    {
-        if (items.Count == 0)
-        {
-            return;
-        }
-
-        text.Append("\n\n").Append(heading).Append(':');
-        for (var i = 0; i < items.Count; i++)
-        {
-            var line = "\n- " + MessageHtml.Escape(MessageHtml.Cut(items[i], ItemLength));
-            if (text.Length + line.Length > MaxLength - MoreLineRoom)
-            {
-                text.Append($"\n- and {items.Count - i} more");
-                return;
-            }
-
-            text.Append(line);
-        }
-    }
+    private static void AppendList(StringBuilder text, string heading, IReadOnlyList<string> items) =>
+        MessageHtml.AppendList(text, heading, items, MaxLength);
 }
