@@ -1,4 +1,5 @@
 using System.Globalization;
+using System.Text.RegularExpressions;
 using LeaveNow.Core.Profiles;
 using LeaveNow.Core.Settings;
 
@@ -222,7 +223,7 @@ public sealed class AnswerResolver(ApplicantFacts facts)
 
         if (question.Contains("notice period"))
         {
-            return facts.Preferences.NoticePeriod;
+            return NoticePeriodIn(question, facts.Preferences.NoticePeriod);
         }
 
         if (field.IsChoice && WorkModePhrases.Any(question.Contains))
@@ -231,6 +232,25 @@ public sealed class AnswerResolver(ApplicantFacts facts)
         }
 
         return null;
+    }
+
+    private static readonly (string Unit, int Days)[] NoticeUnits = [("day", 1), ("week", 7), ("month", 30)];
+
+    /// <summary>
+    /// "How long is your notice period (month)?" wants a bare number, so "3 Months" becomes "3" there, or "12" when the
+    /// question asks in weeks. A question that names no unit, or a stored period with no number, gets the text as saved.
+    /// </summary>
+    private static string NoticePeriodIn(string question, string saved)
+    {
+        var asked = NoticeUnits.Where(unit => Regex.IsMatch(question, $@"\b{unit.Unit}s?\b")).ToList();
+        var match = Regex.Match(saved.ToLowerInvariant(), @"(\d+)\s*(day|week|month)");
+        if (asked.Count != 1 || !match.Success)
+        {
+            return saved;
+        }
+
+        var days = int.Parse(match.Groups[1].Value, CultureInfo.InvariantCulture) * NoticeUnits.Single(u => u.Unit == match.Groups[2].Value).Days;
+        return (days / asked[0].Days).ToString(CultureInfo.InvariantCulture);
     }
 
     /// <summary>
