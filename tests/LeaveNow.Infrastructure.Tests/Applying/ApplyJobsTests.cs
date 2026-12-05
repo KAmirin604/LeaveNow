@@ -240,6 +240,28 @@ public sealed class ApplyJobsTests : IDisposable
     }
 
     [Fact]
+    public async Task An_error_after_a_submit_sends_the_job_to_the_user_and_is_never_tried_again()
+    {
+        var jobId = await AddTailoredJobAsync(dryRunOnly: false);
+        await File.WriteAllBytesAsync(Path.Combine(_dataDirectory, "screenshots"), []);
+        var site = Site();
+
+        await TickAsync(site);
+        _clock.Advance(TimeSpan.FromMinutes(30));
+        await TickAsync(site);
+
+        var (job, attempts, _) = await LoadAsync(jobId);
+        Assert.Equal(JobStatus.NeedsManual, job.Status);
+        var attempt = Assert.Single(attempts);
+        Assert.Equal(ApplyOutcome.Unconfirmed, attempt.Outcome);
+        Assert.StartsWith("Error after Submit was pressed", attempt.Error);
+        Assert.Equal([job.Url], site.Submitted);
+        Assert.Contains(_jobs.Created, created => created.Type == typeof(TelegramJobs));
+        await using var db = _db.Create();
+        Assert.Equal(0, (await db.SiteStates.SingleAsync(s => s.Site == JobSource.LinkedIn)).ConsecutiveFailures);
+    }
+
+    [Fact]
     public async Task An_external_job_goes_to_the_user_without_opening_a_form()
     {
         var jobId = await AddTailoredJobAsync(ApplyType.External, dryRunOnly: false);
