@@ -13,8 +13,9 @@ public sealed class JobStreetSite(IBrowserSession browser, TimeProvider clock) :
 
     public bool CanApply => true;
 
-    public async Task<ApplyResult> ApplyAsync(JobPosting job, ResumeFile resume, AnswerResolver answers, bool dryRun, CancellationToken cancellationToken) =>
-        await ApplyFormRunner.RunAsync(await JobStreetApplyForm.OpenAsync(browser, job, cancellationToken), answers, resume, dryRun, cancellationToken);
+    public async Task<ApplyResult> ApplyAsync(
+        JobPosting job, ResumeFile resume, AnswerResolver answers, bool dryRun, Func<CancellationToken, Task> beforeSubmit, CancellationToken cancellationToken) =>
+        await ApplyFormRunner.RunAsync(await JobStreetApplyForm.OpenAsync(browser, job, cancellationToken), answers, resume, dryRun, beforeSubmit, cancellationToken);
 
     public async Task<SearchPage> SearchAsync(SavedSearch search, int pageNumber, CancellationToken cancellationToken)
     {

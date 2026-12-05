@@ -97,8 +97,21 @@ public sealed class ApplyFormRunnerTests : IDisposable
         return entry;
     }
 
+    /// <summary>One entry per call of the before-Submit hook: the buttons pressed by then.</summary>
+    private readonly List<List<FormButton>> _beforeSubmit = [];
+
     private Task<ApplyResult> RunAsync(FakeApplyForm form, bool dryRun, bool knowsEverything = true) =>
-        ApplyFormRunner.RunAsync(form, Answers(knowsEverything), _resume, dryRun, CancellationToken.None);
+        ApplyFormRunner.RunAsync(
+            form,
+            Answers(knowsEverything),
+            _resume,
+            dryRun,
+            _ =>
+            {
+                _beforeSubmit.Add([.. form.Pressed]);
+                return Task.CompletedTask;
+            },
+            CancellationToken.None);
 
     [Fact]
     public async Task A_full_linkedin_form_in_dry_run_fills_every_step_unticks_follow_and_stops_on_review_with_a_screenshot()
@@ -166,6 +179,46 @@ public sealed class ApplyFormRunnerTests : IDisposable
         Assert.IsType<ApplyResult.Submitted>(result);
         Assert.Single(form.Pressed, FormButton.Submit);
         Assert.Equal(FormButton.Submit, form.Pressed[^1]);
+        Assert.Equal(form.Pressed[..^1], Assert.Single(_beforeSubmit));
+    }
+
+    [Theory]
+    [InlineData(Site.LinkedIn)]
+    [InlineData(Site.JobStreet)]
+    public async Task A_submit_that_throws_was_still_recorded_before_the_press(Site site)
+    {
+        var form = Form(site, submitThrows: new TimeoutException("Timeout 30000ms exceeded."));
+
+        await RunAsync(form, dryRun: false);
+
+        Assert.DoesNotContain(FormButton.Submit, Assert.Single(_beforeSubmit));
+        Assert.Single(form.Pressed, FormButton.Submit);
+    }
+
+    [Theory]
+    [InlineData(Site.LinkedIn, true, true)]
+    [InlineData(Site.JobStreet, true, true)]
+    [InlineData(Site.LinkedIn, false, false)]
+    [InlineData(Site.JobStreet, false, false)]
+    public async Task A_form_that_stops_before_submit_never_records_a_submit(Site site, bool dryRun, bool knowsEverything)
+    {
+        var form = Form(site);
+
+        await RunAsync(form, dryRun, knowsEverything);
+
+        Assert.Empty(_beforeSubmit);
+        Assert.DoesNotContain(FormButton.Submit, form.Pressed);
+    }
+
+    [Fact]
+    public async Task A_hook_that_throws_leaves_submit_unpressed()
+    {
+        var form = Form(Site.JobStreet);
+
+        await Assert.ThrowsAsync<IOException>(() => ApplyFormRunner.RunAsync(
+            form, Answers(), _resume, dryRun: false, _ => throw new IOException("database down"), CancellationToken.None));
+
+        Assert.DoesNotContain(FormButton.Submit, form.Pressed);
     }
 
     [Theory]
@@ -193,6 +246,7 @@ public sealed class ApplyFormRunnerTests : IDisposable
 
         Assert.Contains("stayed on the same step", failure.Message);
         Assert.DoesNotContain(FormButton.Submit, form.Pressed);
+        Assert.Empty(_beforeSubmit);
     }
 
     [Theory]
@@ -206,6 +260,7 @@ public sealed class ApplyFormRunnerTests : IDisposable
 
         Assert.Contains("Aisha_Rahman_Resume_old.pdf", failure.Message);
         Assert.DoesNotContain(FormButton.Submit, form.Pressed);
+        Assert.Empty(_beforeSubmit);
     }
 
     [Theory]

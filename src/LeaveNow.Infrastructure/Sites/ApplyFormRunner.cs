@@ -15,7 +15,8 @@ public static class ApplyFormRunner
 {
     public const int MaxSteps = 12;
 
-    public static async Task<ApplyResult> RunAsync(IApplyForm form, AnswerResolver answers, ResumeFile resume, bool dryRun, CancellationToken cancellationToken)
+    public static async Task<ApplyResult> RunAsync(
+        IApplyForm form, AnswerResolver answers, ResumeFile resume, bool dryRun, Func<CancellationToken, Task> beforeSubmit, CancellationToken cancellationToken)
     {
         var uploaded = false;
         var page = await form.ReadAsync(cancellationToken);
@@ -51,6 +52,8 @@ public static class ApplyFormRunner
                         return new ApplyResult.StoppedBeforeSubmit(shot ?? []);
                     }
 
+                    // Outside SubmitAsync: if recording fails, Submit was never pressed and the attempt is a plain failure.
+                    await beforeSubmit(cancellationToken);
                     return await SubmitAsync(form, cancellationToken);
                 case ApplyStepKind.Success:
                     throw new ApplyFormException("The site shows a submitted application before LeaveNow pressed Submit.");

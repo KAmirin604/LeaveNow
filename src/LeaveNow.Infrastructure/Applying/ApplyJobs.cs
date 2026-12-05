@@ -56,8 +56,7 @@ public sealed class ApplyJobs(
     public async Task TickAsync(CancellationToken cancellationToken)
     {
         var now = clock.GetUtcNow();
-        await CancelInterruptedAsync(now, cancellationToken);
-        var changed = false;
+        var changed = await CancelInterruptedAsync(now, cancellationToken);
 
         var plan = ApplyScheduler.Plan(
             await CandidatesAsync(cancellationToken),
@@ -94,22 +93,37 @@ public sealed class ApplyJobs(
         }
     }
 
-    /// <summary>Only this tick drives forms, one at a time, so an unfinished attempt was cut off (design §7): it starts again from the beginning.</summary>
-    private async Task CancelInterruptedAsync(DateTimeOffset now, CancellationToken cancellationToken)
+    /// <summary>
+    /// Only this tick drives forms, one at a time, so an unfinished attempt was cut off (design §7): it starts again
+    /// from the beginning, unless Submit may have been pressed. That one is unconfirmed and goes to the user, never
+    /// retried (milestone 6b decision 4). Returns whether there is a result for Telegram.
+    /// </summary>
+    private async Task<bool> CancelInterruptedAsync(DateTimeOffset now, CancellationToken cancellationToken)
     {
         var interrupted = await db.ApplicationAttempts.Where(a => a.FinishedAt == null).ToListAsync(cancellationToken);
+        var submitted = new HashSet<int>();
         foreach (var attempt in interrupted)
         {
-            attempt.Finish(ApplyOutcome.Cancelled, now, "Interrupted before it finished. The form starts again from the beginning.", now + ApplyScheduler.NextGap(Rules, random));
+            var next = now + ApplyScheduler.NextGap(Rules, random);
+            if (attempt.SubmitPressedAt is null)
+            {
+                attempt.Finish(ApplyOutcome.Cancelled, now, "Interrupted before it finished. The form starts again from the beginning.", next);
+            }
+            else
+            {
+                attempt.Finish(ApplyOutcome.Unconfirmed, now, "Interrupted after Submit was pressed, before the result was seen.", next);
+                submitted.Add(attempt.JobPostingId);
+            }
         }
 
         var applying = await db.Jobs.Where(j => j.Status == JobStatus.Applying).ToListAsync(cancellationToken);
         foreach (var job in applying)
         {
-            job.MoveTo(JobStatus.Tailored);
+            job.MoveTo(submitted.Contains(job.Id) ? JobStatus.NeedsManual : JobStatus.Tailored);
         }
 
         await db.SaveChangesAsync(cancellationToken);
+        return submitted.Count > 0;
     }
 
     private async Task<List<ApplyCandidate>> CandidatesAsync(CancellationToken cancellationToken)
@@ -190,7 +204,17 @@ public sealed class ApplyJobs(
         var answers = new AnswerResolver(new ApplicantFacts(profile, preferences, bank, resume.PdfPath));
         try
         {
-            var result = await site.ApplyAsync(job, ResumeFile.For(resume.PdfPath, profile.Contact.FullName), answers, attempt.DryRun, cancellationToken);
+            var result = await site.ApplyAsync(
+                job,
+                ResumeFile.For(resume.PdfPath, profile.Contact.FullName),
+                answers,
+                attempt.DryRun,
+                async token =>
+                {
+                    attempt.SubmitPressedAt = clock.GetUtcNow();
+                    await db.SaveChangesAsync(token);
+                },
+                cancellationToken);
             state.RecordSuccess();
             await RecordAsync(job, attempt, result, cancellationToken);
         }

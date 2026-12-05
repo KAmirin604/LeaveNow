@@ -34,6 +34,8 @@ public class ApplicationAttempt
     public DateTimeOffset? NextApplyAt { get; private set; }
     /// <summary>When its result went to Telegram; null until then, which makes the table the result outbox.</summary>
     public DateTimeOffset? NotifiedAt { get; set; }
+    /// <summary>Saved just before Submit is pressed. An attempt cut off after this may have been sent, so it is never retried (milestone 6b decision 4).</summary>
+    public DateTimeOffset? SubmitPressedAt { get; set; }
 
     public static ApplicationAttempt Start(int jobId, bool dryRun, DateTimeOffset now) => new()
     {

@@ -13,9 +13,10 @@ public sealed class LinkedInSite(IBrowserSession browser, TimeProvider clock) : 
 
     public bool CanApply => true;
 
-    public async Task<ApplyResult> ApplyAsync(JobPosting job, ResumeFile resume, AnswerResolver answers, bool dryRun, CancellationToken cancellationToken) =>
+    public async Task<ApplyResult> ApplyAsync(
+        JobPosting job, ResumeFile resume, AnswerResolver answers, bool dryRun, Func<CancellationToken, Task> beforeSubmit, CancellationToken cancellationToken) =>
         await LinkedInApplyForm.OpenAsync(browser, job, cancellationToken) is { } form
-            ? await ApplyFormRunner.RunAsync(form, answers, resume, dryRun, cancellationToken)
+            ? await ApplyFormRunner.RunAsync(form, answers, resume, dryRun, beforeSubmit, cancellationToken)
             : new ApplyResult.OffSite();
 
     public async Task<SearchPage> SearchAsync(SavedSearch search, int pageNumber, CancellationToken cancellationToken)
