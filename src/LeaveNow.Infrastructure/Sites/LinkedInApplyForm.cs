@@ -24,6 +24,12 @@ public sealed class LinkedInApplyForm(IBrowserSession browser, IPage page) : IAp
             throw new ApplyFormException("The job page has no Easy Apply button: it may be closed or applied to already.");
         }
 
+        // A company-site button would share the profile with the employer and open their site, so it is never pressed.
+        if (await page.Locator(LinkedInPages.CompanySiteApply).CountAsync() > 0)
+        {
+            return null;
+        }
+
         var tabs = page.Context.Pages.Count;
         await apply.ClickAsync();
         try
