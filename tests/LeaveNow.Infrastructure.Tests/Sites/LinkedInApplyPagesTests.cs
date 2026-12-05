@@ -124,6 +124,17 @@ public class LinkedInApplyPagesTests
     }
 
     [Fact]
+    public void A_review_resume_card_without_a_preview_link_still_names_the_file()
+    {
+        // As seen on 2026-12-05: the card shows the file name with no preview link after it.
+        var html = SiteFixtures.Read("linkedin-apply", Job1Review).Replace("data-view-name=\"preview-document\"", "", StringComparison.Ordinal);
+
+        var page = LinkedInApplyPages.Parse(html, JobPage);
+
+        Assert.Equal("[removed]_[removed]_Resume.pdf", page.Review?.AttachedResume);
+    }
+
+    [Fact]
     public void The_page_after_submit_reads_as_success_and_the_open_form_does_not()
     {
         Assert.Equal(ApplyStepKind.Success, Read(Job1Submitted).Kind);
