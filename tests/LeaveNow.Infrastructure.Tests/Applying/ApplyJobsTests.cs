@@ -159,7 +159,7 @@ public sealed class ApplyJobsTests : IDisposable
         var (job, attempts, _) = await LoadAsync(jobId);
         Assert.Equal(JobStatus.Tailored, job.Status);
         var attempt = Assert.Single(attempts);
-        Assert.Equal((ApplyOutcome.DryRun, true), (attempt.Outcome, attempt.DryRun));
+        Assert.Equal((ApplyOutcome.DryRun, true, null), (attempt.Outcome, attempt.DryRun, attempt.SubmitPressedAt));
         Assert.Equal(Path.Combine(_dataDirectory, "screenshots", $"{jobId}-{attempt.Id}.png"), attempt.ScreenshotPath);
         Assert.Equal([0x89, (byte)'P', (byte)'N', (byte)'G'], (await File.ReadAllBytesAsync(attempt.ScreenshotPath!))[..4]);
         Assert.Single(site.FormsOpened);
@@ -178,7 +178,7 @@ public sealed class ApplyJobsTests : IDisposable
         var (job, attempts, _) = await LoadAsync(jobId);
         Assert.Equal(JobStatus.Applied, job.Status);
         var attempt = Assert.Single(attempts);
-        Assert.Equal((ApplyOutcome.Applied, false, _clock.Now.AddMinutes(3)), (attempt.Outcome, attempt.DryRun, attempt.NextApplyAt));
+        Assert.Equal((ApplyOutcome.Applied, false, _clock.Now.AddMinutes(3), _clock.Now), (attempt.Outcome, attempt.DryRun, attempt.NextApplyAt, attempt.SubmitPressedAt));
         Assert.True(File.Exists(attempt.ScreenshotPath));
         Assert.Equal([job.Url], site.Submitted);
         await using var db = _db.Create();
@@ -295,5 +295,32 @@ public sealed class ApplyJobsTests : IDisposable
         var (applied, attempts, _) = await LoadAsync(jobId);
         Assert.Equal(JobStatus.Applied, applied.Status);
         Assert.Equal([ApplyOutcome.Cancelled, ApplyOutcome.Applied], attempts.Select(a => a.Outcome!.Value));
+    }
+
+    [Fact]
+    public async Task A_form_interrupted_after_submit_was_pressed_is_unconfirmed_sent_to_the_user_and_never_tried_again()
+    {
+        var jobId = await AddTailoredJobAsync(dryRunOnly: false);
+        await using (var db = _db.Create())
+        {
+            var applying = await db.Jobs.SingleAsync();
+            applying.MoveTo(JobStatus.Applying);
+            var attempt = ApplicationAttempt.Start(jobId, dryRun: false, _clock.Now.AddMinutes(-30));
+            attempt.SubmitPressedAt = _clock.Now.AddMinutes(-29);
+            db.ApplicationAttempts.Add(attempt);
+            await db.SaveChangesAsync();
+        }
+
+        var site = Site();
+        await TickAsync(site);
+        _clock.Advance(TimeSpan.FromMinutes(30));
+        await TickAsync(site);
+
+        var (job, attempts, _) = await LoadAsync(jobId);
+        Assert.Equal(JobStatus.NeedsManual, job.Status);
+        var interrupted = Assert.Single(attempts);
+        Assert.Equal((ApplyOutcome.Unconfirmed, null), (interrupted.Outcome, interrupted.NotifiedAt));
+        Assert.Empty(site.FormsOpened);
+        Assert.Contains(_jobs.Created, created => created.Type == typeof(TelegramJobs));
     }
 }

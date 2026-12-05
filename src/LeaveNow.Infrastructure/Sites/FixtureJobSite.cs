@@ -68,7 +68,8 @@ public sealed class FixtureJobSite(JobSource source, SiteFixture fixture, ILogge
             : Task.FromException<JobDetails>(new SiteProblemException(SiteProblem.PageFailed, $"Fixture {source} has no listing at {url}."));
     }
 
-    public Task<ApplyResult> ApplyAsync(JobPosting job, ResumeFile resume, AnswerResolver answers, bool dryRun, CancellationToken cancellationToken)
+    public async Task<ApplyResult> ApplyAsync(
+        JobPosting job, ResumeFile resume, AnswerResolver answers, bool dryRun, Func<CancellationToken, Task> beforeSubmit, CancellationToken cancellationToken)
     {
         var form = fixture.ApplyForm ?? throw new NotSupportedException($"Fixture {source} has no apply form.");
         FormsOpened.Add(job.Url);
@@ -83,7 +84,7 @@ public sealed class FixtureJobSite(JobSource source, SiteFixture fixture, ILogge
             switch (answers.Fill(step))
             {
                 case StepFill.Unknown unknown:
-                    return Task.FromResult<ApplyResult>(new ApplyResult.NeedsAnswers(unknown.Fields));
+                    return new ApplyResult.NeedsAnswers(unknown.Fields);
                 case StepFill.Ready ready:
                     filled.AddRange(ready.Fields);
                     break;
@@ -94,18 +95,19 @@ public sealed class FixtureJobSite(JobSource source, SiteFixture fixture, ILogge
         if (dryRun)
         {
             logger?.LogInformation("Fixture {Site} form for {Url} filled and left before Submit (dry run)", source, job.Url);
-            return Task.FromResult<ApplyResult>(new ApplyResult.StoppedBeforeSubmit(screenshot));
+            return new ApplyResult.StoppedBeforeSubmit(screenshot);
         }
 
+        await beforeSubmit(cancellationToken);
         Submitted.Add(job.Url);
         if (fixture.SubmitUnconfirmed)
         {
             logger?.LogInformation("Fixture {Site} form submitted for {Url} without a success page", source, job.Url);
-            return Task.FromResult<ApplyResult>(new ApplyResult.Unconfirmed(screenshot, "After Submit the page was still the review step."));
+            return new ApplyResult.Unconfirmed(screenshot, "After Submit the page was still the review step.");
         }
 
         logger?.LogInformation("Fixture {Site} form submitted for {Url}", source, job.Url);
-        return Task.FromResult<ApplyResult>(new ApplyResult.Submitted(screenshot));
+        return new ApplyResult.Submitted(screenshot);
     }
 
     public static IReadOnlyDictionary<JobSource, SiteFixture> LoadFile(string path) =>

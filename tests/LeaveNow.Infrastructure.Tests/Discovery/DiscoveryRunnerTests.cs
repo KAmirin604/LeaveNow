@@ -417,7 +417,8 @@ public sealed class DiscoveryRunnerTests : IDisposable
         public bool CanApply => false;
 
         public Task<LeaveNow.Core.Applying.ApplyResult> ApplyAsync(
-            JobPosting job, LeaveNow.Core.Applying.ResumeFile resume, LeaveNow.Core.Applying.AnswerResolver answers, bool dryRun, CancellationToken cancellationToken) =>
+            JobPosting job, LeaveNow.Core.Applying.ResumeFile resume, LeaveNow.Core.Applying.AnswerResolver answers, bool dryRun,
+            Func<CancellationToken, Task> beforeSubmit, CancellationToken cancellationToken) =>
             throw new NotSupportedException();
     }
 }
