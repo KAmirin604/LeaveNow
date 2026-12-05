@@ -41,6 +41,17 @@ public class AnswerResolverTests
         Assert.Equal("Hybrid", resolver.Resolve(Field("Preferred work arrangement", FieldKind.Radio, ["On-site", "Hybrid", "Remote"]))?.Value);
     }
 
+    [Fact]
+    public void The_profile_email_replaces_the_sites_preselected_one_when_it_is_an_option()
+    {
+        var resolver = Resolver();
+        string[] emails = ["work@example.com", "aisha@example.com"];
+
+        Assert.Equal("aisha@example.com", resolver.Resolve(Field("Email address", FieldKind.Select, emails, value: "work@example.com"))?.Value);
+        Assert.Equal("aisha@example.com", resolver.Resolve(Field("Email address", value: "work@example.com"))?.Value);
+        Assert.Equal("other@example.com", resolver.Resolve(Field("Email address", FieldKind.Select, ["other@example.com"], value: "other@example.com"))?.Value);
+    }
+
     [Theory]
     [InlineData("How long is your notice period (month) ?", "1")]
     [InlineData("Notice period in weeks", "4")]
@@ -82,8 +93,8 @@ public class AnswerResolverTests
     {
         var resolver = Resolver();
 
-        Assert.Equal("me@work.example", resolver.Resolve(Field("Email", value: "me@work.example"))?.Value);
-        Assert.Equal("aisha@example.com", resolver.Resolve(Field("Email", value: "  "))?.Value);
+        Assert.Equal("+60 11-111 1111", resolver.Resolve(Field("Mobile phone number", value: "+60 11-111 1111"))?.Value);
+        Assert.Equal("+60 12-345 6789", resolver.Resolve(Field("Mobile phone number", value: "  "))?.Value);
     }
 
     [Fact]
