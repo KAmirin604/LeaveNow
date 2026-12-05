@@ -23,6 +23,9 @@ public static partial class LinkedInApplyPages
 
     public const string ApplyButton = "[data-view-name='job-apply-button']";
     public const string Form = "[data-view-name='unified-apply']";
+
+    /// <summary>"Job search safety reminder", shown for some jobs before the Easy Apply dialog opens.</summary>
+    public const string SafetyTipsContinue = "[data-view-name='pre-apply-safety-tips-modal-continue-applying']";
     public const string CloseButton = "dialog button[data-dialog-dismiss]";
     public const string UploadButton = "[data-view-name='upload-document-unify']";
     /// <summary>The radiogroup of earlier uploads; the newest is chosen. Its <c>#easyApplyUploadedResumeRef</c> marker is an empty child.</summary>
