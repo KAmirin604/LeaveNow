@@ -34,7 +34,14 @@ public sealed class LinkedInApplyForm(IBrowserSession browser, IPage page) : IAp
         await apply.ClickAsync();
         try
         {
-            await page.Locator(LinkedInApplyPages.Form).First.WaitForAsync(new() { Timeout = DialogWaitMs });
+            var form = page.Locator(LinkedInApplyPages.Form).First;
+            var safetyTips = page.Locator(LinkedInApplyPages.SafetyTipsContinue).First;
+            await form.Or(safetyTips).First.WaitForAsync(new() { Timeout = DialogWaitMs });
+            if (await safetyTips.IsVisibleAsync())
+            {
+                await safetyTips.ClickAsync();
+                await form.WaitForAsync(new() { Timeout = DialogWaitMs });
+            }
         }
         catch (TimeoutException)
         {
