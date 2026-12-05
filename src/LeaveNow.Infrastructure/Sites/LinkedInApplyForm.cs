@@ -89,6 +89,8 @@ public sealed class LinkedInApplyForm(IBrowserSession browser, IPage page) : IAp
         if (button == FormButton.Submit)
         {
             await WaitForDialogToCloseAsync();
+            await WaitForConfirmationAsync();
+            return;
         }
 
         await page.WaitForTimeoutAsync(StepWaitMs);
@@ -126,6 +128,22 @@ public sealed class LinkedInApplyForm(IBrowserSession browser, IPage page) : IAp
         catch (TimeoutException)
         {
             // Still open: the read that follows decides, and anything but success is unconfirmed.
+        }
+    }
+
+    /// <summary>
+    /// Returns as soon as "Application submitted" shows, so the screenshot that follows catches it before LinkedIn
+    /// swaps it for a loading follow-up dialog.
+    /// </summary>
+    private async Task WaitForConfirmationAsync()
+    {
+        try
+        {
+            await page.GetByText("Application submitted", new() { Exact = true }).First.WaitForAsync(new() { Timeout = DialogWaitMs });
+        }
+        catch (TimeoutException)
+        {
+            // The read that follows decides, and anything but success is unconfirmed.
         }
     }
 }

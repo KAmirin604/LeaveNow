@@ -173,8 +173,8 @@ public static class ApplyFormRunner
         try
         {
             await form.PressAsync(FormButton.Submit, cancellationToken);
-            var after = await form.ReadAsync(cancellationToken);
             var shot = await form.ScreenshotAsync(cancellationToken);
+            var after = await form.ReadAsync(cancellationToken);
             return after.Kind == ApplyStepKind.Success
                 ? new ApplyResult.Submitted(shot ?? [])
                 : new ApplyResult.Unconfirmed(shot, $"After Submit the page was {Describe(after)}.");
