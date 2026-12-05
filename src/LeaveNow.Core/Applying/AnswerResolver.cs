@@ -62,7 +62,6 @@ public sealed class AnswerResolver(ApplicantFacts facts)
         ["linkedin profile url"] = c => c.LinkedInUrl,
     };
 
-    private static readonly string[] SalaryPhrases = ["expected salary", "expected monthly salary", "salary expectation"];
     private static readonly string[] WorkModePhrases = ["work mode", "work arrangement", "workplace type", "work location type"];
 
     private readonly HashSet<int> _usedBankEntries = [];
@@ -129,10 +128,14 @@ public sealed class AnswerResolver(ApplicantFacts facts)
             return null;
         }
 
+        if (field.Kind == FieldKind.MultiSelect)
+        {
+            return FitList(field, text);
+        }
+
         if (field.IsChoice)
         {
-            var wanted = QuestionNormalizer.Normalize(text);
-            return field.Choices.FirstOrDefault(option => QuestionNormalizer.Normalize(option) == wanted);
+            return FitOption(field.Choices, text) ?? FitRange(field.Choices, text);
         }
 
         if (field.Kind == FieldKind.Number)
@@ -146,6 +149,65 @@ public sealed class AnswerResolver(ApplicantFacts facts)
         return text;
     }
 
+    /// <summary>
+    /// The option spelled exactly as the answer wins (milestone 6b decision 6), so a stored "&gt;2 Months" doesn't
+    /// become "2 Months". Otherwise the one option with the same normalised text; two such options are ambiguous.
+    /// </summary>
+    private static string? FitOption(IReadOnlyList<string> options, string text)
+    {
+        var exact = options.FirstOrDefault(option => string.Equals(option.Trim(), text, StringComparison.OrdinalIgnoreCase));
+        if (exact is not null)
+        {
+            return exact;
+        }
+
+        var wanted = QuestionNormalizer.Normalize(text);
+        var same = options.Where(option => QuestionNormalizer.Normalize(option) == wanted).Take(2).ToList();
+        return same.Count == 1 ? same[0] : null;
+    }
+
+    /// <summary>
+    /// A number picks the one option whose range holds it, so 8000 is "RM 8K" and 4 is "3-5 years". When ranges
+    /// overlap, an option for exactly that number wins: 0 is "No experience" rather than "Less than 1 year".
+    /// </summary>
+    private static string? FitRange(IReadOnlyList<string> options, string text)
+    {
+        if (OptionRange.ParseAnswer(text) is not { } number)
+        {
+            return null;
+        }
+
+        var holding = options
+            .Select(option => (Option: option, Range: OptionRange.Parse(option)))
+            .Where(candidate => candidate.Range?.Contains(number) == true)
+            .ToList();
+        if (holding.Count > 1)
+        {
+            holding = holding.Where(candidate => candidate.Range!.Low == candidate.Range.High).ToList();
+        }
+
+        return holding.Count == 1 ? holding[0].Option : null;
+    }
+
+    /// <summary>
+    /// Every listed option, in the field's order. The answer may separate them with semicolons or new lines, as stored,
+    /// or with commas when typed; one part that isn't an option makes the whole answer not fit.
+    /// </summary>
+    private static string? FitList(FormField field, string text)
+    {
+        foreach (var separators in (char[][])[[';', '\n'], [',']])
+        {
+            var parts = text.Split(separators, StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+            var picked = parts.Select(part => FitOption(field.Options, part)).ToList();
+            if (parts.Length > 0 && picked.All(option => option is not null))
+            {
+                return string.Join(FormField.ListSeparator, field.Options.Where(picked.Contains));
+            }
+        }
+
+        return null;
+    }
+
     private string? FromProfileOrPreferences(FormField field, string question)
     {
         if (ContactByLabel.TryGetValue(question, out var read))
@@ -153,7 +215,7 @@ public sealed class AnswerResolver(ApplicantFacts facts)
             return read(facts.Profile.Contact);
         }
 
-        if (SalaryPhrases.Any(question.Contains))
+        if (IsExpectedSalary(question))
         {
             return facts.Preferences.ExpectedMonthlySalary?.ToString(CultureInfo.InvariantCulture);
         }
@@ -170,6 +232,13 @@ public sealed class AnswerResolver(ApplicantFacts facts)
 
         return null;
     }
+
+    /// <summary>
+    /// "Expected salary", "What's your expected monthly basic salary?", "Salary expectation". A current salary is not
+    /// the expected one, so it comes from the answer bank or is asked.
+    /// </summary>
+    private static bool IsExpectedSalary(string question) =>
+        question.Contains("salary") && (question.Contains("expected") || question.Contains("expectation"));
 
     private bool AllowedWorkMode(string option)
     {
