@@ -63,6 +63,8 @@ public sealed class AnswerResolver(ApplicantFacts facts)
         ["linkedin profile url"] = c => c.LinkedInUrl,
     };
 
+    private static readonly HashSet<string> EmailLabels = ["email", "email address", "e mail", "e mail address"];
+
     private static readonly string[] WorkModePhrases = ["work mode", "work arrangement", "workplace type", "work location type"];
 
     private readonly HashSet<int> _usedBankEntries = [];
@@ -77,12 +79,19 @@ public sealed class AnswerResolver(ApplicantFacts facts)
             return new FieldAnswer(facts.ResumePdfPath);
         }
 
+        // The profile's email wins over the one the site pre-filled, such as LinkedIn's account email. Other pre-filled
+        // contact details stay: LinkedIn's phone number, say, pairs with its own country code field.
+        var question = QuestionNormalizer.Normalize(field.Label);
+        if (EmailLabels.Contains(question) && Fit(field, facts.Profile.Contact.Email) is { } email)
+        {
+            return new FieldAnswer(email);
+        }
+
         if (!string.IsNullOrWhiteSpace(field.Value))
         {
             return new FieldAnswer(field.Value);
         }
 
-        var question = QuestionNormalizer.Normalize(field.Label);
         if (FromProfileOrPreferences(field, question) is { } known && Fit(field, known) is { } fitted)
         {
             return new FieldAnswer(fitted);
