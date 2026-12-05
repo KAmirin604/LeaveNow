@@ -18,7 +18,7 @@ using Npgsql;
 namespace LeaveNow.Infrastructure.Applying;
 
 /// <summary>
-/// The apply tick (design §4 step 6, milestone 6 decisions 2 to 6). Every minute, on the browser worker, it restarts
+/// The apply tick (design Â§4 step 6, milestone 6 decisions 2 to 6). Every minute, on the browser worker, it restarts
 /// any form a crash interrupted, hands external jobs to the user, and lets <see cref="ApplyScheduler"/> pick at most one
 /// job whose form to open. Each attempt is saved before the form opens and again when it ends, and its result reaches
 /// Telegram through the flush.
@@ -94,7 +94,7 @@ public sealed class ApplyJobs(
     }
 
     /// <summary>
-    /// Only this tick drives forms, one at a time, so an unfinished attempt was cut off (design §7): it starts again
+    /// Only this tick drives forms, one at a time, so an unfinished attempt was cut off (design Â§7): it starts again
     /// from the beginning, unless Submit may have been pressed. That one is unconfirmed and goes to the user, never
     /// retried (milestone 6b decision 4). Returns whether there is a result for Telegram.
     /// </summary>
@@ -218,6 +218,14 @@ public sealed class ApplyJobs(
             state.RecordSuccess();
             await RecordAsync(job, attempt, result, cancellationToken);
         }
+        catch (Exception exception) when (exception is not OperationCanceledException && attempt.SubmitPressedAt is not null)
+        {
+            // The form may already be with the employer, so a retry could apply twice: the user checks instead.
+            var failedAt = clock.GetUtcNow();
+            job.MoveTo(JobStatus.NeedsManual);
+            attempt.Finish(ApplyOutcome.Unconfirmed, failedAt, $"Error after Submit was pressed: {exception.Message}", failedAt + ApplyScheduler.NextGap(Rules, random));
+            logger.LogWarning(exception, "Applying to job {JobId} failed after Submit was pressed", job.Id);
+        }
         catch (Exception exception) when (exception is not OperationCanceledException)
         {
             await RecordFailureAsync(job, attempt, state, site, exception, cancellationToken);
@@ -272,7 +280,7 @@ public sealed class ApplyJobs(
         }
     }
 
-    /// <summary>Like a failed page during discovery (design §7): the site's failure count rises and may pause it.</summary>
+    /// <summary>Like a failed page during discovery (design Â§7): the site's failure count rises and may pause it.</summary>
     private async Task RecordFailureAsync(
         JobPosting job, ApplicationAttempt attempt, SiteState state, IJobSite site, Exception exception, CancellationToken cancellationToken)
     {
