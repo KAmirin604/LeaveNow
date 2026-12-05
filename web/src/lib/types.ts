@@ -161,7 +161,7 @@ export type TelegramSetup = 'NotSetUp' | 'WaitingForStart' | 'Connected'
 
 export type TelegramStatus = { setup: TelegramSetup; botName: string | null }
 
-export type ApplyOutcome = 'Applied' | 'Failed' | 'NeedsManual' | 'NeedsAnswer' | 'DryRun' | 'Cancelled'
+export type ApplyOutcome = 'Applied' | 'Failed' | 'NeedsManual' | 'NeedsAnswer' | 'DryRun' | 'Unconfirmed' | 'Cancelled'
 
 export type AttemptItem = {
   id: number

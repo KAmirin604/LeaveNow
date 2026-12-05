@@ -6,15 +6,17 @@ using LeaveNow.Infrastructure.Browser;
 
 namespace LeaveNow.Infrastructure.Sites;
 
-/// <summary>LinkedIn read through LeaveNow's Chrome window; <see cref="LinkedInPages"/> does the reading.</summary>
+/// <summary>LinkedIn read and applied to through LeaveNow's Chrome window; <see cref="LinkedInPages"/> and <see cref="LinkedInApplyPages"/> do the reading.</summary>
 public sealed class LinkedInSite(IBrowserSession browser, TimeProvider clock) : IJobSite
 {
     public JobSource Source => JobSource.LinkedIn;
 
-    public bool CanApply => false;
+    public bool CanApply => true;
 
-    public Task<ApplyResult> ApplyAsync(JobPosting job, string resumePdf, AnswerResolver answers, bool dryRun, CancellationToken cancellationToken) =>
-        throw new NotSupportedException("LinkedIn's Easy Apply form filler comes in milestone 6b.");
+    public async Task<ApplyResult> ApplyAsync(JobPosting job, ResumeFile resume, AnswerResolver answers, bool dryRun, CancellationToken cancellationToken) =>
+        await LinkedInApplyForm.OpenAsync(browser, job, cancellationToken) is { } form
+            ? await ApplyFormRunner.RunAsync(form, answers, resume, dryRun, cancellationToken)
+            : new ApplyResult.OffSite();
 
     public async Task<SearchPage> SearchAsync(SavedSearch search, int pageNumber, CancellationToken cancellationToken)
     {

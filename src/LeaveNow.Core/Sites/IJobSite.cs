@@ -13,7 +13,7 @@ public interface IJobSite
 {
     JobSource Source { get; }
 
-    /// <summary>Whether <see cref="ApplyAsync"/> can fill this site's forms. LinkedIn and JobStreet can't until milestone 6b.</summary>
+    /// <summary>Whether <see cref="ApplyAsync"/> can fill this site's forms.</summary>
     bool CanApply { get; }
 
     /// <summary>Reads one page of results for the saved search. <paramref name="pageNumber"/> starts at 1.</summary>
@@ -24,8 +24,8 @@ public interface IJobSite
 
     /// <summary>
     /// Opens the job's apply form and fills every step from <paramref name="answers"/>, uploading
-    /// <paramref name="resumePdf"/>. Never submits a form with an unanswered required field, and stops before Submit
+    /// <paramref name="resume"/>. Never submits a form with an unanswered required field, and stops before Submit
     /// when <paramref name="dryRun"/> is true (design §8).
     /// </summary>
-    Task<ApplyResult> ApplyAsync(JobPosting job, string resumePdf, AnswerResolver answers, bool dryRun, CancellationToken cancellationToken);
+    Task<ApplyResult> ApplyAsync(JobPosting job, ResumeFile resume, AnswerResolver answers, bool dryRun, CancellationToken cancellationToken);
 }
