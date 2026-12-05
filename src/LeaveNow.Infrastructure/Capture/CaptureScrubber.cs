@@ -11,7 +11,7 @@ public sealed record ScrubResult(string Html, IReadOnlyList<string> Leftovers);
 
 /// <summary>
 /// Removes personal data from a captured page before it can become a test fixture: executable scripts (they carry
-/// the logged-in user's state), hidden form tokens, LinkedIn member IDs, profile links and photos, signed links to
+/// the logged-in user's state), hidden form tokens, LinkedIn member IDs, profile links, LinkedIn-hosted images, signed links to
 /// the user's resume files, text the sites themselves mark as private, typed cover letters, salaries shown back on a
 /// review page, every email address, and the name, email, phone, employers and schools from the profile, also when a
 /// file name joins them with underscores or dots. It then decodes HTML, URL and JSON escapes and searches again, and
@@ -107,7 +107,7 @@ public static partial class CaptureScrubber
         text = LinkedInMemberUrn().Replace(text, $"${{prefix}}{Placeholder}");
         text = LinkedInMemberId().Replace(text, Placeholder);
         text = LinkedInProfileLink().Replace(text, $"linkedin.com/in/{Placeholder}");
-        text = LinkedInPhoto().Replace(text, Placeholder);
+        text = LinkedInImage().Replace(text, Placeholder);
         text = ResumeLink().Replace(text, $"${{key}}{Placeholder}");
         text = EmailAddress().Replace(text, Placeholder);
         foreach (var term in terms)
@@ -207,8 +207,12 @@ public static partial class CaptureScrubber
     [GeneratedRegex(@"linkedin\.com/in/[^/""'?#\s<>]+", RegexOptions.IgnoreCase)]
     private static partial Regex LinkedInProfileLink();
 
-    [GeneratedRegex(@"https?://media\.licdn\.com/dms/image/[^""'\s<>]*profile-(?:display|framed)photo[^""'\s<>]*", RegexOptions.IgnoreCase)]
-    private static partial Regex LinkedInPhoto();
+    /// <summary>
+    /// Every image LinkedIn hosts. Profile photos are the user's, and the logos on profile and review cards name the
+    /// user's employers and schools as one joined word in the file name, which the phrase terms can't match.
+    /// </summary>
+    [GeneratedRegex(@"https?://media\.licdn\.com/dms/image/[^""'\s<>]*", RegexOptions.IgnoreCase)]
+    private static partial Regex LinkedInImage();
 
     /// <summary>LinkedIn's signed /ambry/ links open the user's uploaded resume files.</summary>
     [GeneratedRegex(@"(?<key>x-li-ambry-ep=)[^""'&\s<>]+", RegexOptions.IgnoreCase)]

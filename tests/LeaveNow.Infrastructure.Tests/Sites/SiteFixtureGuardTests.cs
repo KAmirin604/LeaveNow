@@ -46,7 +46,8 @@ public partial class SiteFixtureGuardTests
     [InlineData("<span data-hj-suppress=\"true\"><span>+[removed]</span></span>", "masked text")]
     [InlineData("<div><p>Current Salary</p><p>5000</p></div>", "salary")]
     [InlineData("<textarea aria-label=\"Write a cover letter\">Dear hiring team</textarea>", "typed text")]
-    [InlineData("<img src=\"https://media.licdn.com/dms/image/v2/D56/profile-displayphoto-scale_100_100/B56/0/1\">", "photo")]
+    [InlineData("<img src=\"https://media.licdn.com/dms/image/v2/D56/profile-displayphoto-scale_100_100/B56/0/1\">", "linkedin image")]
+    [InlineData("<img src=\"https://media.licdn.com/dms/image/v2/C56/company-logo_100_100/company-logo_100_100/0/1/universiticontoh_logo?e=2\">", "linkedin image")]
     public void The_guard_catches_personal_data_and_live_script(string html, string leak)
     {
         Assert.Equal([leak], Leaks(html));
@@ -82,7 +83,7 @@ public partial class SiteFixtureGuardTests
             ("masked text", MaskedText().IsMatch(html)),
             ("salary", SalaryValue().IsMatch(html)),
             ("typed text", TypedText().IsMatch(html)),
-            ("photo", ProfilePhoto().IsMatch(html)),
+            ("linkedin image", LinkedInImage().IsMatch(html)),
         };
         return checks.Where(check => check.Found).Select(check => check.Leak).ToList();
     }
@@ -132,6 +133,7 @@ public partial class SiteFixtureGuardTests
     [GeneratedRegex(@"<textarea\b[^>]*>(?!</textarea)", RegexOptions.IgnoreCase)]
     private static partial Regex TypedText();
 
-    [GeneratedRegex(@"profile-(?:display|framed)photo", RegexOptions.IgnoreCase)]
-    private static partial Regex ProfilePhoto();
+    /// <summary>Profile photos, and logos whose file names spell out the user's employers and schools.</summary>
+    [GeneratedRegex(@"media\.licdn\.com/dms/image/", RegexOptions.IgnoreCase)]
+    private static partial Regex LinkedInImage();
 }

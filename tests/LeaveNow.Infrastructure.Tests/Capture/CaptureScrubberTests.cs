@@ -91,6 +91,7 @@ public class CaptureScrubberTests
             <textarea aria-label="Write a cover letter">Dear hiring team, I am Aisha.</textarea>
             <a href="/messaging/compose/?profileUrn=urn%3Ali%3Afsd_profile%3AACoAAB12345xyz">message</a>
             <img src="https://media.licdn.com/dms/image/v2/D56/profile-displayphoto-scale_100_100/B56/0/1?e=1&amp;t=abc">
+            <img alt="" src="https://media.licdn.com/dms/image/v2/C56/company-logo_100_100/company-logo_100_100/0/1/universiticontoh_logo?e=2&amp;v=beta">
             <span>Mar 2024 - Present (2 years 10 months)</span><p>Dates</p><div><p>3</p><p>/</p><p>2024</p></div>
             <h1>Backend Developer</h1>
             """;
@@ -108,6 +109,8 @@ public class CaptureScrubberTests
         Assert.Contains("""<textarea aria-label="Write a cover letter"></textarea>""", result.Html);
         Assert.Contains("profileUrn=urn%3Ali%3Afsd_profile%3A[removed]\"", result.Html);
         Assert.Contains("""<img src="[removed]">""", result.Html);
+        Assert.Contains("""<img alt="" src="[removed]">""", result.Html);
+        Assert.DoesNotContain("universiticontoh", result.Html);
         Assert.Contains("<span>[removed]</span>", result.Html);
         Assert.Contains("<div><p>[removed]</p></div>", result.Html);
         Assert.Contains("Backend Developer", result.Html);
