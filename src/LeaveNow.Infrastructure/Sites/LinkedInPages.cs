@@ -139,7 +139,7 @@ public static partial class LinkedInPages
             : ApplyType.Unknown;
     }
 
-    private static void ThrowIfBlocked(IDocument document, Uri url)
+    internal static void ThrowIfBlocked(IDocument document, Uri url)
     {
         var path = url.AbsolutePath;
         if (path.StartsWith("/checkpoint/challenge", StringComparison.OrdinalIgnoreCase) || SitePages.LooksLikeCaptcha(document))
