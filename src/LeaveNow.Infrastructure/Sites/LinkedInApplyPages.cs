@@ -187,9 +187,17 @@ public static partial class LinkedInApplyPages
             .Select(HtmlText.Line)
             .ToList();
 
-    /// <summary>The review's resume card names the file just before its preview link.</summary>
+    /// <summary>
+    /// The review's resume card names the file just before its preview link; some cards have no preview link, and then
+    /// the name is the paragraph holding a document file name.
+    /// </summary>
     private static string? ReviewedResume(IElement column) =>
-        column.QuerySelector("[data-view-name='preview-document']")?.PreviousElementSibling is { } name ? HtmlText.Line(name) : null;
+        column.QuerySelector("[data-view-name='preview-document']")?.PreviousElementSibling is { } name
+            ? HtmlText.Line(name)
+            : column.QuerySelectorAll("p").Select(HtmlText.Line).FirstOrDefault(text => DocumentName().IsMatch(text));
+
+    [GeneratedRegex(@"^\S.*\.(pdf|docx?)$", RegexOptions.IgnoreCase)]
+    private static partial Regex DocumentName();
 
     /// <summary>
     /// Not yet seen on LinkedIn: a refused step is assumed to mark a field <c>aria-invalid</c> or fill an
