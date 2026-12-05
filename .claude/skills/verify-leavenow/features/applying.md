@@ -1,6 +1,6 @@
 # Applying
 
-After a job is Tailored and its cancel window has passed, LeaveNow applies to it on the browser worker, filling the form from the Profile, the Preferences, the answer bank and the tailored PDF (milestone 6a). A required field nobody knows stops the run and becomes an open question, asked on Telegram and shown in Settings. Each site starts as dry run only: the form is filled and a screenshot taken, but Submit is never clicked, until the user turns dry run off. Sources: `src/LeaveNow.Core/Applying/`, `src/LeaveNow.Infrastructure/Applying/`, `src/LeaveNow.Api/Endpoints/ApplyingEndpoints.cs`, `src/LeaveNow.Api/Endpoints/SiteEndpoints.cs`, `web/src/pages/settings/`, `web/src/pages/JobsPage.tsx`.
+After a job is Tailored and its cancel window has passed, LeaveNow applies to it on the browser worker, filling the form from the Profile, the Preferences, the answer bank and the tailored PDF (milestones 6a and 6b). A required field nobody knows stops the run and becomes an open question, asked on Telegram and shown in Settings. Each site starts as dry run only: the form is filled and a screenshot taken, but Submit is never clicked, until the user turns dry run off. Sources: `src/LeaveNow.Core/Applying/`, `src/LeaveNow.Infrastructure/Applying/`, `src/LeaveNow.Api/Endpoints/ApplyingEndpoints.cs`, `src/LeaveNow.Api/Endpoints/SiteEndpoints.cs`, `web/src/pages/settings/`, `web/src/pages/JobsPage.tsx`.
 
 ## Sub-features
 
@@ -9,7 +9,7 @@ After a job is Tailored and its cancel window has passed, LeaveNow applies to it
 - **Open questions:** Settings, Answer bank, **Open questions** lists them with the job. Answering (`POST /api/questions/{id}/answer`) saves the answer to the bank with source Settings, closes every open question that asks the same thing, and queues the tick. An answered question gets 409; an answer that doesn't fit the field gets 400.
 - **Dry run:** Settings, Job sites, **Dry run only: fill forms but stop before Submit** (`PUT /api/sites/{site}/dry-run`). Each site shows its latest 3 dry-run screenshots. A job gets one dry run while the site is dry run only.
 - **Attempts:** the Jobs page **Why?** lists every attempt under **Applications** with its outcome and a **Screenshot** link (`GET /api/attempts/{id}/screenshot`). Statuses Applying, Applied and Needs manual have filters.
-- **Sites:** only the fixture site can apply in 6a. LinkedIn and JobStreet report they cannot, so their quick-apply jobs stay Tailored.
+- **Sites:** LinkedIn (Easy Apply) and JobStreet fill their real forms through `ApplyFormRunner` (milestone 6b): parsers in `LinkedInApplyPages` and `JobStreetApplyPages`, browser adapters in `LinkedInApplyForm` and `JobStreetApplyForm`. The tailored PDF is uploaded as `First_Last_Resume.pdf`. A Submit whose success page never shows ends **Unconfirmed** ("Submitted, not confirmed: check the site"), the job turns Needs manual and it is never submitted again. Journeys never reach these: a verification run loads the fixture sites instead, so these paths are proven by the parser and runner tests on the captured fixtures.
 
 ## How to get to it (user POV)
 

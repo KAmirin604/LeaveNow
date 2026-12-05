@@ -190,7 +190,7 @@ public sealed class ApplyJobs(
         var answers = new AnswerResolver(new ApplicantFacts(profile, preferences, bank, resume.PdfPath));
         try
         {
-            var result = await site.ApplyAsync(job, resume.PdfPath, answers, attempt.DryRun, cancellationToken);
+            var result = await site.ApplyAsync(job, ResumeFile.For(resume.PdfPath, profile.Contact.FullName), answers, attempt.DryRun, cancellationToken);
             state.RecordSuccess();
             await RecordAsync(job, attempt, result, cancellationToken);
         }
@@ -222,6 +222,15 @@ public sealed class ApplyJobs(
                 await SaveScreenshotAsync(attempt, stopped.Screenshot, cancellationToken);
                 job.MoveTo(JobStatus.Tailored);
                 attempt.Finish(ApplyOutcome.DryRun, now, nextApplyAt: next);
+                break;
+            case ApplyResult.Unconfirmed unconfirmed:
+                if (unconfirmed.Screenshot is { } shot)
+                {
+                    await SaveScreenshotAsync(attempt, shot, cancellationToken);
+                }
+
+                job.MoveTo(JobStatus.NeedsManual);
+                attempt.Finish(ApplyOutcome.Unconfirmed, now, unconfirmed.Reason, next);
                 break;
             case ApplyResult.NeedsAnswers needs:
                 foreach (var field in needs.Fields)

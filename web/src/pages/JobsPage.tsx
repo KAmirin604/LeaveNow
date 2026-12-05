@@ -279,6 +279,7 @@ const outcomeLabel: Record<ApplyOutcome, string> = {
   NeedsManual: 'Sent to you to apply yourself',
   NeedsAnswer: 'Stopped at a question',
   DryRun: 'Dry run: filled, not sent',
+  Unconfirmed: 'Submitted, not confirmed: check the site',
   Cancelled: 'Interrupted',
 }
 

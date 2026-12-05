@@ -69,8 +69,8 @@ public sealed class ApplyJobsTests : IDisposable
         }
     }
 
-    private FixtureJobSite Site(SiteProblem? problem = null) =>
-        new(JobSource.LinkedIn, new SiteFixture { ApplyForm = Form, ApplyProblem = problem });
+    private FixtureJobSite Site(SiteProblem? problem = null, bool unconfirmed = false) =>
+        new(JobSource.LinkedIn, new SiteFixture { ApplyForm = Form, ApplyProblem = problem, SubmitUnconfirmed = unconfirmed });
 
     private async Task<int> AddTailoredJobAsync(ApplyType applyType = ApplyType.InSite, bool dryRunOnly = true, bool bankKnowsAll = true)
     {
@@ -217,6 +217,26 @@ public sealed class ApplyJobsTests : IDisposable
         Assert.Equal(JobStatus.Applied, job.Status);
         Assert.Equal([ApplyOutcome.NeedsAnswer, ApplyOutcome.Applied], attempts.Select(a => a.Outcome!.Value));
         Assert.Single(site.Submitted);
+    }
+
+    [Fact]
+    public async Task An_unconfirmed_submit_sends_the_job_to_the_user_and_is_never_tried_again()
+    {
+        var jobId = await AddTailoredJobAsync(dryRunOnly: false);
+        var site = Site(unconfirmed: true);
+
+        await TickAsync(site);
+        _clock.Advance(TimeSpan.FromMinutes(30));
+        await TickAsync(site);
+
+        var (job, attempts, _) = await LoadAsync(jobId);
+        Assert.Equal(JobStatus.NeedsManual, job.Status);
+        var attempt = Assert.Single(attempts);
+        Assert.Equal((ApplyOutcome.Unconfirmed, "After Submit the page was still the review step."), (attempt.Outcome, attempt.Error));
+        Assert.True(File.Exists(attempt.ScreenshotPath));
+        Assert.True(attempt.CountsTowardCap);
+        Assert.Single(site.FormsOpened);
+        Assert.Contains(_jobs.Created, created => created.Type == typeof(TelegramJobs));
     }
 
     [Fact]

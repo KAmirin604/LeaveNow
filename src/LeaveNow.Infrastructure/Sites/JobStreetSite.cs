@@ -6,15 +6,15 @@ using LeaveNow.Infrastructure.Browser;
 
 namespace LeaveNow.Infrastructure.Sites;
 
-/// <summary>JobStreet Malaysia read through LeaveNow's Chrome window; <see cref="JobStreetPages"/> does the reading.</summary>
+/// <summary>JobStreet Malaysia read and applied to through LeaveNow's Chrome window; <see cref="JobStreetPages"/> and <see cref="JobStreetApplyPages"/> do the reading.</summary>
 public sealed class JobStreetSite(IBrowserSession browser, TimeProvider clock) : IJobSite
 {
     public JobSource Source => JobSource.JobStreet;
 
-    public bool CanApply => false;
+    public bool CanApply => true;
 
-    public Task<ApplyResult> ApplyAsync(JobPosting job, string resumePdf, AnswerResolver answers, bool dryRun, CancellationToken cancellationToken) =>
-        throw new NotSupportedException("JobStreet's apply form filler comes in milestone 6b.");
+    public async Task<ApplyResult> ApplyAsync(JobPosting job, ResumeFile resume, AnswerResolver answers, bool dryRun, CancellationToken cancellationToken) =>
+        await ApplyFormRunner.RunAsync(await JobStreetApplyForm.OpenAsync(browser, job, cancellationToken), answers, resume, dryRun, cancellationToken);
 
     public async Task<SearchPage> SearchAsync(SavedSearch search, int pageNumber, CancellationToken cancellationToken)
     {

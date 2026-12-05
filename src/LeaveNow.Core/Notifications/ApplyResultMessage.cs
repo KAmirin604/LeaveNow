@@ -28,7 +28,7 @@ public sealed record ApplyResultMessage(
     public CallbackData? Button => (Outcome, Status) switch
     {
         (ApplyOutcome.Failed, JobStatus.Failed) => new CallbackData(JobChoice.Retry, JobId),
-        (ApplyOutcome.NeedsManual, JobStatus.NeedsManual) => new CallbackData(JobChoice.Applied, JobId),
+        (ApplyOutcome.NeedsManual or ApplyOutcome.Unconfirmed, JobStatus.NeedsManual) => new CallbackData(JobChoice.Applied, JobId),
         _ => null,
     };
 
@@ -58,6 +58,13 @@ public sealed record ApplyResultMessage(
             case ApplyOutcome.NeedsManual:
                 text.Append(outcome is null ? "\n\nThis job applies on another website. Apply there with the attached resume, then tap I applied." : "");
                 break;
+            case ApplyOutcome.Unconfirmed:
+                text.Append("\n\nLeaveNow pressed Submit but couldn't see the application go through: ")
+                    .Append(MessageHtml.Escape(MessageHtml.Cut(Error ?? "unknown", ErrorLength)));
+                text.Append(outcome is null
+                    ? $"\n\nIt won't be submitted again. Check {MessageHtml.Escape(SiteName)}: if the job shows as applied, tap I applied; if not, apply there yourself."
+                    : "");
+                break;
         }
 
         return text.ToString();
@@ -69,6 +76,7 @@ public sealed record ApplyResultMessage(
         ApplyOutcome.Failed => "Couldn't apply: ",
         ApplyOutcome.DryRun => "Dry run done: ",
         ApplyOutcome.NeedsManual => "Apply yourself: ",
+        ApplyOutcome.Unconfirmed => "Check this application: ",
         _ => "",
     };
 
