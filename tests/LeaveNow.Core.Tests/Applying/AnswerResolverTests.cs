@@ -41,6 +41,15 @@ public class AnswerResolverTests
         Assert.Equal("Hybrid", resolver.Resolve(Field("Preferred work arrangement", FieldKind.Radio, ["On-site", "Hybrid", "Remote"]))?.Value);
     }
 
+    [Theory]
+    [InlineData("How long is your notice period (month) ?", "1")]
+    [InlineData("Notice period in weeks", "4")]
+    [InlineData("What is your notice period (days)?", "30")]
+    public void A_notice_period_asked_in_a_unit_is_a_bare_number_in_that_unit(string label, string expected)
+    {
+        Assert.Equal(expected, Resolver().Resolve(Field(label))?.Value);
+    }
+
     [Fact]
     public void The_resume_upload_is_the_tailored_pdf()
     {
