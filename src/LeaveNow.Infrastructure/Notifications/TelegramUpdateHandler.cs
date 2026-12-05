@@ -99,7 +99,12 @@ public sealed class TelegramUpdateHandler(
 
         if (await QuestionAnswers.AnswerAsync(db, question, text, AnswerSource.Telegram, clock.GetUtcNow(), cancellationToken) is not { } answer)
         {
-            await ReplyAsync(chatId, $"That isn't one of the options. Tap one of: {string.Join(", ", question.Options)}", cancellationToken);
+            await ReplyAsync(
+                chatId,
+                question.Kind == FieldKind.MultiSelect
+                    ? $"Each line must be one of the options: {string.Join("; ", question.Options)}"
+                    : $"That isn't one of the options. Tap one of: {string.Join(", ", question.Options)}",
+                cancellationToken);
             return;
         }
 

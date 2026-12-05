@@ -182,7 +182,7 @@ export type DryRunShot = {
   screenshotUrl: string
 }
 
-export type FieldKind = 'Text' | 'Number' | 'LongText' | 'Select' | 'Radio' | 'Checkbox' | 'File'
+export type FieldKind = 'Text' | 'Number' | 'LongText' | 'Select' | 'Radio' | 'Checkbox' | 'MultiSelect' | 'File'
 
 export type QuestionItem = {
   id: number

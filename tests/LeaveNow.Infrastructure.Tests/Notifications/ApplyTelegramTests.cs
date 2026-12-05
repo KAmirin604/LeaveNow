@@ -214,6 +214,28 @@ public sealed class ApplyTelegramTests : IDisposable
     }
 
     [Fact]
+    public async Task A_multi_select_question_lists_its_options_and_a_reply_naming_several_answers_it()
+    {
+        var job = await AddJobAsync(JobStatus.Tailored);
+        var question = await AskAsync(job.Id, FieldKind.MultiSelect, "MySQL", "PostgreSQL", "Oracle");
+        await FlushAsync();
+        var sent = Assert.Single(_telegram.Sent);
+        Assert.Null(sent.ReplyMarkup);
+        Assert.Contains("- PostgreSQL", sent.Text);
+        var messageId = (await QuestionAndBankAsync(question.Id)).Question.TelegramMessageId!.Value;
+
+        await HandleAsync(Reply("Oracle\nSQLite", messageId));
+        Assert.True((await QuestionAndBankAsync(question.Id)).Question.IsOpen);
+        Assert.Contains("Each line must be one of the options", _telegram.Sent[^1].Text);
+
+        await HandleAsync(Reply("oracle\nMySQL", messageId));
+
+        var (answered, bank) = await QuestionAndBankAsync(question.Id);
+        Assert.Equal("MySQL; Oracle", answered.Answer);
+        Assert.Equal("MySQL; Oracle", Assert.Single(bank).Answer);
+    }
+
+    [Fact]
     public async Task Retry_on_a_failed_application_queues_it_again_and_i_applied_marks_it_applied_once()
     {
         var failed = await AddJobAsync(JobStatus.Failed);

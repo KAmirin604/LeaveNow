@@ -78,7 +78,13 @@ public static class ApplyingEndpoints
         {
             return Results.ValidationProblem(new ValidationErrors
             {
-                { "answer", question.IsChoice ? $"Pick one of: {string.Join(", ", question.Options)}." : question.Kind == FieldKind.Number ? "Enter a number." : "Enter the answer." },
+                {
+                    "answer",
+                    question.Kind == FieldKind.MultiSelect ? $"Pick one or more of: {string.Join(", ", question.Options)}."
+                    : question.IsChoice ? $"Pick one of: {string.Join(", ", question.Options)}."
+                    : question.Kind == FieldKind.Number ? "Enter a number."
+                    : "Enter the answer."
+                },
             });
         }
 

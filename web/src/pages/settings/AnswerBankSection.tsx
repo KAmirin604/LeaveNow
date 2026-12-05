@@ -5,6 +5,9 @@ import { card, dangerLink, inputClass, primaryButton, secondaryButton } from '@/
 import { answerQuestion, createAnswer, deleteAnswer, getAnswers, getQuestions, updateAnswer } from '@/lib/endpoints'
 import type { AnswerBankEntry, QuestionItem } from '@/lib/types'
 
+// Matches FormField.ListSeparator: how the answer bank stores the ticked options of a multi-select question.
+const listSeparator = '; '
+
 export function AnswerBankSection() {
   const queryClient = useQueryClient()
   const answers = useQuery({ queryKey: ['answers'], queryFn: getAnswers })
@@ -89,7 +92,21 @@ function OpenQuestionRow({ question, onAnswered }: { question: QuestionItem; onA
           save.mutate()
         }}
       >
-        {question.options.length > 0 ? (
+        {question.kind === 'MultiSelect' ? (
+          <select
+            multiple
+            aria-label={label}
+            value={answer === '' ? [] : answer.split(listSeparator)}
+            onChange={(e) => setAnswer(Array.from(e.target.selectedOptions, (option) => option.value).join(listSeparator))}
+            className={inputClass}
+          >
+            {question.options.map((option) => (
+              <option key={option} value={option}>
+                {option}
+              </option>
+            ))}
+          </select>
+        ) : question.options.length > 0 ? (
           <select aria-label={label} value={answer} onChange={(e) => setAnswer(e.target.value)} className={inputClass}>
             <option value="">Choose…</option>
             {question.options.map((option) => (
