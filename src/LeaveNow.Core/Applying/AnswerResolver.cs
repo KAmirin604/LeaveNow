@@ -6,11 +6,16 @@ using LeaveNow.Core.Settings;
 namespace LeaveNow.Core.Applying;
 
 /// <summary>Everything a form may be filled from (milestone 6 decision 1).</summary>
+/// <param name="JobLocation">The job's location as the site lists it; it decides which currency a salary is given in.</param>
 public sealed record ApplicantFacts(
     ProfileData Profile,
     JobPreferences Preferences,
     IReadOnlyList<AnswerBankEntry> AnswerBank,
-    string ResumePdfPath);
+    string ResumePdfPath,
+    string? JobLocation = null)
+{
+    public bool JobInSingapore => JobLocation?.Contains("Singapore", StringComparison.OrdinalIgnoreCase) == true;
+}
 
 /// <param name="AnswerBankEntryId">The answer bank entry it came from, so its last use can be recorded.</param>
 public sealed record FieldAnswer(string Value, int? AnswerBankEntryId = null);
@@ -87,7 +92,15 @@ public sealed class AnswerResolver(ApplicantFacts facts)
             return new FieldAnswer(email);
         }
 
-        if (!string.IsNullOrWhiteSpace(field.Value))
+        // A Singapore employer reads the figure as SGD, so neither the MYR one nor one the site kept from a Malaysian
+        // application goes in: the SGD setting does, else a saved answer, else the question is asked.
+        var sgdSalary = facts.JobInSingapore && IsExpectedSalary(question);
+        if (sgdSalary && facts.Preferences.ExpectedMonthlySalarySgd?.ToString(CultureInfo.InvariantCulture) is { } sgd && Fit(field, sgd) is { } fittedSgd)
+        {
+            return new FieldAnswer(fittedSgd);
+        }
+
+        if (!sgdSalary && !string.IsNullOrWhiteSpace(field.Value))
         {
             return new FieldAnswer(field.Value);
         }
@@ -227,7 +240,7 @@ public sealed class AnswerResolver(ApplicantFacts facts)
 
         if (IsExpectedSalary(question))
         {
-            return facts.Preferences.ExpectedMonthlySalary?.ToString(CultureInfo.InvariantCulture);
+            return facts.JobInSingapore ? null : facts.Preferences.ExpectedMonthlySalary?.ToString(CultureInfo.InvariantCulture);
         }
 
         if (question.Contains("notice period"))

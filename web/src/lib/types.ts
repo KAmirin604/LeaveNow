@@ -49,6 +49,7 @@ export type JobPreferences = {
   salaryCurrency: string
   minMonthlySalary: number | null
   expectedMonthlySalary: number | null
+  expectedMonthlySalarySgd: number | null
   maxYearsRequired: number | null
   allowOnSite: boolean
   allowHybrid: boolean
