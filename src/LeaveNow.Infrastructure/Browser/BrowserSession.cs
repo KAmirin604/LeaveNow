@@ -19,6 +19,9 @@ public sealed partial class BrowserSession(
 {
     // Far enough out to miss a second monitor on either side.
     private const string OffScreenPosition = "--window-position=-10000,-10000";
+    // The size every captured page and live run so far was read at; off-screen, Chrome would otherwise pick a smaller
+    // one, and both sites switch to narrower layouts below about 1,000 pixels.
+    private const string WindowSize = "--window-size=1414,900";
 
     private IPlaywright? _playwright;
     private IBrowserContext? _context;
@@ -44,7 +47,7 @@ public sealed partial class BrowserSession(
                 Channel = options.Value.Channel,
                 Headless = options.Value.Headless,
                 ViewportSize = ViewportSize.NoViewport,
-                Args = options.Value.OffScreen ? [OffScreenPosition] : [],
+                Args = options.Value.OffScreen ? [OffScreenPosition, WindowSize] : [WindowSize],
             });
             _contextClosed = false;
             _context.Close += (_, _) => _contextClosed = true;
@@ -111,7 +114,7 @@ public sealed partial class BrowserSession(
         await cdp.SendAsync("Browser.setWindowBounds", new Dictionary<string, object>
         {
             ["windowId"] = window!.Value.GetProperty("windowId").GetInt32(),
-            ["bounds"] = new Dictionary<string, object> { ["left"] = 80, ["top"] = 60, ["width"] = 1280, ["height"] = 900, ["windowState"] = "normal" },
+            ["bounds"] = new Dictionary<string, object> { ["left"] = 80, ["top"] = 60, ["width"] = 1414, ["height"] = 900, ["windowState"] = "normal" },
         });
         await page.BringToFrontAsync();
     }
