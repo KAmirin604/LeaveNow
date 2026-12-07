@@ -68,13 +68,17 @@ public sealed class TelegramNotifier(IOptions<TelegramOptions> options, ITelegra
         }
 
         using var stream = new MemoryStream(screenshot);
-        await Bot.SendPhoto(
-            options.Value.ChatId,
-            InputFile.FromStream(stream, $"Job {message.JobId}.png"),
-            message.ToCaption(),
-            ParseMode.Html,
-            replyMarkup: ButtonOf(message.Button),
-            cancellationToken: cancellationToken);
+        var file = InputFile.FromStream(stream, $"Job {message.JobId}.png");
+        if (TelegramPhoto.Fits(screenshot))
+        {
+            await Bot.SendPhoto(
+                options.Value.ChatId, file, message.ToCaption(), ParseMode.Html, replyMarkup: ButtonOf(message.Button), cancellationToken: cancellationToken);
+        }
+        else
+        {
+            await Bot.SendDocument(
+                options.Value.ChatId, file, message.ToCaption(), ParseMode.Html, replyMarkup: ButtonOf(message.Button), cancellationToken: cancellationToken);
+        }
     }
 
     public async Task SendApplyYourselfAsync(ApplyResultMessage message, byte[] pdf, CancellationToken cancellationToken)
