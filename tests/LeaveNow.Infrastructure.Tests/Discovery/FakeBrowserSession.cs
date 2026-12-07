@@ -38,5 +38,7 @@ public sealed class FakeBrowserSession : IBrowserSession
         return Task.CompletedTask;
     }
 
+    public Task ShowWindowAsync() => Task.CompletedTask;
+
     public ValueTask DisposeAsync() => ValueTask.CompletedTask;
 }

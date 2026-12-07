@@ -51,6 +51,7 @@ public sealed class CaptureJobs(
     [AutomaticRetry(Attempts = 0)]
     public async Task WalkFormAsync(JobSource site, string url, CancellationToken cancellationToken)
     {
+        await browser.ShowWindowAsync();
         var page = await browser.PageAsync();
         var closed = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         page.Close += (_, _) => closed.TrySetResult();
