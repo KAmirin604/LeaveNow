@@ -20,15 +20,16 @@ public sealed record AnswerCallback(int QuestionId, int OptionIndex)
 
 /// <summary>
 /// A form question nobody knew (milestone 6 decision 7). A choice question gets one button per option; a text question
-/// is answered by replying to the message.
+/// is answered by replying to the message, and so is a multi-select one, whose reply lists every option that applies.
 /// </summary>
-public sealed record QuestionMessage(int QuestionId, string Title, string Company, string Question, IReadOnlyList<string> Options)
+public sealed record QuestionMessage(int QuestionId, string Title, string Company, string Question, IReadOnlyList<string> Options, bool MultiSelect = false)
 {
     private const int FieldLength = 300;
 
-    /// <summary>The buttons while the question is open: one per option, none for a text question.</summary>
-    public IReadOnlyList<(string Label, AnswerCallback Data)> Buttons =>
-        Options.Select((option, index) => (MessageHtml.Cut(option, 60), new AnswerCallback(QuestionId, index))).ToList();
+    /// <summary>The buttons while the question is open: one per option, none for a text or multi-select question.</summary>
+    public IReadOnlyList<(string Label, AnswerCallback Data)> Buttons => MultiSelect
+        ? []
+        : Options.Select((option, index) => (MessageHtml.Cut(option, 60), new AnswerCallback(QuestionId, index))).ToList();
 
     /// <param name="answer">Shown instead of the instructions once the question is answered.</param>
     public string ToHtml(string? answer = null)
@@ -39,6 +40,16 @@ public sealed record QuestionMessage(int QuestionId, string Title, string Compan
         if (answer is not null)
         {
             text.Append("\n\n<b>Answered:</b> ").Append(Field(answer));
+        }
+        else if (MultiSelect)
+        {
+            text.Append("\n\nOptions:");
+            foreach (var option in Options)
+            {
+                text.Append("\n- ").Append(Field(option));
+            }
+
+            text.Append("\n\nReply to this message with every option that applies, one per line. They're saved to your answer bank and LeaveNow tries this job again.");
         }
         else
         {

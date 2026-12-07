@@ -42,6 +42,26 @@ public class AnswerResolverTests
     }
 
     [Fact]
+    public void The_profile_email_replaces_the_sites_preselected_one_when_it_is_an_option()
+    {
+        var resolver = Resolver();
+        string[] emails = ["work@example.com", "aisha@example.com"];
+
+        Assert.Equal("aisha@example.com", resolver.Resolve(Field("Email address", FieldKind.Select, emails, value: "work@example.com"))?.Value);
+        Assert.Equal("aisha@example.com", resolver.Resolve(Field("Email address", value: "work@example.com"))?.Value);
+        Assert.Equal("other@example.com", resolver.Resolve(Field("Email address", FieldKind.Select, ["other@example.com"], value: "other@example.com"))?.Value);
+    }
+
+    [Theory]
+    [InlineData("How long is your notice period (month) ?", "1")]
+    [InlineData("Notice period in weeks", "4")]
+    [InlineData("What is your notice period (days)?", "30")]
+    public void A_notice_period_asked_in_a_unit_is_a_bare_number_in_that_unit(string label, string expected)
+    {
+        Assert.Equal(expected, Resolver().Resolve(Field(label))?.Value);
+    }
+
+    [Fact]
     public void The_resume_upload_is_the_tailored_pdf()
     {
         Assert.Equal(Pdf, Resolver().Resolve(Field("Resume", FieldKind.File, value: "old-resume.pdf"))?.Value);
@@ -73,8 +93,8 @@ public class AnswerResolverTests
     {
         var resolver = Resolver();
 
-        Assert.Equal("me@work.example", resolver.Resolve(Field("Email", value: "me@work.example"))?.Value);
-        Assert.Equal("aisha@example.com", resolver.Resolve(Field("Email", value: "  "))?.Value);
+        Assert.Equal("+60 11-111 1111", resolver.Resolve(Field("Mobile phone number", value: "+60 11-111 1111"))?.Value);
+        Assert.Equal("+60 12-345 6789", resolver.Resolve(Field("Mobile phone number", value: "  "))?.Value);
     }
 
     [Fact]
@@ -98,6 +118,82 @@ public class AnswerResolverTests
 
         Assert.Equal(["Full name"], ready.Fields.Select(f => f.Field.Label));
         Assert.Equal([unknown], blocked.Fields);
+    }
+
+    [Fact]
+    public void An_option_spelled_exactly_like_the_stored_answer_beats_one_that_only_normalises_the_same()
+    {
+        var start = Field("How soon could you start?", FieldKind.Radio, ["0-15 Days", "1 Month", "2 Months", ">2 Months"]);
+
+        Assert.Equal(">2 Months", Resolver(Entry(1, "How soon could you start?", ">2 Months")).Resolve(start)?.Value);
+        Assert.Equal("2 Months", Resolver(Entry(1, "How soon could you start?", "2 months")).Resolve(start)?.Value);
+        Assert.Null(Resolver(Entry(1, "How soon could you start?", "> 2 months")).Resolve(start));
+    }
+
+    [Fact]
+    public void A_number_picks_the_one_option_whose_range_holds_it()
+    {
+        string[] salaries = ["RM 1K", "RM 1.5K", "RM 7K", "RM 8K", "RM 10K", "RM 50K or more"];
+        var eightThousand = new JobPreferences { ExpectedMonthlySalary = 8000 };
+        var salaryResolver = new AnswerResolver(new ApplicantFacts(new ProfileData(), eightThousand, [], Pdf));
+        string[] years = ["No experience", "Less than 1 year", "1-2 years", "3-5 years", "More than 5 years"];
+        var resolver = Resolver(Entry(1, "Years of experience with SQL", "4"), Entry(2, "Years of experience with Go", "0"), Entry(3, "Years of experience with C#", "9"));
+
+        Assert.Equal("RM 8K", salaryResolver.Resolve(Field("What's your expected monthly basic salary?", FieldKind.Select, salaries))?.Value);
+        Assert.Equal("3-5 years", resolver.Resolve(Field("Years of experience with SQL", FieldKind.Select, years))?.Value);
+        Assert.Equal("No experience", resolver.Resolve(Field("Years of experience with Go", FieldKind.Select, years))?.Value);
+        Assert.Equal("More than 5 years", resolver.Resolve(Field("Years of experience with C#", FieldKind.Select, years))?.Value);
+        Assert.Equal("RM 50K or more", AnswerResolver.Fit(Field("Salary", FieldKind.Select, salaries), "60000"));
+    }
+
+    [Fact]
+    public void A_number_that_fits_no_option_or_two_of_them_is_asked()
+    {
+        string[] salaries = ["RM 8K", "RM 10K"];
+        string[] overlapping = ["1-3 years", "3-5 years"];
+
+        Assert.Null(Resolver().Resolve(Field("Expected salary", FieldKind.Select, salaries)));
+        Assert.Null(AnswerResolver.Fit(Field("Years", FieldKind.Select, overlapping), "3"));
+        Assert.Null(AnswerResolver.Fit(Field("Do you have a degree?", FieldKind.Radio, ["Yes", "No"]), "0"));
+    }
+
+    [Fact]
+    public void A_stored_list_ticks_exactly_those_options_of_a_multi_select_field()
+    {
+        var databases = Field("Which databases have you used?", FieldKind.MultiSelect, ["MySQL", "Microsoft SQL", "Oracle", "PostgreSQL", "None of these"]);
+        var resolver = Resolver(Entry(1, "Which databases have you used?", "PostgreSQL; Microsoft SQL"));
+
+        var answer = resolver.Resolve(databases)!.Value;
+
+        Assert.Equal("Microsoft SQL; PostgreSQL", answer);
+        Assert.Equal(["Microsoft SQL", "PostgreSQL"], databases.Ticked(answer));
+        Assert.Equal("MySQL; Oracle", AnswerResolver.Fit(databases, "oracle\nmysql"));
+        Assert.Equal("MySQL; Oracle", AnswerResolver.Fit(databases, "Oracle, MySQL"));
+        Assert.Null(AnswerResolver.Fit(databases, "Oracle; SQLite"));
+    }
+
+    [Fact]
+    public void Salary_phrases_mean_the_expected_salary_but_a_current_salary_comes_from_the_bank()
+    {
+        var resolver = Resolver(Entry(1, "Current Salary", "7000"));
+
+        Assert.Equal("9000", resolver.Resolve(Field("What's your expected monthly basic salary?"))?.Value);
+        Assert.Equal("9000", resolver.Resolve(Field("Expected Salary"))?.Value);
+        Assert.Equal("7000", resolver.Resolve(Field("Current Salary"))?.Value);
+        Assert.Null(Resolver().Resolve(Field("Current Salary")));
+    }
+
+    [Fact]
+    public void Prefilled_contact_fields_are_kept_and_empty_ones_are_asked()
+    {
+        var resolver = Resolver();
+        var countryCode = Field("Phone country code", FieldKind.Select, ["Malaysia (+60)", "Singapore (+65)"], value: "Malaysia (+60)");
+
+        Assert.Equal("Aisha", resolver.Resolve(Field("First name", value: "Aisha"))?.Value);
+        Assert.Equal("Malaysia (+60)", resolver.Resolve(countryCode)?.Value);
+        Assert.Null(resolver.Resolve(Field("First name")));
+        Assert.Null(resolver.Resolve(Field("Last name")));
+        Assert.Null(resolver.Resolve(countryCode with { Value = null }));
     }
 
     [Fact]

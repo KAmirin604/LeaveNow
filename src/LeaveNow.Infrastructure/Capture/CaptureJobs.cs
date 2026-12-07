@@ -37,7 +37,7 @@ public sealed class CaptureJobs(
         var loaded = await browser.LoadPageAsync(new Uri(url), cancellationToken);
         var screenshot = await (await browser.PageAsync()).ScreenshotAsync(new() { FullPage = true });
 
-        var terms = CaptureScrubber.TermsFrom(profile.Contact, options.Value.ExtraTerms);
+        var terms = CaptureScrubber.TermsFrom(profile, options.Value.ExtraTerms);
         var files = await store.SaveAsync(site, kind, new Uri(url), loaded.Html, screenshot, terms, cancellationToken);
         logger.LogInformation("Captured {Site} {Kind}: raw {Raw}, scrubbed {Scrubbed}", site, kind, files.RawHtml, files.ScrubbedHtml);
     }
@@ -91,7 +91,7 @@ public sealed class CaptureJobs(
         var screenshot = await page.ScreenshotAsync(new() { FullPage = true });
 
         var extra = options.Value.ExtraTerms.Concat(typed.Select(value => value.Trim()).Where(value => value.Length >= 3).Distinct());
-        var terms = CaptureScrubber.TermsFrom(profile.Contact, extra);
+        var terms = CaptureScrubber.TermsFrom(profile, extra);
         var files = await store.SaveAsync(site, CaptureKind.ApplyForm, new Uri(page.Url), html, screenshot, terms, cancellationToken);
         logger.LogInformation("Captured {Site} apply form step: raw {Raw}, scrubbed {Scrubbed}", site, files.RawHtml, files.ScrubbedHtml);
         return files;

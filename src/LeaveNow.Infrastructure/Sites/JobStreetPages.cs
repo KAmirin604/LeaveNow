@@ -96,7 +96,7 @@ public static class JobStreetPages
         : HtmlText.Line(apply).Contains("Quick apply", StringComparison.OrdinalIgnoreCase) ? ApplyType.InSite
         : ApplyType.External;
 
-    private static void ThrowIfBlocked(IDocument document, Uri url)
+    internal static void ThrowIfBlocked(IDocument document, Uri url)
     {
         if (SitePages.LooksLikeCaptcha(document))
         {

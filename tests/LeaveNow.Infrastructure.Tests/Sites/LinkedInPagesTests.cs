@@ -72,6 +72,19 @@ public class LinkedInPagesTests
     }
 
     [Fact]
+    public void Reads_a_company_site_apply_button_as_applying_on_the_company_site()
+    {
+        // As captured on 2026-12-05: the same label on a button that asks to share the profile before opening the site.
+        var html = SiteFixtures.Read("linkedin", "linkedin-job-details-20261201-094839")
+            .Replace("<a class=", "<button type=\"button\" data-view-name=\"job-apply-button\" class=", StringComparison.Ordinal)
+            .Replace("href=\"https://www.linkedin.com/safety/go/", "data-href=\"", StringComparison.Ordinal);
+
+        var details = LinkedInPages.ParseDetails(html, new Uri("https://www.linkedin.com/jobs/view/4361232312/"));
+
+        Assert.Equal(ApplyType.External, details.ApplyType);
+    }
+
+    [Fact]
     public void Reads_an_easy_apply_job()
     {
         var details = LinkedInPages.ParseDetails(

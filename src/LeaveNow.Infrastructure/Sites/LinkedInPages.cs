@@ -84,7 +84,7 @@ public static partial class LinkedInPages
             extra.Remove();
         }
 
-        var apply = document.QuerySelector("[aria-label^='Easy Apply'], a[aria-label='Apply on company website']");
+        var apply = document.QuerySelector($"[aria-label^='Easy Apply'], {CompanySiteApply}");
         return new JobDetails(HtmlText.Lines(copy), ReadApply(apply));
     }
 
@@ -112,7 +112,12 @@ public static partial class LinkedInPages
             PostedAge.Parse(posted, now));
     }
 
-    /// <summary>Easy Apply is a button. Applying on the company's site is a link through LinkedIn's /safety/go/?url= warning page.</summary>
+    internal const string CompanySiteApply = "[aria-label='Apply on company website']";
+
+    /// <summary>
+    /// Easy Apply is a button. Applying on the company's site is either a link through LinkedIn's /safety/go/?url=
+    /// warning page, or a button that first asks whether to share the profile and then opens the company's site.
+    /// </summary>
     private static ApplyType ReadApply(IElement? apply)
     {
         if (apply is null)
@@ -123,6 +128,11 @@ public static partial class LinkedInPages
         if (apply.GetAttribute("aria-label")?.StartsWith("Easy Apply", StringComparison.OrdinalIgnoreCase) == true)
         {
             return ApplyType.InSite;
+        }
+
+        if (apply.LocalName == "button")
+        {
+            return ApplyType.External;
         }
 
         if (apply.LocalName != "a" || apply.GetAttribute("href") is not { } href)
@@ -139,7 +149,7 @@ public static partial class LinkedInPages
             : ApplyType.Unknown;
     }
 
-    private static void ThrowIfBlocked(IDocument document, Uri url)
+    internal static void ThrowIfBlocked(IDocument document, Uri url)
     {
         var path = url.AbsolutePath;
         if (path.StartsWith("/checkpoint/challenge", StringComparison.OrdinalIgnoreCase) || SitePages.LooksLikeCaptcha(document))
