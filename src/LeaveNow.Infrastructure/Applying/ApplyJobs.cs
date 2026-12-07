@@ -18,7 +18,7 @@ using Npgsql;
 namespace LeaveNow.Infrastructure.Applying;
 
 /// <summary>
-/// The apply tick (design §4 step 6, milestone 6 decisions 2 to 6). Every minute, on the browser worker, it restarts
+/// The apply tick (design Â§4 step 6, milestone 6 decisions 2 to 6). Every minute, on the browser worker, it restarts
 /// any form a crash interrupted, hands external jobs to the user, and lets <see cref="ApplyScheduler"/> pick at most one
 /// job whose form to open. Each attempt is saved before the form opens and again when it ends, and its result reaches
 /// Telegram through the flush.
@@ -56,8 +56,7 @@ public sealed class ApplyJobs(
     public async Task TickAsync(CancellationToken cancellationToken)
     {
         var now = clock.GetUtcNow();
-        await CancelInterruptedAsync(now, cancellationToken);
-        var changed = false;
+        var changed = await CancelInterruptedAsync(now, cancellationToken);
 
         var plan = ApplyScheduler.Plan(
             await CandidatesAsync(cancellationToken),
@@ -94,22 +93,37 @@ public sealed class ApplyJobs(
         }
     }
 
-    /// <summary>Only this tick drives forms, one at a time, so an unfinished attempt was cut off (design §7): it starts again from the beginning.</summary>
-    private async Task CancelInterruptedAsync(DateTimeOffset now, CancellationToken cancellationToken)
+    /// <summary>
+    /// Only this tick drives forms, one at a time, so an unfinished attempt was cut off (design Â§7): it starts again
+    /// from the beginning, unless Submit may have been pressed. That one is unconfirmed and goes to the user, never
+    /// retried (milestone 6b decision 4). Returns whether there is a result for Telegram.
+    /// </summary>
+    private async Task<bool> CancelInterruptedAsync(DateTimeOffset now, CancellationToken cancellationToken)
     {
         var interrupted = await db.ApplicationAttempts.Where(a => a.FinishedAt == null).ToListAsync(cancellationToken);
+        var submitted = new HashSet<int>();
         foreach (var attempt in interrupted)
         {
-            attempt.Finish(ApplyOutcome.Cancelled, now, "Interrupted before it finished. The form starts again from the beginning.", now + ApplyScheduler.NextGap(Rules, random));
+            var next = now + ApplyScheduler.NextGap(Rules, random);
+            if (attempt.SubmitPressedAt is null)
+            {
+                attempt.Finish(ApplyOutcome.Cancelled, now, "Interrupted before it finished. The form starts again from the beginning.", next);
+            }
+            else
+            {
+                attempt.Finish(ApplyOutcome.Unconfirmed, now, "Interrupted after Submit was pressed, before the result was seen.", next);
+                submitted.Add(attempt.JobPostingId);
+            }
         }
 
         var applying = await db.Jobs.Where(j => j.Status == JobStatus.Applying).ToListAsync(cancellationToken);
         foreach (var job in applying)
         {
-            job.MoveTo(JobStatus.Tailored);
+            job.MoveTo(submitted.Contains(job.Id) ? JobStatus.NeedsManual : JobStatus.Tailored);
         }
 
         await db.SaveChangesAsync(cancellationToken);
+        return submitted.Count > 0;
     }
 
     private async Task<List<ApplyCandidate>> CandidatesAsync(CancellationToken cancellationToken)
@@ -190,9 +204,27 @@ public sealed class ApplyJobs(
         var answers = new AnswerResolver(new ApplicantFacts(profile, preferences, bank, resume.PdfPath));
         try
         {
-            var result = await site.ApplyAsync(job, resume.PdfPath, answers, attempt.DryRun, cancellationToken);
+            var result = await site.ApplyAsync(
+                job,
+                ResumeFile.For(resume.PdfPath, profile.Contact.FullName),
+                answers,
+                attempt.DryRun,
+                async token =>
+                {
+                    attempt.SubmitPressedAt = clock.GetUtcNow();
+                    await db.SaveChangesAsync(token);
+                },
+                cancellationToken);
             state.RecordSuccess();
             await RecordAsync(job, attempt, result, cancellationToken);
+        }
+        catch (Exception exception) when (exception is not OperationCanceledException && attempt.SubmitPressedAt is not null)
+        {
+            // The form may already be with the employer, so a retry could apply twice: the user checks instead.
+            var failedAt = clock.GetUtcNow();
+            job.MoveTo(JobStatus.NeedsManual);
+            attempt.Finish(ApplyOutcome.Unconfirmed, failedAt, $"Error after Submit was pressed: {exception.Message}", failedAt + ApplyScheduler.NextGap(Rules, random));
+            logger.LogWarning(exception, "Applying to job {JobId} failed after Submit was pressed", job.Id);
         }
         catch (Exception exception) when (exception is not OperationCanceledException)
         {
@@ -223,6 +255,15 @@ public sealed class ApplyJobs(
                 job.MoveTo(JobStatus.Tailored);
                 attempt.Finish(ApplyOutcome.DryRun, now, nextApplyAt: next);
                 break;
+            case ApplyResult.Unconfirmed unconfirmed:
+                if (unconfirmed.Screenshot is { } shot)
+                {
+                    await SaveScreenshotAsync(attempt, shot, cancellationToken);
+                }
+
+                job.MoveTo(JobStatus.NeedsManual);
+                attempt.Finish(ApplyOutcome.Unconfirmed, now, unconfirmed.Reason, next);
+                break;
             case ApplyResult.NeedsAnswers needs:
                 foreach (var field in needs.Fields)
                 {
@@ -239,7 +280,7 @@ public sealed class ApplyJobs(
         }
     }
 
-    /// <summary>Like a failed page during discovery (design §7): the site's failure count rises and may pause it.</summary>
+    /// <summary>Like a failed page during discovery (design Â§7): the site's failure count rises and may pause it.</summary>
     private async Task RecordFailureAsync(
         JobPosting job, ApplicationAttempt attempt, SiteState state, IJobSite site, Exception exception, CancellationToken cancellationToken)
     {
