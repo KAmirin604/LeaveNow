@@ -16,7 +16,6 @@ public enum ApplyOutcome
     Cancelled,
 }
 
-/// <summary>One try at applying to a job (design §5, milestone 6 decision 3).</summary>
 public class ApplicationAttempt
 {
     public int Id { get; set; }

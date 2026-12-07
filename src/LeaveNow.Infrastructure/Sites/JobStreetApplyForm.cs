@@ -5,7 +5,6 @@ using Microsoft.Playwright;
 
 namespace LeaveNow.Infrastructure.Sites;
 
-/// <summary>JobStreet's apply pages. <see cref="JobStreetApplyPages"/> reads them; this presses, fills and uploads.</summary>
 public sealed class JobStreetApplyForm(IBrowserSession browser, IPage page) : IApplyForm
 {
     private const float StepWaitMs = 2000;
@@ -40,7 +39,6 @@ public sealed class JobStreetApplyForm(IBrowserSession browser, IPage page) : IA
             new() { Timeout = UploadWaitMs });
     }
 
-    /// <summary>Closing does nothing: nothing is sent before Submit, and the next page load leaves the form.</summary>
     public async Task PressAsync(FormButton button, CancellationToken cancellationToken)
     {
         if (button == FormButton.Close)

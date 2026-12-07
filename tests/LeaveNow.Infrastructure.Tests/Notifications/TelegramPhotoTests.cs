@@ -5,7 +5,6 @@ namespace LeaveNow.Infrastructure.Tests.Notifications;
 
 public class TelegramPhotoTests
 {
-    /// <summary>The PNG signature and size header, which is all <see cref="TelegramPhoto"/> reads.</summary>
     public static byte[] PngOfSize(int width, int height)
     {
         var png = new byte[33];

@@ -11,11 +11,6 @@ using Microsoft.Extensions.Options;
 
 namespace LeaveNow.Infrastructure.Scoring;
 
-/// <summary>
-/// Scores one screened job (design §4 step 3). Safe to run any number of times: it does nothing unless the job is still
-/// Screened, and it reuses a stored quick score, so a retry after a failed full score pays only for the full score.
-/// A job that ends Scored queues the Telegram flush, so its alert doesn't wait for the next minute.
-/// </summary>
 public sealed class ScoringJobs(
     LeaveNowDbContext db,
     IJobScorer scorer,

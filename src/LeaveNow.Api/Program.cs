@@ -38,7 +38,6 @@ builder.Services.AddHangfire((services, config) => config
             UseSlidingInvisibilityTimeout = true,
         }));
 
-// General work (scoring, tailoring, Telegram) runs on several workers.
 builder.Services.AddHangfireServer(options =>
 {
     options.ServerName = "general";
@@ -58,7 +57,6 @@ using (var scope = app.Services.CreateScope())
 {
     var db = scope.ServiceProvider.GetRequiredService<LeaveNowDbContext>();
     db.Database.Migrate();
-    // Picks up jobs approved while the app was down, or whose tailoring crashed or ran out of retries.
     await TailoringJobs.EnqueueApprovedAsync(db, scope.ServiceProvider.GetRequiredService<IBackgroundJobClient>(), CancellationToken.None);
 }
 
@@ -97,5 +95,4 @@ if (app.Environment.IsDevelopment())
 
 app.Run();
 
-/// <summary>Exposed for WebApplicationFactory in LeaveNow.Api.Tests.</summary>
 public partial class Program;

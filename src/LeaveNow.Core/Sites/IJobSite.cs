@@ -25,9 +25,9 @@ public interface IJobSite
     /// <summary>
     /// Opens the job's apply form and fills every step from <paramref name="answers"/>, uploading
     /// <paramref name="resume"/>. Never submits a form with an unanswered required field, and stops before Submit
-    /// when <paramref name="dryRun"/> is true (design §8). Awaits <paramref name="beforeSubmit"/> once, right before
+    /// when <paramref name="dryRun"/> is true (design §8). Awaits <paramref name="recordSubmitBeforePressing"/> once, right before
     /// pressing Submit, so the caller can record that the form may be sent from here on.
     /// </summary>
     Task<ApplyResult> ApplyAsync(
-        JobPosting job, ResumeFile resume, AnswerResolver answers, bool dryRun, Func<CancellationToken, Task> beforeSubmit, CancellationToken cancellationToken);
+        JobPosting job, ResumeFile resume, AnswerResolver answers, bool dryRun, Func<CancellationToken, Task> recordSubmitBeforePressing, CancellationToken cancellationToken);
 }

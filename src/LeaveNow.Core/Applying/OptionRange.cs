@@ -10,6 +10,8 @@ namespace LeaveNow.Core.Applying;
 /// </summary>
 public sealed partial record OptionRange(decimal Low, bool LowOpen, decimal High, bool HighOpen)
 {
+    public bool IsExact => Low == High;
+
     public bool Contains(decimal number) =>
         (LowOpen ? number > Low : number >= Low) && (HighOpen ? number < High : number <= High);
 

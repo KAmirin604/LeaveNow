@@ -17,12 +17,6 @@ using Npgsql;
 
 namespace LeaveNow.Infrastructure.Applying;
 
-/// <summary>
-/// The apply tick (design Â§4 step 6, milestone 6 decisions 2 to 6). Every minute, on the browser worker, it restarts
-/// any form a crash interrupted, hands external jobs to the user, and lets <see cref="ApplyScheduler"/> pick at most one
-/// job whose form to open. Each attempt is saved before the form opens and again when it ends, and its result reaches
-/// Telegram through the flush.
-/// </summary>
 public sealed class ApplyJobs(
     LeaveNowDbContext db,
     IEnumerable<IJobSite> sites,
@@ -40,11 +34,9 @@ public sealed class ApplyJobs(
 
     private ApplyRules Rules => new(pipeline.Value.ApplyCancelWindow, pipeline.Value.DailyApplyCap, pipeline.Value.ApplyMinGap, pipeline.Value.ApplyMaxGap);
 
-    /// <summary>Runs at every startup. AddOrUpdate is keyed by the ID, so restarts never add a second schedule.</summary>
     public static void Register(IRecurringJobManager recurringJobs) =>
         recurringJobs.AddOrUpdate<ApplyJobs>(RecurringJobId, apply => apply.TickAsync(CancellationToken.None), Cron.Minutely());
 
-    /// <summary>A tick now rather than at the next minute, after something that may let a job go ahead.</summary>
     public static void Enqueue(IBackgroundJobClient jobs) =>
         jobs.Enqueue<ApplyJobs>(apply => apply.TickAsync(CancellationToken.None));
 
@@ -56,7 +48,7 @@ public sealed class ApplyJobs(
     public async Task TickAsync(CancellationToken cancellationToken)
     {
         var now = clock.GetUtcNow();
-        var changed = await CancelInterruptedAsync(now, cancellationToken);
+        var changed = await CancelInterruptedHasTelegramResultAsync(now, cancellationToken);
 
         var plan = ApplyScheduler.Plan(
             await CandidatesAsync(cancellationToken),
@@ -93,12 +85,7 @@ public sealed class ApplyJobs(
         }
     }
 
-    /// <summary>
-    /// Only this tick drives forms, one at a time, so an unfinished attempt was cut off (design Â§7): it starts again
-    /// from the beginning, unless Submit may have been pressed. That one is unconfirmed and goes to the user, never
-    /// retried (milestone 6b decision 4). Returns whether there is a result for Telegram.
-    /// </summary>
-    private async Task<bool> CancelInterruptedAsync(DateTimeOffset now, CancellationToken cancellationToken)
+    private async Task<bool> CancelInterruptedHasTelegramResultAsync(DateTimeOffset now, CancellationToken cancellationToken)
     {
         var interrupted = await db.ApplicationAttempts.Where(a => a.FinishedAt == null).ToListAsync(cancellationToken);
         var submitted = new HashSet<int>();
@@ -142,12 +129,14 @@ public sealed class ApplyJobs(
             })
             .ToListAsync(cancellationToken);
 
-        // Without Telegram there is no Cancel button to wait for, so the window starts when the resume is made.
         var telegram = notifier.IsConfigured;
         return rows
-            .Select(r => new ApplyCandidate(r.Id, r.Source, r.ApplyType, r.CreatedAt, telegram ? r.SentAt : r.CreatedAt, r.HasOpenQuestion, r.HasDryRun))
+            .Select(r => new ApplyCandidate(r.Id, r.Source, r.ApplyType, r.CreatedAt, CancelWindowStart(telegram, r.CreatedAt, r.SentAt), r.HasOpenQuestion, r.HasDryRun))
             .ToList();
     }
+
+    private static DateTimeOffset? CancelWindowStart(bool telegram, DateTimeOffset tailoredAt, DateTimeOffset? sentAt) =>
+        telegram ? sentAt : tailoredAt;
 
     private async Task<Dictionary<JobSource, SiteApplyState>> SitesAsync(DateTimeOffset now, CancellationToken cancellationToken)
     {
@@ -220,7 +209,6 @@ public sealed class ApplyJobs(
         }
         catch (Exception exception) when (exception is not OperationCanceledException && attempt.SubmitPressedAt is not null)
         {
-            // The form may already be with the employer, so a retry could apply twice: the user checks instead.
             var failedAt = clock.GetUtcNow();
             job.MoveTo(JobStatus.NeedsManual);
             attempt.Finish(ApplyOutcome.Unconfirmed, failedAt, $"Error after Submit was pressed: {exception.Message}", failedAt + ApplyScheduler.NextGap(Rules, random));
@@ -280,7 +268,6 @@ public sealed class ApplyJobs(
         }
     }
 
-    /// <summary>Like a failed page during discovery (design Â§7): the site's failure count rises and may pause it.</summary>
     private async Task RecordFailureAsync(
         JobPosting job, ApplicationAttempt attempt, SiteState state, IJobSite site, Exception exception, CancellationToken cancellationToken)
     {

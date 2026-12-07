@@ -47,7 +47,6 @@ public static class DependencyInjection
         services.AddSingleton<IResumeRenderer, QuestPdfResumeRenderer>();
         services.AddScoped<IBrowserSession, BrowserSession>();
 
-        // A fixture file replaces the real sites, so a verification run never reaches LinkedIn or JobStreet.
         var fixtureFile = configuration[$"{DiscoveryOptions.Section}:{nameof(DiscoveryOptions.FixtureFile)}"];
         if (!string.IsNullOrWhiteSpace(fixtureFile))
         {
@@ -58,12 +57,10 @@ public static class DependencyInjection
         }
         else
         {
-            // Scoped like the browser session they read through.
             services.AddScoped<IJobSite, LinkedInSite>();
             services.AddScoped<IJobSite, JobStreetSite>();
         }
 
-        // Likewise recorded scores and a copying tailor replace Claude, so a verification run never spends Claude credit.
         var scoreFixtureFile = configuration[$"{ClaudeOptions.Section}:{nameof(ClaudeOptions.FixtureFile)}"];
         if (!string.IsNullOrWhiteSpace(scoreFixtureFile))
         {

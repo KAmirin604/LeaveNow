@@ -8,7 +8,6 @@ namespace LeaveNow.Infrastructure.Notifications;
 
 public static class JobAlerts
 {
-    /// <summary>The alert for each job, with its full score's breakdown and reasons when it has one.</summary>
     public static async Task<Dictionary<int, JobAlert>> LoadAsync(LeaveNowDbContext db, IReadOnlyCollection<JobPosting> jobs, CancellationToken cancellationToken)
     {
         var ids = jobs.Select(job => job.Id).ToList();

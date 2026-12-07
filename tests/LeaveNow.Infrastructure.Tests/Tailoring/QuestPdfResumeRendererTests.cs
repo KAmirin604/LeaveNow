@@ -191,13 +191,11 @@ public partial class QuestPdfResumeRendererTests
         ["Speaker at .NET Conf Malaysia 2023"],
         [new LanguageEntry { Language = "Malay", Level = "Native" }, new LanguageEntry { Language = "English", Level = "Professional working" }]);
 
-    // Headings sit on their own line, so matching a whole line keeps a word like "SKILLS" in body text from counting.
     private static int HeadingIndex(string text, string heading) =>
         Regex.Match(text, $"(?m)^{Regex.Escape(heading)}\\s*$") is { Success: true } match ? match.Index : -1;
 
     private static string Text(byte[] pdf) => PdfText.Extract(pdf);
 
-    // A wrapped line reads back with a line break inside it.
     private static string Flat(string text) => Whitespace().Replace(text, " ");
 
     private static int PageCount(byte[] pdf)

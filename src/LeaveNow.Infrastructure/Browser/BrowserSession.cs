@@ -6,18 +6,12 @@ using Microsoft.Playwright;
 
 namespace LeaveNow.Infrastructure.Browser;
 
-/// <summary>
-/// The one Chrome window LeaveNow drives (design §4 Rules): installed Chrome, headed, with its own persistent profile
-/// in data/browser-profile so site logins survive restarts, separate from the user's everyday Chrome. Scoped: each
-/// Hangfire job gets its own and Chrome closes when the job ends. Chrome locks the profile folder, so only jobs on
-/// the single-worker browser queue may use it.
-/// </summary>
+/// <summary>Chrome locks the profile folder, so only jobs on the single-worker browser queue may use it.</summary>
 public sealed partial class BrowserSession(
     IOptions<StorageOptions> storage,
     IOptions<BrowserOptions> options,
     TimeProvider clock) : IBrowserSession, IDisposable
 {
-    // Far enough out to miss a second monitor on either side.
     private const string OffScreenPosition = "--window-position=-10000,-10000";
     // The size every captured page and live run so far was read at; off-screen, Chrome would otherwise pick a smaller
     // one, and both sites switch to narrower layouts below about 1,000 pixels.
@@ -84,7 +78,6 @@ public sealed partial class BrowserSession(
         }
         catch (PlaywrightException)
         {
-            // The page crashed or closed mid-capture; the failure is still recorded on the site, just without files.
             return null;
         }
     }
@@ -145,7 +138,6 @@ public sealed partial class BrowserSession(
             }
             catch (PlaywrightException)
             {
-                // Chrome is already gone.
             }
         }
 

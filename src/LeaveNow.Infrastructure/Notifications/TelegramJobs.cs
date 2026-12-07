@@ -9,12 +9,6 @@ using Microsoft.Extensions.Logging;
 
 namespace LeaveNow.Infrastructure.Notifications;
 
-/// <summary>
-/// Sends what the database says is unsent (decisions 1 to 3 of milestone 4): every Scored job as an alert, best score
-/// first, then each unsent tailored PDF (milestone 5 decision 8), each unasked form question and unreported apply result
-/// (milestone 6 decision 7), then each unsent notice. A sent alert moves its job to Notified, so the database is the outbox. A failed send
-/// ends the pass and leaves the rest for the next one, so an outage loses nothing.
-/// </summary>
 public sealed class TelegramJobs(LeaveNowDbContext db, INotifier notifier, IDelay delay, TimeProvider clock, ILogger<TelegramJobs> logger)
 {
     public const string RecurringJobId = "telegram-flush";
@@ -27,7 +21,6 @@ public sealed class TelegramJobs(LeaveNowDbContext db, INotifier notifier, IDela
     public static void Enqueue(IBackgroundJobClient jobs) =>
         jobs.Enqueue<TelegramJobs>(telegram => telegram.FlushAsync(CancellationToken.None));
 
-    /// <summary>Runs at every startup. AddOrUpdate is keyed by the ID, so restarts never add a second schedule.</summary>
     public static void Register(IRecurringJobManager recurringJobs) =>
         recurringJobs.AddOrUpdate<TelegramJobs>(RecurringJobId, telegram => telegram.FlushAsync(CancellationToken.None), Cron.Minutely());
 

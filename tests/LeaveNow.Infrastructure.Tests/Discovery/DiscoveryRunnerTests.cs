@@ -24,9 +24,10 @@ public sealed class DiscoveryRunnerTests : IDisposable
 
     public void Dispose() => _db.Dispose();
 
-    // Each listing gets its own title unless a test sets one, so listings don't look like reposts of each other.
     private static JobSummary Listing(string id, string? title = null, string company = "Acme", string? salary = null) =>
-        new(id, title ?? $"Backend Developer {id}", company, "Kuala Lumpur", $"https://jobs.example/{id}", salary, null);
+        new(id, title ?? UniqueTitle(id), company, "Kuala Lumpur", $"https://jobs.example/{id}", salary, null);
+
+    private static string UniqueTitle(string id) => $"Backend Developer {id}";
 
     private static FixtureJobSite Site(JobSource source, JobSummary[][] pages) => new(source, new SiteFixture
     {
@@ -418,7 +419,7 @@ public sealed class DiscoveryRunnerTests : IDisposable
 
         public Task<LeaveNow.Core.Applying.ApplyResult> ApplyAsync(
             JobPosting job, LeaveNow.Core.Applying.ResumeFile resume, LeaveNow.Core.Applying.AnswerResolver answers, bool dryRun,
-            Func<CancellationToken, Task> beforeSubmit, CancellationToken cancellationToken) =>
+            Func<CancellationToken, Task> recordSubmitBeforePressing, CancellationToken cancellationToken) =>
             throw new NotSupportedException();
     }
 }

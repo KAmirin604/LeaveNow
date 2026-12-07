@@ -90,9 +90,6 @@ public static class ProfileMerge
             };
         }, r => $"Role: {r.Title} at {r.Company}", added);
 
-    /// <summary>
-    /// Keeps every current item in its place, merges each parsed item that matches one into it, and appends the rest.
-    /// </summary>
     private static List<T> Union<T>(
         List<T> current, List<T> parsed, Func<T, string> name, Func<T, T, T> mergeInto, Func<T, string> describe, List<string> added)
     {

@@ -8,11 +8,6 @@ using Microsoft.Extensions.Options;
 
 namespace LeaveNow.Infrastructure.Discovery;
 
-/// <summary>
-/// Hangfire entry points for discovery. The recurring tick fires every 15 minutes and scans only when
-/// <see cref="ScanSchedule"/> says a scan is due, so the gap between scans is random (2-4 h) while the Hangfire
-/// registration stays one fixed cron entry. Retries are off: the next scan is the retry.
-/// </summary>
 public sealed class DiscoveryJobs(
     LeaveNowDbContext db,
     DiscoveryRunner runner,
@@ -39,11 +34,9 @@ public sealed class DiscoveryJobs(
     public async Task ScanNowAsync(CancellationToken cancellationToken) =>
         await ScanAsync(await db.ScanSchedules.SingleAsync(cancellationToken), cancellationToken);
 
-    /// <summary>What Scan now and the Telegram /scan command do: one scan at once, due or not.</summary>
     public static void EnqueueScanNow(IBackgroundJobClient jobs) =>
         jobs.Enqueue<DiscoveryJobs>(discovery => discovery.ScanNowAsync(CancellationToken.None));
 
-    /// <summary>Runs at every startup. AddOrUpdate is keyed by the ID, so restarts never add a second schedule.</summary>
     public static void Register(IRecurringJobManager recurringJobs, bool autoScan)
     {
         if (autoScan)

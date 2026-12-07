@@ -4,16 +4,11 @@ using LeaveNow.Core.Sites;
 
 namespace LeaveNow.Infrastructure.Sites;
 
-/// <summary>
-/// What both sites' page readers share: signs that a page is a CAPTCHA or bot check, the on-site address check, and
-/// the problems they report. No blocked page has been captured yet, so the CAPTCHA signs are assumed.
-/// </summary>
 public static class SitePages
 {
     private static readonly string[] CaptchaElements =
         ["iframe[src*='captcha' i]", "iframe[src*='challenges.cloudflare.com' i]", "iframe[title*='captcha' i]", "[id*='captcha' i]"];
 
-    // Page text is not searched for "unusual activity": a job description can contain it.
     private static readonly string[] CaptchaTitles = ["just a moment", "security verification", "security check", "access denied"];
 
     public static bool LooksLikeCaptcha(IDocument document) =>

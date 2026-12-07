@@ -72,9 +72,12 @@ public sealed class AnswerResolver(ApplicantFacts facts)
 
     private static readonly string[] WorkModePhrases = ["work mode", "work arrangement", "workplace type", "work location type"];
 
+    private static readonly char[] StoredListSeparators = [';', '\n'];
+
+    private static readonly char[] TypedListSeparators = [','];
+
     private readonly HashSet<int> _usedBankEntries = [];
 
-    /// <summary>Answer bank entries used so far.</summary>
     public IReadOnlyCollection<int> UsedBankEntries => _usedBankEntries;
 
     public FieldAnswer? Resolve(FormField field)
@@ -172,10 +175,6 @@ public sealed class AnswerResolver(ApplicantFacts facts)
         return text;
     }
 
-    /// <summary>
-    /// The option spelled exactly as the answer wins (milestone 6b decision 6), so a stored "&gt;2 Months" doesn't
-    /// become "2 Months". Otherwise the one option with the same normalised text; two such options are ambiguous.
-    /// </summary>
     private static string? FitOption(IReadOnlyList<string> options, string text)
     {
         var exact = options.FirstOrDefault(option => string.Equals(option.Trim(), text, StringComparison.OrdinalIgnoreCase));
@@ -189,10 +188,6 @@ public sealed class AnswerResolver(ApplicantFacts facts)
         return same.Count == 1 ? same[0] : null;
     }
 
-    /// <summary>
-    /// A number picks the one option whose range holds it, so 8000 is "RM 8K" and 4 is "3-5 years". When ranges
-    /// overlap, an option for exactly that number wins: 0 is "No experience" rather than "Less than 1 year".
-    /// </summary>
     private static string? FitRange(IReadOnlyList<string> options, string text)
     {
         if (OptionRange.ParseAnswer(text) is not { } number)
@@ -206,19 +201,15 @@ public sealed class AnswerResolver(ApplicantFacts facts)
             .ToList();
         if (holding.Count > 1)
         {
-            holding = holding.Where(candidate => candidate.Range!.Low == candidate.Range.High).ToList();
+            holding = holding.Where(candidate => candidate.Range!.IsExact).ToList();
         }
 
         return holding.Count == 1 ? holding[0].Option : null;
     }
 
-    /// <summary>
-    /// Every listed option, in the field's order. The answer may separate them with semicolons or new lines, as stored,
-    /// or with commas when typed; one part that isn't an option makes the whole answer not fit.
-    /// </summary>
     private static string? FitList(FormField field, string text)
     {
-        foreach (var separators in (char[][])[[';', '\n'], [',']])
+        foreach (var separators in (char[][])[StoredListSeparators, TypedListSeparators])
         {
             var parts = text.Split(separators, StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
             var picked = parts.Select(part => FitOption(field.Options, part)).ToList();
@@ -258,10 +249,6 @@ public sealed class AnswerResolver(ApplicantFacts facts)
 
     private static readonly (string Unit, int Days)[] NoticeUnits = [("day", 1), ("week", 7), ("month", 30)];
 
-    /// <summary>
-    /// "How long is your notice period (month)?" wants a bare number, so "3 Months" becomes "3" there, or "12" when the
-    /// question asks in weeks. A question that names no unit, or a stored period with no number, gets the text as saved.
-    /// </summary>
     private static string NoticePeriodIn(string question, string saved)
     {
         var asked = NoticeUnits.Where(unit => Regex.IsMatch(question, $@"\b{unit.Unit}s?\b")).ToList();
@@ -275,10 +262,6 @@ public sealed class AnswerResolver(ApplicantFacts facts)
         return (days / asked[0].Days).ToString(CultureInfo.InvariantCulture);
     }
 
-    /// <summary>
-    /// "Expected salary", "What's your expected monthly basic salary?", "Salary expectation". A current salary is not
-    /// the expected one, so it comes from the answer bank or is asked.
-    /// </summary>
     private static bool IsExpectedSalary(string question) =>
         question.Contains("salary") && (question.Contains("expected") || question.Contains("expectation"));
 

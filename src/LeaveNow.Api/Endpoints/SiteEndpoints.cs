@@ -60,7 +60,6 @@ public static class SiteEndpoints
         return Results.Ok(ToResponse(state, clock.GetUtcNow(), await DryRunShotsAsync(db, cancellationToken)));
     }
 
-    /// <summary>Design §8: dry run starts on for each site; the user turns it off after checking the dry-run screenshots.</summary>
     private static async Task<IResult> SetDryRun(
         string site, DryRunRequest request, LeaveNowDbContext db, IBackgroundJobClient jobs, TimeProvider clock, CancellationToken cancellationToken)
     {

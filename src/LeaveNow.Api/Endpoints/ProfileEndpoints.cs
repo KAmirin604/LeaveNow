@@ -1,3 +1,4 @@
+using LeaveNow.Api.Security;
 using LeaveNow.Core.Profiles;
 using LeaveNow.Core.Validation;
 using LeaveNow.Infrastructure.Persistence;
@@ -17,8 +18,7 @@ public static class ProfileEndpoints
         var profile = api.MapGroup("/profile");
         profile.MapGet("", Get);
         profile.MapPut("", Put);
-        // Protected by RequireAppHeaderFilter instead of antiforgery tokens.
-        profile.MapPost("/resume", UploadResume).DisableAntiforgery();
+        profile.MapPost("/resume", UploadResume).DisableAntiforgeryBehindAppHeader();
         return api;
     }
 

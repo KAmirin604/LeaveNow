@@ -2,7 +2,6 @@ using LeaveNow.Core.Scoring;
 
 namespace LeaveNow.Infrastructure.Scoring;
 
-/// <summary>One stored score for a job: at most one Quick and one Full row per job.</summary>
 public class JobScore
 {
     public int Id { get; set; }

@@ -5,7 +5,6 @@ using Microsoft.Playwright;
 
 namespace LeaveNow.Infrastructure.Sites;
 
-/// <summary>An open Easy Apply dialog. <see cref="LinkedInApplyPages"/> reads it; this presses, fills and uploads.</summary>
 public sealed class LinkedInApplyForm(IBrowserSession browser, IPage page) : IApplyForm
 {
     private const float StepWaitMs = 1500;
@@ -88,8 +87,8 @@ public sealed class LinkedInApplyForm(IBrowserSession browser, IPage page) : IAp
         await page.Locator($"[data-view-name='{viewName}']").First.ClickAsync();
         if (button == FormButton.Submit)
         {
-            await WaitForDialogToCloseAsync();
-            await WaitForConfirmationAsync();
+            await TryWaitForDialogToCloseAsync();
+            await TryWaitForConfirmationAsync();
             return;
         }
 
@@ -119,7 +118,7 @@ public sealed class LinkedInApplyForm(IBrowserSession browser, IPage page) : IAp
         }
     }
 
-    private async Task WaitForDialogToCloseAsync()
+    private async Task TryWaitForDialogToCloseAsync()
     {
         try
         {
@@ -127,7 +126,6 @@ public sealed class LinkedInApplyForm(IBrowserSession browser, IPage page) : IAp
         }
         catch (TimeoutException)
         {
-            // Still open: the read that follows decides, and anything but success is unconfirmed.
         }
     }
 
@@ -135,7 +133,7 @@ public sealed class LinkedInApplyForm(IBrowserSession browser, IPage page) : IAp
     /// Returns as soon as "Application submitted" shows, so the screenshot that follows catches it before LinkedIn
     /// swaps it for a loading follow-up dialog.
     /// </summary>
-    private async Task WaitForConfirmationAsync()
+    private async Task TryWaitForConfirmationAsync()
     {
         try
         {
@@ -143,7 +141,6 @@ public sealed class LinkedInApplyForm(IBrowserSession browser, IPage page) : IAp
         }
         catch (TimeoutException)
         {
-            // The read that follows decides, and anything but success is unconfirmed.
         }
     }
 }

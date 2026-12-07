@@ -5,7 +5,6 @@ using Microsoft.EntityFrameworkCore.Storage.ValueConversion;
 
 namespace LeaveNow.Infrastructure.Persistence;
 
-/// <summary>Stores <see cref="TailoredContent"/> as one jsonb column.</summary>
 internal static class TailoredContentJson
 {
     private static readonly JsonSerializerOptions Options = new(JsonSerializerDefaults.Web);

@@ -8,13 +8,8 @@ using Telegram.Bot.Types.ReplyMarkups;
 
 namespace LeaveNow.Infrastructure.Notifications;
 
-/// <summary>
-/// Sends to the user's own chat. <paramref name="bot"/> is registered only when a bot token is set (decision 4 of
-/// milestone 4), so without one this notifier reports that it isn't configured and nothing is sent.
-/// </summary>
 public sealed class TelegramNotifier(IOptions<TelegramOptions> options, ITelegramBotClient? bot = null) : INotifier
 {
-    /// <summary>A listing preview would push the buttons below the fold on a phone.</summary>
     public static readonly LinkPreviewOptions NoPreview = new() { IsDisabled = true };
 
     public bool IsConfigured => bot is not null && options.Value.ChatId != 0;
@@ -96,7 +91,6 @@ public sealed class TelegramNotifier(IOptions<TelegramOptions> options, ITelegra
     public Task SendNoticeAsync(string text, CancellationToken cancellationToken) =>
         Bot.SendMessage(options.Value.ChatId, text, cancellationToken: cancellationToken);
 
-    /// <summary>One button per option, one per row so long options stay readable.</summary>
     public static InlineKeyboardMarkup? QuestionButtons(QuestionMessage message) => message.Buttons.Count > 0
         ? new InlineKeyboardMarkup(message.Buttons.Select(b => new[] { InlineKeyboardButton.WithCallbackData(b.Label, b.Data.ToString()) }))
         : null;
@@ -114,6 +108,5 @@ public sealed class TelegramNotifier(IOptions<TelegramOptions> options, ITelegra
         ],
     ]);
 
-    /// <summary>Cancel or Retry while the job waits for it; no buttons once it has moved on.</summary>
     public static InlineKeyboardMarkup? ResumeButtons(TailoredResumeMessage message) => ButtonOf(message.Button);
 }

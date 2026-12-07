@@ -39,14 +39,14 @@ function PreferencesForm({ initial }: { initial: JobPreferences }) {
         label="Companies to skip (comma-separated)"
         separator="commas"
         rows={2}
-        value={prefs.excludedCompanies}
+        initialValue={prefs.excludedCompanies}
         onChange={(v) => set('excludedCompanies', v)}
       />
       <ListTextArea
         label="Skip jobs that mention (comma-separated)"
         separator="commas"
         rows={2}
-        value={prefs.bannedKeywords}
+        initialValue={prefs.bannedKeywords}
         onChange={(v) => set('bannedKeywords', v)}
       />
       <div className="grid gap-3 sm:grid-cols-3">

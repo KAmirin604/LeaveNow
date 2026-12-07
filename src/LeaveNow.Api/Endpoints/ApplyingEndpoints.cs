@@ -8,7 +8,6 @@ using Microsoft.EntityFrameworkCore;
 
 namespace LeaveNow.Api.Endpoints;
 
-/// <summary>Application attempts, their screenshots and the questions forms asked (milestone 6 decision 10).</summary>
 public static class ApplyingEndpoints
 {
     /// <param name="ScreenshotUrl">Null when the attempt has no screenshot.</param>
@@ -60,7 +59,6 @@ public static class ApplyingEndpoints
             .Join(db.Jobs, q => q.JobPostingId, j => j.Id, (q, j) => new QuestionItem(q.Id, j.Id, j.Title, j.Company, q.Question, q.Kind, q.Options, q.AskedAt))
             .ToListAsync(cancellationToken));
 
-    /// <summary>Answering in Settings works like answering on Telegram, and the answer goes into the answer bank too.</summary>
     private static async Task<IResult> Answer(
         int id, AnswerRequest request, LeaveNowDbContext db, IBackgroundJobClient jobs, TimeProvider clock, CancellationToken cancellationToken)
     {

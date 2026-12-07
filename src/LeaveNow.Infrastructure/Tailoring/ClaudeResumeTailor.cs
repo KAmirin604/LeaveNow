@@ -10,7 +10,6 @@ using Microsoft.Extensions.Options;
 
 namespace LeaveNow.Infrastructure.Tailoring;
 
-/// <summary>Design §4 step 5: both the tailoring and the verification pass use the writing model (decision 4).</summary>
 public sealed class ClaudeResumeTailor(IClaudeJsonClient claude, IOptions<ClaudeOptions> options) : IResumeTailor
 {
     private const int MaxAttempts = 2;
@@ -27,7 +26,7 @@ public sealed class ClaudeResumeTailor(IClaudeJsonClient claude, IOptions<Claude
         JobPosting job, ProfileData profile, FullScore? score, IReadOnlyList<string> unsupportedClaims, CancellationToken cancellationToken)
     {
         var message = new StringBuilder();
-        AppendProfile(message, profile);
+        AppendNumberedProfileWithoutContact(message, profile);
         message.AppendLine("<job>");
         message.AppendLine($"<title>{job.Title}</title>");
         message.AppendLine($"<company>{job.Company}</company>");
@@ -72,7 +71,7 @@ public sealed class ClaudeResumeTailor(IClaudeJsonClient claude, IOptions<Claude
     public async Task<IReadOnlyList<string>> VerifyAsync(TailoredContent content, ProfileData profile, CancellationToken cancellationToken)
     {
         var message = new StringBuilder();
-        AppendProfile(message, profile);
+        AppendNumberedProfileWithoutContact(message, profile);
         message.AppendLine("<claims>");
         message.AppendLine(JsonSerializer.Serialize(TailoredResumeBuilder.Claims(content, profile), PromptJson));
         message.AppendLine("</claims>");
@@ -83,7 +82,6 @@ public sealed class ClaudeResumeTailor(IClaudeJsonClient claude, IOptions<Claude
             (IReadOnlyList<string>)reply.Unsupported.Select(u => $"{u.Claim.Trim()} ({u.Reason.Trim()})").ToList(), cancellationToken);
     }
 
-    /// <summary>A reply that isn't valid JSON, misses a field or points outside the profile gets one more try (design §7).</summary>
     private async Task<TResult> AskAsync<TReply, TResult>(
         ClaudeJsonRequest request, string stage, Func<TReply, TResult> read, CancellationToken cancellationToken)
     {
@@ -104,8 +102,7 @@ public sealed class ClaudeResumeTailor(IClaudeJsonClient claude, IOptions<Claude
         }
     }
 
-    /// <summary>The profile with explicit indices, so Claude can cite what it uses. Contact details are left out: code copies them.</summary>
-    private static void AppendProfile(StringBuilder message, ProfileData profile)
+    private static void AppendNumberedProfileWithoutContact(StringBuilder message, ProfileData profile)
     {
         var indexed = new
         {

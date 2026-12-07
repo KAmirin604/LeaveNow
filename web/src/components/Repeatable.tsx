@@ -1,7 +1,6 @@
 import { useRef, useState, type ReactNode } from 'react'
 import { dangerLink, secondaryButton } from './styles'
 
-/** A list of sub-forms with Add / Remove. Keys stay stable across removals so each item keeps its own input state. */
 export function Repeatable<T>({
   title,
   items,

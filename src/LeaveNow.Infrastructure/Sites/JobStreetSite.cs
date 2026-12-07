@@ -6,7 +6,6 @@ using LeaveNow.Infrastructure.Browser;
 
 namespace LeaveNow.Infrastructure.Sites;
 
-/// <summary>JobStreet Malaysia read and applied to through LeaveNow's Chrome window; <see cref="JobStreetPages"/> and <see cref="JobStreetApplyPages"/> do the reading.</summary>
 public sealed class JobStreetSite(IBrowserSession browser, TimeProvider clock) : IJobSite
 {
     public JobSource Source => JobSource.JobStreet;
@@ -14,8 +13,8 @@ public sealed class JobStreetSite(IBrowserSession browser, TimeProvider clock) :
     public bool CanApply => true;
 
     public async Task<ApplyResult> ApplyAsync(
-        JobPosting job, ResumeFile resume, AnswerResolver answers, bool dryRun, Func<CancellationToken, Task> beforeSubmit, CancellationToken cancellationToken) =>
-        await ApplyFormRunner.RunAsync(await JobStreetApplyForm.OpenAsync(browser, job, cancellationToken), answers, resume, dryRun, beforeSubmit, cancellationToken);
+        JobPosting job, ResumeFile resume, AnswerResolver answers, bool dryRun, Func<CancellationToken, Task> recordSubmitBeforePressing, CancellationToken cancellationToken) =>
+        await ApplyFormRunner.RunAsync(await JobStreetApplyForm.OpenAsync(browser, job, cancellationToken), answers, resume, dryRun, recordSubmitBeforePressing, cancellationToken);
 
     public async Task<SearchPage> SearchAsync(SavedSearch search, int pageNumber, CancellationToken cancellationToken)
     {

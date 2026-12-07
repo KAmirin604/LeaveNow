@@ -16,7 +16,6 @@ public sealed class ScoringJobsTests : IDisposable
     private const string Haiku = "test-screening-model";
     private const string Sonnet = "test-writing-model";
 
-    // 0.40 * 80 + 0.25 * 75 + 0.15 * 70 + 0.20 * 70 = 32 + 18.75 + 10.5 + 14 = 75.25
     private const string FullReplyTotalling75 = """
         { "skills": 80, "seniority": 75, "domain": 70, "locationSalary": 70, "topMatches": ["C#"], "missingSkills": ["Go"] }
         """;

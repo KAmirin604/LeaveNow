@@ -104,10 +104,6 @@ public static class JobEndpoints
                 : null,
             await ApplyingEndpoints.AttemptsAsync(db, id, cancellationToken)));
     }
-    /// <summary>
-    /// The dashboard's Approve (design §4): a Notified or Below threshold job becomes Approved and is queued for
-    /// tailoring, as GO does on Telegram.
-    /// </summary>
     private static async Task<IResult> Approve(int id, LeaveNowDbContext db, IBackgroundJobClient backgroundJobs, CancellationToken cancellationToken)
     {
         var job = await db.Jobs.SingleOrDefaultAsync(job => job.Id == id, cancellationToken);
@@ -141,11 +137,6 @@ public static class JobEndpoints
             : Results.NotFound();
     }
 
-    /// <summary>
-    /// Lays out the resume of a job still waiting to be applied to (Tailored, or Needs manual for the user to apply with)
-    /// again from its stored content and the current profile, overwriting the PDF, without calling Claude. For after the
-    /// template or the profile's skill groups change.
-    /// </summary>
     private static async Task<IResult> RenderResume(int id, LeaveNowDbContext db, IResumeRenderer renderer, CancellationToken cancellationToken)
     {
         var job = await db.Jobs.AsNoTracking().SingleOrDefaultAsync(job => job.Id == id, cancellationToken);

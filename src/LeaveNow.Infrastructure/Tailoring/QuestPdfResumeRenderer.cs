@@ -9,12 +9,6 @@ using UglyToad.PdfPig;
 
 namespace LeaveNow.Infrastructure.Tailoring;
 
-/// <summary>
-/// One fixed template laid out like the user's own resume (decision 7): a compact single column in Liberation Serif,
-/// a centred header, and underlined capital headings for summary, work experience, prototypes and hackathons,
-/// education, skills and other. No images, tables or colour, so job-site parsers read it cleanly. Shortens the
-/// resume until it fits on two pages.
-/// </summary>
 public sealed class QuestPdfResumeRenderer : IResumeRenderer
 {
     private const int MaxPages = 2;
@@ -22,7 +16,6 @@ public sealed class QuestPdfResumeRenderer : IResumeRenderer
     private const float BodySize = 10.5f;
     private const string RangeDash = "–";
 
-    // The font ships inside this assembly so a PDF looks the same on any machine, whatever fonts it has installed.
     private static readonly Lazy<bool> FontsRegistered = new(() =>
     {
         var assembly = typeof(QuestPdfResumeRenderer).Assembly;
@@ -84,7 +77,7 @@ public sealed class QuestPdfResumeRenderer : IResumeRenderer
                     Entry(item, project.Title, project.Subtitle, project.Year, ProjectBullets(project)));
 
                 Section(column, "EDUCATION", resume.Education, (item, entry) =>
-                    Entry(item, entry.Institution, entry.Qualification, ClassOf(entry.EndDate), Lines(entry.Details)));
+                    Entry(item, entry.Institution, entry.Qualification, ClassOf(entry.EndDate), DetailBullets(entry.Details)));
 
                 Skills(column, resume.Skills, resume.Languages);
 
@@ -134,7 +127,6 @@ public sealed class QuestPdfResumeRenderer : IResumeRenderer
         }
     }
 
-    /// <summary>A bold name; then an italic line with the role or placement on the left and the dates on the right; then bullets.</summary>
     private static void Entry(ColumnDescriptor column, string name, string subtitle, string dates, IEnumerable<string> bullets)
     {
         if (!string.IsNullOrWhiteSpace(name))
@@ -191,7 +183,6 @@ public sealed class QuestPdfResumeRenderer : IResumeRenderer
         }
     }
 
-    /// <summary>A "•" with the text hanging beside it, so wrapped lines line up under the first word.</summary>
     private static void Bullet(IContainer container, Action<TextDescriptor> content) =>
         container.Row(row =>
         {
@@ -211,14 +202,9 @@ public sealed class QuestPdfResumeRenderer : IResumeRenderer
         }
     }
 
-    /// <summary>Education details are one string in the profile; each ";" or line break starts a bullet.</summary>
-    private static IEnumerable<string> Lines(string text) =>
+    private static IEnumerable<string> DetailBullets(string text) =>
         text.Split([';', '\n'], StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries);
 
-    /// <summary>
-    /// "Proficient in Malay and English": languages sharing a level make one phrase, in profile order. The level is the
-    /// profile's own word, so the line never claims more than the profile says.
-    /// </summary>
     private static string SpokenLanguages(IReadOnlyList<LanguageEntry> languages)
     {
         var phrases = languages
@@ -233,14 +219,12 @@ public sealed class QuestPdfResumeRenderer : IResumeRenderer
         return string.Join("; ", phrases);
     }
 
-    /// <summary>"Class of 2024" from an end date of "2024" or "2024-06"; nothing while still studying.</summary>
     private static string ClassOf(string end)
     {
         var value = end.Trim();
         return value.Length >= 4 && int.TryParse(value[..4], CultureInfo.InvariantCulture, out var year) ? $"Class of {year}" : "";
     }
 
-    /// <summary>"March 2024 – Present" from "2024-03" and "Present"; a year alone stays a year.</summary>
     private static string Range(string start, string end) => Joined($" {RangeDash} ", Date(start), Date(end));
 
     private static string Date(string text)

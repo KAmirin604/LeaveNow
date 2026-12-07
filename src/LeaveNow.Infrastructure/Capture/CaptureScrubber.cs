@@ -23,13 +23,11 @@ public static partial class CaptureScrubber
 
     private const RegexOptions Matching = RegexOptions.IgnoreCase | RegexOptions.CultureInvariant;
 
-    // Letters and digits only, so "Aisha_Rahman_Resume.pdf" and "aisha.rahman" still match a name part.
-    private const string WordStart = @"(?<![\p{L}\p{N}])";
-    private const string WordEnd = @"(?![\p{L}\p{N}])";
+    private const string NotAfterLetterOrDigit = @"(?<![\p{L}\p{N}])";
+    private const string NotBeforeLetterOrDigit = @"(?![\p{L}\p{N}])";
 
     private static readonly HashSet<string> NameConnectors = new(StringComparer.OrdinalIgnoreCase) { "bin", "binti", "binte", "bte" };
 
-    /// <summary>The contact details plus the employers and schools, which forms show back as work history and education.</summary>
     public static IReadOnlyList<PersonalTerm> TermsFrom(ProfileData profile, IEnumerable<string> extraTerms)
     {
         var terms = TermsFrom(profile.Contact, extraTerms).ToList();
@@ -125,11 +123,11 @@ public static partial class CaptureScrubber
         var words = text.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries);
         if (words.Length > 0)
         {
-            terms.Add(new PersonalTerm(label, new Regex($@"{WordStart}{string.Join(@"[\s _.]+", words.Select(Regex.Escape))}{WordEnd}", Matching)));
+            terms.Add(new PersonalTerm(label, new Regex($@"{NotAfterLetterOrDigit}{string.Join(@"[\s _.]+", words.Select(Regex.Escape))}{NotBeforeLetterOrDigit}", Matching)));
         }
     }
 
-    private static Regex WholeWord(string word) => new($"{WordStart}{Regex.Escape(word)}{WordEnd}", Matching);
+    private static Regex WholeWord(string word) => new($"{NotAfterLetterOrDigit}{Regex.Escape(word)}{NotBeforeLetterOrDigit}", Matching);
 
     private static Regex Digits(string digits) =>
         new($@"(?<!\d){string.Join(@"[\s\-().]*", digits.Select(digit => digit.ToString()))}(?!\d)", Matching);
@@ -179,7 +177,6 @@ public static partial class CaptureScrubber
         RegexOptions.IgnoreCase)]
     private static partial Regex MaskedElement();
 
-    /// <summary>A textarea holds what the user wrote, such as a saved cover letter.</summary>
     [GeneratedRegex(@"(?<open><textarea\b[^>]*>)[\s\S]*?(?<close></textarea\s*>)", RegexOptions.IgnoreCase)]
     private static partial Regex TextareaText();
 

@@ -15,16 +15,13 @@ export class ApiError extends Error {
 
 async function handle<T>(response: Response): Promise<T> {
   if (response.ok) {
-    // 202 Accepted and 204 No Content come back without a body.
     const text = await response.text()
     return (text ? JSON.parse(text) : undefined) as T
   }
   let problem: Problem = {}
   try {
     problem = (await response.json()) as Problem
-  } catch {
-    // Body wasn't JSON; fall back to the status text.
-  }
+  } catch {}
   throw new ApiError(
     response.status,
     problem.detail ?? problem.title ?? `${response.status} ${response.statusText}`,

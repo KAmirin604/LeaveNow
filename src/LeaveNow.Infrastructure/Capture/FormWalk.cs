@@ -2,11 +2,6 @@ using System.Threading.Channels;
 
 namespace LeaveNow.Infrastructure.Capture;
 
-/// <summary>
-/// Connects the dashboard's Capture this step button to the browser job holding an apply form open. Chrome belongs to
-/// that job's scope and the single browser worker is busy running it, so a capture can't be a job of its own: the
-/// request is handed over in memory and the open walk serves it.
-/// </summary>
 public sealed class FormWalk
 {
     private readonly Lock _gate = new();

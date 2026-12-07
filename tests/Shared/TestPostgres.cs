@@ -3,10 +3,7 @@ using Testcontainers.PostgreSql;
 
 namespace LeaveNow.Tests;
 
-/// <summary>
-/// One throwaway Postgres container per test assembly (Testcontainers' reaper removes it when the run ends).
-/// Every caller gets its own empty database on it, so parallel test classes never share state.
-/// </summary>
+/// <summary>Testcontainers' reaper removes the container when the run ends.</summary>
 public static class TestPostgres
 {
     private static readonly Lazy<Task<PostgreSqlContainer>> Container = new(StartAsync);
@@ -19,7 +16,6 @@ public static class TestPostgres
         return container;
     }
 
-    /// <summary>Creates an empty database and returns its connection string.</summary>
     public static string CreateDatabase()
     {
         var serverConnectionString = Container.Value.GetAwaiter().GetResult().GetConnectionString();

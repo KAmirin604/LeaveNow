@@ -2,10 +2,6 @@ using LeaveNow.Core.Applying;
 
 namespace LeaveNow.Infrastructure.Sites;
 
-/// <summary>
-/// An open apply form in LeaveNow's Chrome window (milestone 6b decision 2): the thin part that reads live values,
-/// fills fields, uploads the resume and presses buttons. What a step means is the site parser's job.
-/// </summary>
 public interface IApplyForm
 {
     /// <summary>The current step, with each field's live value.</summary>

@@ -6,15 +6,12 @@ public enum ApplyStepKind
 {
     /// <summary>A step to fill, possibly with no fields at all, ended by Next or Review.</summary>
     Questions,
-    /// <summary>The last step, with Submit.</summary>
     Review,
-    /// <summary>The page after a submitted application.</summary>
     Success,
     /// <summary>Anything else: never filled and never taken for success.</summary>
     Unrecognised,
 }
 
-/// <summary>The controls the loop presses. The adapter knows each one's selector.</summary>
 public enum FormButton
 {
     Next,
@@ -27,17 +24,11 @@ public enum FormButton
     NoCoverLetter,
 }
 
-/// <summary>What the review step shows back, checked before Submit (milestone 6b decision 3).</summary>
 /// <param name="AttachedResume">The resume file name the application will carry.</param>
 /// <param name="Answered">JobStreet's "You answered N out of M": N, or null where the site shows no count.</param>
 /// <param name="Questions">M of the same count.</param>
-/// <param name="IncludesCoverLetter">JobStreet's saved cover letter is addressed to another employer (decision 7).</param>
 public sealed record ReviewFacts(string? AttachedResume, int? Answered = null, int? Questions = null, bool IncludesCoverLetter = false);
 
-/// <summary>
-/// One step of an apply form as a site parser read it (milestone 6b decision 2): its kind, its fields with handles the
-/// adapter finds again, the buttons present, and what stops it.
-/// </summary>
 public sealed record ApplyPage
 {
     public required ApplyStepKind Kind { get; init; }

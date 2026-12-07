@@ -7,8 +7,7 @@ import type { JobSource } from '@/lib/types'
 
 const sites: readonly JobSource[] = ['LinkedIn', 'JobStreet']
 
-/** Development only: the endpoints behind it exist only when the API runs in Development. */
-export function CaptureSection() {
+export function DevCaptureSection() {
   const [site, setSite] = useState<JobSource | null>('LinkedIn')
   const [url, setUrl] = useState('')
   const open = useMutation({ mutationFn: () => openJobPageForCapture(site ?? 'LinkedIn', url.trim()) })

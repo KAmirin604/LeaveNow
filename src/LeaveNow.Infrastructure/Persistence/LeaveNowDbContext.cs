@@ -76,7 +76,6 @@ public class LeaveNowDbContext(DbContextOptions<LeaveNowDbContext> options) : Db
 
         modelBuilder.Entity<JobScore>(score =>
         {
-            // A job is scored once per stage, so a retried or repeated scoring job can't add a second row.
             score.HasIndex(s => new { s.JobPostingId, s.Stage }).IsUnique();
             score.Property(s => s.Stage).HasConversion<string>();
             score.Property(s => s.Breakdown).HasConversion(ScoreBreakdownJson.Converter).HasColumnType("jsonb");
@@ -85,7 +84,6 @@ public class LeaveNowDbContext(DbContextOptions<LeaveNowDbContext> options) : Db
 
         modelBuilder.Entity<TailoredResume>(resume =>
         {
-            // One per job: a new tailoring run replaces the row instead of adding a version (design §5).
             resume.HasIndex(r => r.JobPostingId).IsUnique();
             resume.Property(r => r.Content).HasConversion(TailoredContentJson.Converter, TailoredContentJson.Comparer).HasColumnType("jsonb");
             resume.HasOne<JobPosting>().WithMany().HasForeignKey(r => r.JobPostingId).OnDelete(DeleteBehavior.Cascade);

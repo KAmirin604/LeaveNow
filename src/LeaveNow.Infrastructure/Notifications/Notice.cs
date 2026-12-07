@@ -3,18 +3,12 @@ using LeaveNow.Core.Sites;
 
 namespace LeaveNow.Infrastructure.Notifications;
 
-/// <summary>
-/// A message for the user that isn't a job alert (decision 3 of milestone 4). It is added in the same save as the event
-/// it reports, and the Telegram flush sends it, so a notice raised while Telegram is unreachable goes out later.
-/// </summary>
 public class Notice
 {
     public int Id { get; set; }
     public required string Text { get; set; }
     public DateTimeOffset CreatedAt { get; set; }
-    /// <summary>Null until sent.</summary>
     public DateTimeOffset? SentAt { get; set; }
-    /// <summary>Unique when set, so a notice that must go out at most once per period can't be added twice.</summary>
     public string? DedupeKey { get; set; }
 
     public static Notice SitePaused(SiteState site, DateTimeOffset now) => new()
@@ -23,7 +17,6 @@ public class Notice
         CreatedAt = now,
     };
 
-    /// <summary>One per local day, however many scoring jobs fail (design §7).</summary>
     public static Notice ClaudeFailing(string error, DateTimeOffset now, DateOnly localDay) => new()
     {
         Text = $"Claude calls are failing, so new jobs aren't being scored. The jobs stay Screened and are scored again on the next scan. Last error: {MessageHtml.Cut(error, 300)}",
@@ -33,7 +26,6 @@ public class Notice
 
     public static string ClaudeFailingKey(DateOnly localDay) => $"claude-failing:{localDay:yyyy-MM-dd}";
 
-    /// <summary>One per local day (design §6): approved jobs wait for tomorrow.</summary>
     public static Notice ApplyCapReached(int cap, DateTimeOffset now, DateOnly localDay) => new()
     {
         Text = $"Today's cap of {cap} applications is reached. Approved jobs stay queued and LeaveNow applies to them tomorrow.",

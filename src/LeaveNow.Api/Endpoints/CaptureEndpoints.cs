@@ -23,7 +23,7 @@ public static class CaptureEndpoints
     public static RouteGroupBuilder MapCaptureEndpoints(this RouteGroupBuilder api)
     {
         api.MapPost("/dev/captures", Capture);
-        api.MapPost("/dev/captures/walk", Walk);
+        api.MapPost("/dev/captures/walk", OpenApplyFormInChromeToWalkByHand);
         api.MapPost("/dev/captures/current", CaptureCurrent);
         return api;
     }
@@ -41,8 +41,7 @@ public static class CaptureEndpoints
         return Results.Accepted();
     }
 
-    /// <summary>Opens a job's page in LeaveNow's Chrome for the user to walk its apply form by hand (milestone 6 decision 9).</summary>
-    private static async Task<IResult> Walk(WalkRequest request, LeaveNowDbContext db, IBackgroundJobClient jobs, CancellationToken cancellationToken)
+    private static async Task<IResult> OpenApplyFormInChromeToWalkByHand(WalkRequest request, LeaveNowDbContext db, IBackgroundJobClient jobs, CancellationToken cancellationToken)
     {
         var errors = await ValidateAsync(request.Site, request.Url, db, cancellationToken);
         if (!errors.IsValid)

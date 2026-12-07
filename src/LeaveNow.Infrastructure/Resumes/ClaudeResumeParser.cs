@@ -30,7 +30,6 @@ public sealed class ClaudeResumeParser(IClaudeJsonClient claude, IOptions<Claude
             }
             catch (JsonException) when (attempt < MaxAttempts)
             {
-                // Malformed reply: ask once more.
             }
             catch (JsonException ex)
             {
