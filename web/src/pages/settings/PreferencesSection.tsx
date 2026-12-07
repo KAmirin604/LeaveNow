@@ -62,6 +62,11 @@ function PreferencesForm({ initial }: { initial: JobPreferences }) {
           onChange={(v) => set('expectedMonthlySalary', v)}
         />
         <NumberInput
+          label="Expected monthly salary in SGD (Singapore jobs)"
+          value={prefs.expectedMonthlySalarySgd}
+          onChange={(v) => set('expectedMonthlySalarySgd', v)}
+        />
+        <NumberInput
           label="Max years of experience required"
           value={prefs.maxYearsRequired}
           onChange={(v) => set('maxYearsRequired', v)}

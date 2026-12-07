@@ -316,6 +316,9 @@ namespace LeaveNow.Infrastructure.Persistence.Migrations
                     b.Property<int?>("ExpectedMonthlySalary")
                         .HasColumnType("integer");
 
+                    b.Property<int?>("ExpectedMonthlySalarySgd")
+                        .HasColumnType("integer");
+
                     b.Property<int?>("MaxYearsRequired")
                         .HasColumnType("integer");
 
