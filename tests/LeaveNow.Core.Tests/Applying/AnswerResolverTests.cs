@@ -42,6 +42,37 @@ public class AnswerResolverTests
     }
 
     [Fact]
+    public void A_job_in_singapore_gets_the_sgd_expected_salary_even_over_a_prefilled_figure()
+    {
+        var preferences = new JobPreferences { ExpectedMonthlySalary = 8000, ExpectedMonthlySalarySgd = 6500 };
+        var resolver = new AnswerResolver(new ApplicantFacts(new ProfileData(), preferences, [], Pdf, "Singapore (Hybrid)"));
+
+        Assert.Equal("6500", resolver.Resolve(Field("What is your expected salary per month?"))?.Value);
+        Assert.Equal("6500", resolver.Resolve(Field("Expected salary", value: "8000"))?.Value);
+    }
+
+    [Fact]
+    public void A_job_in_singapore_without_an_sgd_salary_uses_a_saved_answer_or_asks_and_never_the_myr_figure()
+    {
+        var preferences = new JobPreferences { ExpectedMonthlySalary = 8000 };
+        var asked = new AnswerResolver(new ApplicantFacts(new ProfileData(), preferences, [], Pdf, "Singapore"));
+        var saved = new AnswerResolver(new ApplicantFacts(
+            new ProfileData(), preferences, [Entry(1, "What is your expected salary per month?", "7000")], Pdf, "Singapore"));
+
+        Assert.Null(asked.Resolve(Field("What is your expected salary per month?", value: "8000")));
+        Assert.Equal("7000", saved.Resolve(Field("What is your expected salary per month?"))?.Value);
+    }
+
+    [Fact]
+    public void A_job_in_malaysia_keeps_the_myr_expected_salary()
+    {
+        var preferences = new JobPreferences { ExpectedMonthlySalary = 8000, ExpectedMonthlySalarySgd = 6500 };
+        var resolver = new AnswerResolver(new ApplicantFacts(new ProfileData(), preferences, [], Pdf, "Kuala Lumpur, Malaysia"));
+
+        Assert.Equal("8000", resolver.Resolve(Field("What is your expected salary per month?"))?.Value);
+    }
+
+    [Fact]
     public void The_profile_email_replaces_the_sites_preselected_one_when_it_is_an_option()
     {
         var resolver = Resolver();

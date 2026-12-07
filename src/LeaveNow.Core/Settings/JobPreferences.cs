@@ -13,6 +13,8 @@ public class JobPreferences
     public string SalaryCurrency { get; set; } = "MYR";
     public int? MinMonthlySalary { get; set; }
     public int? ExpectedMonthlySalary { get; set; }
+    /// <summary>What forms for a job in Singapore are told; <see cref="ExpectedMonthlySalary"/> is in <see cref="SalaryCurrency"/>.</summary>
+    public int? ExpectedMonthlySalarySgd { get; set; }
     public int? MaxYearsRequired { get; set; }
     public bool AllowOnSite { get; set; } = true;
     public bool AllowHybrid { get; set; } = true;
@@ -37,6 +39,10 @@ public class JobPreferences
         if (ExpectedMonthlySalary < 0)
         {
             errors.Add("expectedMonthlySalary", "Must be zero or more.");
+        }
+        if (ExpectedMonthlySalarySgd < 0)
+        {
+            errors.Add("expectedMonthlySalarySgd", "Must be zero or more.");
         }
         if (MaxYearsRequired is < 0 or > 50)
         {

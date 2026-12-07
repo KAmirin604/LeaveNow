@@ -201,7 +201,7 @@ public sealed class ApplyJobs(
         job.MoveTo(JobStatus.Applying);
         await db.SaveChangesAsync(cancellationToken);
 
-        var answers = new AnswerResolver(new ApplicantFacts(profile, preferences, bank, resume.PdfPath));
+        var answers = new AnswerResolver(new ApplicantFacts(profile, preferences, bank, resume.PdfPath, job.Location));
         try
         {
             var result = await site.ApplyAsync(
