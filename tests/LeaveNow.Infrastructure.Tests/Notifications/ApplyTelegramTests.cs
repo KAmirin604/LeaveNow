@@ -79,7 +79,8 @@ public sealed class ApplyTelegramTests : IDisposable
         return job;
     }
 
-    private async Task<ApplicationAttempt> AddAttemptAsync(int jobId, ApplyOutcome outcome, string? error = null, bool screenshot = true)
+    private async Task<ApplicationAttempt> AddAttemptAsync(
+        int jobId, ApplyOutcome outcome, string? error = null, bool screenshot = true, int screenshotHeight = 783)
     {
         await using var db = _db.Create();
         var attempt = ApplicationAttempt.Start(jobId, dryRun: outcome == ApplyOutcome.DryRun, _clock.Now);
@@ -89,7 +90,7 @@ public sealed class ApplyTelegramTests : IDisposable
         if (screenshot)
         {
             attempt.ScreenshotPath = Path.Combine(_dataDirectory, $"{jobId}-{attempt.Id}.png");
-            await File.WriteAllBytesAsync(attempt.ScreenshotPath, [0x89, 0x50, 0x4E, 0x47]);
+            await File.WriteAllBytesAsync(attempt.ScreenshotPath, TelegramPhotoTests.PngOfSize(1398, screenshotHeight));
             await db.SaveChangesAsync();
         }
 
@@ -278,6 +279,20 @@ public sealed class ApplyTelegramTests : IDisposable
         Assert.Contains("href=\"https://www.linkedin.com/jobs/view/42\"", document.Caption);
         Assert.Equal([$"done:{manual.Id}"], ButtonData(document.ReplyMarkup));
         Assert.Empty(_telegram.Sent);
+    }
+
+    [Fact]
+    public async Task A_screenshot_too_tall_for_a_telegram_photo_goes_as_a_file_and_the_messages_after_it_still_go()
+    {
+        var tall = await AddJobAsync(JobStatus.Applied);
+        var next = await AddJobAsync(JobStatus.Applied);
+        await AddAttemptAsync(tall.Id, ApplyOutcome.Applied, screenshotHeight: 10_667);
+        await AddAttemptAsync(next.Id, ApplyOutcome.Applied);
+
+        await FlushAsync();
+
+        Assert.StartsWith("<b>Applied: Backend Developer</b>", Assert.Single(_telegram.Documents).Caption);
+        Assert.StartsWith("<b>Applied: Backend Developer</b>", Assert.Single(_telegram.Photos).Caption);
     }
 
     [Fact]
