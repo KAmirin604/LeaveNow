@@ -17,6 +17,9 @@ public sealed partial class BrowserSession(
     IOptions<BrowserOptions> options,
     TimeProvider clock) : IBrowserSession, IDisposable
 {
+    // Far enough out to miss a second monitor on either side.
+    private const string OffScreenPosition = "--window-position=-10000,-10000";
+
     private IPlaywright? _playwright;
     private IBrowserContext? _context;
     private IPage? _page;
@@ -41,6 +44,7 @@ public sealed partial class BrowserSession(
                 Channel = options.Value.Channel,
                 Headless = options.Value.Headless,
                 ViewportSize = ViewportSize.NoViewport,
+                Args = options.Value.OffScreen ? [OffScreenPosition] : [],
             });
             _contextClosed = false;
             _context.Close += (_, _) => _contextClosed = true;
@@ -99,8 +103,22 @@ public sealed partial class BrowserSession(
         }
     }
 
+    public async Task ShowWindowAsync()
+    {
+        var page = await PageAsync();
+        var cdp = await _context!.NewCDPSessionAsync(page);
+        var window = await cdp.SendAsync("Browser.getWindowForTarget");
+        await cdp.SendAsync("Browser.setWindowBounds", new Dictionary<string, object>
+        {
+            ["windowId"] = window!.Value.GetProperty("windowId").GetInt32(),
+            ["bounds"] = new Dictionary<string, object> { ["left"] = 80, ["top"] = 60, ["width"] = 1280, ["height"] = 900, ["windowState"] = "normal" },
+        });
+        await page.BringToFrontAsync();
+    }
+
     public async Task OpenLoginAsync(Uri loginUrl, CancellationToken cancellationToken)
     {
+        await ShowWindowAsync();
         var page = await PageAsync();
         var closed = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         page.Close += (_, _) => closed.TrySetResult();

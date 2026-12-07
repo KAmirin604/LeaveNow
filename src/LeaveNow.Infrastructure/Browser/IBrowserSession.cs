@@ -20,6 +20,9 @@ public interface IBrowserSession : IAsyncDisposable
     /// <summary>A full-page PNG of the current page, or null if no page is open. Never starts Chrome.</summary>
     Task<byte[]?> ScreenshotAsync(CancellationToken cancellationToken);
 
-    /// <summary>Opens <paramref name="loginUrl"/> for the user to log in by hand, and returns when they close the window or the timeout passes.</summary>
+    /// <summary>Opens <paramref name="loginUrl"/> on screen for the user to log in by hand, and returns when they close the window or the timeout passes.</summary>
     Task OpenLoginAsync(Uri loginUrl, CancellationToken cancellationToken);
+
+    /// <summary>Brings the window onto the screen, in front, for something the user does by hand. Starts Chrome if needed.</summary>
+    Task ShowWindowAsync();
 }
