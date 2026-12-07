@@ -48,9 +48,11 @@ public sealed class DiscoveryRunner(
 
             var scan = new SiteScan(site, state);
             await FinishPendingAsync(scan, preferences, cancellationToken);
-            foreach (var search in searches.Where(s => s.Includes(site.Source)))
+            var siteSearches = searches.Where(s => s.Includes(site.Source)).ToList();
+            for (var i = 0; i < siteSearches.Count; i++)
             {
-                await ScanSearchAsync(scan, search, preferences, cancellationToken);
+                var fairShare = (Policy.MaxNewJobsPerSiteRun - scan.Added) / (siteSearches.Count - i);
+                await ScanSearchAsync(scan, siteSearches[i], scan.Added + fairShare, preferences, cancellationToken);
             }
 
             state.MarkScanned(clock.GetUtcNow());
@@ -98,12 +100,12 @@ public sealed class DiscoveryRunner(
         }
     }
 
-    private async Task ScanSearchAsync(SiteScan scan, SavedSearch search, JobPreferences preferences, CancellationToken cancellationToken)
+    private async Task ScanSearchAsync(SiteScan scan, SavedSearch search, int stopAtAdded, JobPreferences preferences, CancellationToken cancellationToken)
     {
         var pages = Policy.PagesToRead(random);
         for (var pageNumber = 1; pageNumber <= pages; pageNumber++)
         {
-            if (IsPaused(scan) || CapReached(scan))
+            if (IsPaused(scan) || scan.Added >= stopAtAdded)
             {
                 return;
             }
@@ -116,7 +118,7 @@ public sealed class DiscoveryRunner(
 
             foreach (var summary in page.Jobs)
             {
-                if (IsPaused(scan) || CapReached(scan))
+                if (IsPaused(scan) || scan.Added >= stopAtAdded)
                 {
                     return;
                 }
@@ -212,8 +214,6 @@ public sealed class DiscoveryRunner(
     }
 
     private bool IsPaused(SiteScan scan) => scan.State.IsPaused(clock.GetUtcNow());
-
-    private bool CapReached(SiteScan scan) => scan.Added >= Policy.MaxNewJobsPerSiteRun;
 
     private sealed class SiteScan(IJobSite site, SiteState state)
     {

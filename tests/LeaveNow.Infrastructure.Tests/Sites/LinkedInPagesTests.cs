@@ -172,6 +172,19 @@ public class LinkedInPagesTests
         Assert.Equal("Kuala Lumpur", HttpUtility.ParseQueryString(page1.Query)["location"]);
         Assert.Null(HttpUtility.ParseQueryString(page1.Query)["start"]);
         Assert.Equal("25", HttpUtility.ParseQueryString(page2.Query)["start"]);
-        Assert.Equal("Malaysia", HttpUtility.ParseQueryString(anywhere.Query)["location"]);
+        Assert.Equal("106808692", HttpUtility.ParseQueryString(anywhere.Query)["geoId"]);
+        Assert.Null(HttpUtility.ParseQueryString(anywhere.Query)["location"]);
+    }
+
+    [Theory]
+    [InlineData("Singapore", "102454443")]
+    [InlineData(" singapore ", "102454443")]
+    [InlineData("Malaysia", "106808692")]
+    public void Known_countries_go_to_linkedin_as_geo_ids(string location, string geoId)
+    {
+        var url = LinkedInPages.SearchUrl(new SavedSearch { Keywords = "C# developer", Location = location }, 1);
+
+        Assert.Equal(geoId, HttpUtility.ParseQueryString(url.Query)["geoId"]);
+        Assert.Null(HttpUtility.ParseQueryString(url.Query)["location"]);
     }
 }
