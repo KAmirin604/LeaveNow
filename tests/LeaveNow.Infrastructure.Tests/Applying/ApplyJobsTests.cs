@@ -26,7 +26,6 @@ public sealed class ApplyJobsTests : IDisposable
     public const string Authorised = "Are you authorised to work in Malaysia?";
     public const string HeardFrom = "How did you hear about this job?";
 
-    /// <summary>Steps, a prefilled field, a choice the bank knows, one it may not, and a file upload (decision 8).</summary>
     public static readonly List<FormStep> Form =
     [
         new()

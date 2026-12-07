@@ -11,10 +11,6 @@ public sealed record FixtureScore(int Quick, FixtureFullScore? Full);
 
 public sealed record FixtureFullScore(ScoreBreakdown Breakdown, List<string> TopMatches, List<string> MissingSkills);
 
-/// <summary>
-/// An <see cref="IJobScorer"/> that never calls Claude: it answers with recorded scores by job title. A verification run
-/// loads it from the file named by Claude:FixtureFile, the way <see cref="Sites.FixtureJobSite"/> replaces the real sites.
-/// </summary>
 public sealed class FixtureJobScorer(IReadOnlyDictionary<string, FixtureScore> scores) : IJobScorer
 {
     public const string Model = "fixture";

@@ -3,25 +3,16 @@ using LeaveNow.Infrastructure.Sites;
 
 namespace LeaveNow.Infrastructure.Tests.Sites;
 
-/// <summary>
-/// Plays captured form steps the way the browser would: Next or Review moves to the next capture, Submit to the one
-/// after the review (or nowhere, past the last). Each read parses the capture with the site's real parser, then lays
-/// what was filled, uploaded and pressed over it, since a capture can't change.
-/// </summary>
 public sealed class FakeApplyForm(Func<string, Uri, ApplyPage> parse, IReadOnlyList<(string Html, Uri Url)> steps) : IApplyForm
 {
     private int _index;
 
-    /// <summary>Live values by field label, as the page holds them. A null value is an empty field.</summary>
     public Dictionary<string, string?> Live { get; } = [];
     public List<(string Label, string Answer)> Filled { get; } = [];
     public List<string> Uploads { get; } = [];
     public List<FormButton> Pressed { get; } = [];
-    /// <summary>Pressing Next or Review on this step leaves it, as a refused step does.</summary>
     public int? StuckAt { get; init; }
-    /// <summary>The resume name the review shows; by default the last upload.</summary>
     public string? ReviewShowsResume { get; init; }
-    /// <summary>Thrown by the Submit press, after which the outcome is unknown.</summary>
     public Exception? SubmitThrows { get; init; }
 
     public Task<ApplyPage> ReadAsync(CancellationToken cancellationToken)

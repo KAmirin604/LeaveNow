@@ -120,7 +120,6 @@ public sealed class JobEndpointsTests : IDisposable
 
         var jobs = (await _client.GetFromJsonAsync<List<JobEndpoints.JobListItem>>("/api/jobs", TestJson.Options))!;
 
-        // Backend: 0.40 * 90 + 0.25 * 80 + 0.15 * 70 + 0.20 * 80 = 82.5, rounded to 83.
         Assert.Equal([("Data Analyst", JobStatus.BelowThreshold, (int?)30), ("Backend Developer", JobStatus.Scored, 83)],
             jobs.Select(job => (job.Title, job.Status, job.Score)));
     }

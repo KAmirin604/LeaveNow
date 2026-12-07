@@ -9,7 +9,7 @@ public class BrowserQueueTests
 {
     /// <summary>
     /// Chrome locks its profile folder, so every job that drives the browser must run on the single-worker browser
-    /// queue, and a failed browser job must not retry on its own (a retry is another round of page loads).
+    /// queue.
     /// </summary>
     [Fact]
     public void Every_browser_job_runs_on_the_browser_queue_without_automatic_retries()

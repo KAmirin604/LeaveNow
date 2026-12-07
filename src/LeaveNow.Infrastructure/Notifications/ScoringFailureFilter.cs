@@ -9,10 +9,7 @@ using Npgsql;
 
 namespace LeaveNow.Infrastructure.Notifications;
 
-/// <summary>
-/// Design §7: when a scoring job fails for good, add the "Claude is failing" notice, at most one per local day.
-/// Hangfire applies the Failed state only once the retries are used up, so a retry alone never warns.
-/// </summary>
+/// <summary>Hangfire applies the Failed state only once the retries are used up, so a retry alone never warns.</summary>
 public sealed class ScoringFailureFilter(IServiceScopeFactory scopes, ILogger<ScoringFailureFilter> logger) : IApplyStateFilter
 {
     public void OnStateApplied(ApplyStateContext context, IWriteOnlyTransaction transaction)

@@ -11,11 +11,13 @@ public static class WordText
         var builder = new StringBuilder(text.Length);
         foreach (var c in text.ToLowerInvariant())
         {
-            builder.Append(char.IsLetterOrDigit(c) || c is '#' or '+' ? c : ' ');
+            builder.Append(IsWordChar(c) ? c : ' ');
         }
 
         return string.Join(' ', builder.ToString().Split(' ', StringSplitOptions.RemoveEmptyEntries));
     }
+
+    public static bool IsWordChar(char c) => char.IsLetterOrDigit(c) || c is '#' or '+';
 
     /// <summary>True when <paramref name="phrase"/> appears in <paramref name="text"/> as whole words: "intern" matches "Senior Intern" but not "International".</summary>
     public static bool ContainsPhrase(string text, string phrase)

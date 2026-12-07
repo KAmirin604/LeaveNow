@@ -4,7 +4,6 @@ using QuestPDF.Infrastructure;
 
 namespace LeaveNow.Infrastructure.Tests;
 
-/// <summary>Builds small real PDFs in memory so PDF tests need no fixture files.</summary>
 public static class TestPdfs
 {
     static TestPdfs() => QuestPDF.Settings.License = LicenseType.Community;

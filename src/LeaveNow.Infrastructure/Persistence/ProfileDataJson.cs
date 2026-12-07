@@ -5,7 +5,6 @@ using Microsoft.EntityFrameworkCore.Storage.ValueConversion;
 
 namespace LeaveNow.Infrastructure.Persistence;
 
-/// <summary>Stores <see cref="ProfileData"/> as one jsonb column.</summary>
 internal static class ProfileDataJson
 {
     private static readonly JsonSerializerOptions Options = new(JsonSerializerDefaults.Web);

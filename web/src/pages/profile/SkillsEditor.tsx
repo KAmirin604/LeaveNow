@@ -3,7 +3,6 @@ import { NumberInput, Select, TextInput } from '@/components/form'
 import { dangerLink, secondaryButton } from '@/components/styles'
 import { skillLevels, type Skill } from '@/lib/types'
 
-/** One compact row per skill, so a long skills list stays scannable. */
 export function SkillsEditor({ skills, onChange }: { skills: Skill[]; onChange: (skills: Skill[]) => void }) {
   const nextKey = useRef(skills.length)
   const [keys, setKeys] = useState(() => skills.map((_, index) => index))

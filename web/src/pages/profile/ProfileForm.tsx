@@ -71,7 +71,7 @@ export function ProfileForm({
             <ListTextArea
               label="Bullets (one per line)"
               rows={5}
-              value={role.bullets}
+              initialValue={role.bullets}
               onChange={(bullets) => update({ ...role, bullets })}
             />
           </>
@@ -121,7 +121,7 @@ export function ProfileForm({
               label="Technologies (comma-separated)"
               separator="commas"
               rows={1}
-              value={project.technologies}
+              initialValue={project.technologies}
               onChange={(technologies) => update({ ...project, technologies })}
             />
           </>
@@ -130,13 +130,13 @@ export function ProfileForm({
 
       <ListTextArea
         label="Achievements: awards, talks, open source and similar (one per line)"
-        value={profile.achievements}
+        initialValue={profile.achievements}
         onChange={(achievements) => setProfile({ ...profile, achievements })}
       />
 
       <ListTextArea
         label="Certifications (one per line)"
-        value={profile.certifications}
+        initialValue={profile.certifications}
         onChange={(certifications) => setProfile({ ...profile, certifications })}
       />
 

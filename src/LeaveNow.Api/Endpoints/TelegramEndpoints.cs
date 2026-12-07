@@ -18,7 +18,6 @@ public static class TelegramEndpoints
     /// <param name="BotName">The bot's @username, or null without a token or when Telegram didn't answer.</param>
     public sealed record TelegramStatus(TelegramSetup Setup, string? BotName);
 
-    /// <summary>Settings polls this, so an unreachable Telegram must not hold the page up.</summary>
     private static readonly TimeSpan BotNameTimeout = TimeSpan.FromSeconds(5);
 
     public static RouteGroupBuilder MapTelegramEndpoints(this RouteGroupBuilder api)
@@ -29,7 +28,6 @@ public static class TelegramEndpoints
 
     private static async Task<IResult> Get(IServiceProvider services, IOptions<TelegramOptions> options, CancellationToken cancellationToken)
     {
-        // The client is registered only when a bot token is set.
         if (services.GetService<ITelegramBotClient>() is not { } bot)
         {
             return Results.Ok(new TelegramStatus(TelegramSetup.NotSetUp, null));

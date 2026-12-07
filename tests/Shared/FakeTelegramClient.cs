@@ -7,10 +7,7 @@ using Telegram.Bot.Types;
 
 namespace LeaveNow.Tests;
 
-/// <summary>
-/// Stands in for Telegram. Telegram.Bot 22 sends every call through <see cref="SendRequest{TResponse}"/>, so this records
-/// each request and plays back queued updates. Nothing reaches api.telegram.org.
-/// </summary>
+/// <summary>Telegram.Bot 22 sends every call through <see cref="SendRequest{TResponse}"/>.</summary>
 public sealed class FakeTelegramClient : ITelegramBotClient
 {
     public const string BotUsername = "leavenow_test_bot";
@@ -20,7 +17,6 @@ public sealed class FakeTelegramClient : ITelegramBotClient
     private readonly List<Update> _updates = [];
     private int _messageId;
 
-    /// <summary>While true every request except getUpdates throws, as when Telegram is unreachable.</summary>
     public bool Unreachable { get; set; }
 
     public IReadOnlyList<object> Requests
@@ -46,7 +42,6 @@ public sealed class FakeTelegramClient : ITelegramBotClient
 
     public List<AnswerCallbackQueryRequest> Answers => Requests.OfType<AnswerCallbackQueryRequest>().ToList();
 
-    /// <summary>Queues an update for the next getUpdates call that asks for it.</summary>
     public void Push(Update update)
     {
         lock (_gate)

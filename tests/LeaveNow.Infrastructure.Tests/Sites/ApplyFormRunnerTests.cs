@@ -5,13 +5,13 @@ using LeaveNow.Infrastructure.Sites;
 
 namespace LeaveNow.Infrastructure.Tests.Sites;
 
-/// <summary>The decision 3 loop on captured steps of both sites, played by <see cref="FakeApplyForm"/>.</summary>
 public sealed class ApplyFormRunnerTests : IDisposable
 {
     private const string Laravel = "How many years of work experience do you have with Laravel?";
     private const string Commute = "Are you comfortable commuting to this job's location?";
     private const string RightToWork = "Which of the following statements best describes your right to work in Malaysia?";
     private const string Databases = "Which of the following Relational Database Management Systems (RDBMS) are you experienced with?";
+    private const string AssumedJobStreetSuccessHtml = "<html><body><h1>Application sent</h1></body></html>";
 
     private readonly string _pdf = Path.Combine(Path.GetTempPath(), $"leavenow-runner-{Guid.NewGuid():N}.pdf");
     private readonly ResumeFile _resume;
@@ -30,7 +30,6 @@ public sealed class ApplyFormRunnerTests : IDisposable
         JobStreet,
     }
 
-    /// <summary>LinkedIn job 1, or JobStreet job 1, each ending on the page after Submit when <paramref name="withSuccess"/>.</summary>
     private static FakeApplyForm Form(Site site, bool withSuccess = true, int? stuckAt = null, string? reviewShows = null, Exception? submitThrows = null)
     {
         if (site == Site.LinkedIn)
@@ -57,8 +56,7 @@ public sealed class ApplyFormRunnerTests : IDisposable
             .ToList();
         if (withSuccess)
         {
-            // Assumed, not captured: the address leaves /apply/review and the form's buttons are gone (decision 4).
-            jobStreet.Add(("<html><body><h1>Application sent</h1></body></html>", JobStreetApplyPagesTests.At("/job/96303868/apply/success")));
+            jobStreet.Add((AssumedJobStreetSuccessHtml, JobStreetApplyPagesTests.At("/job/96303868/apply/success")));
         }
 
         var jobStreetForm = new FakeApplyForm(JobStreetApplyPages.Parse, jobStreet) { StuckAt = stuckAt, ReviewShowsResume = reviewShows, SubmitThrows = submitThrows };
@@ -97,8 +95,7 @@ public sealed class ApplyFormRunnerTests : IDisposable
         return entry;
     }
 
-    /// <summary>One entry per call of the before-Submit hook: the buttons pressed by then.</summary>
-    private readonly List<List<FormButton>> _beforeSubmit = [];
+    private readonly List<List<FormButton>> _pressedWhenSubmitRecorded = [];
 
     private Task<ApplyResult> RunAsync(FakeApplyForm form, bool dryRun, bool knowsEverything = true) =>
         ApplyFormRunner.RunAsync(
@@ -108,7 +105,7 @@ public sealed class ApplyFormRunnerTests : IDisposable
             dryRun,
             _ =>
             {
-                _beforeSubmit.Add([.. form.Pressed]);
+                _pressedWhenSubmitRecorded.Add([.. form.Pressed]);
                 return Task.CompletedTask;
             },
             CancellationToken.None);
@@ -179,7 +176,7 @@ public sealed class ApplyFormRunnerTests : IDisposable
         Assert.IsType<ApplyResult.Submitted>(result);
         Assert.Single(form.Pressed, FormButton.Submit);
         Assert.Equal(FormButton.Submit, form.Pressed[^1]);
-        Assert.Equal(form.Pressed[..^1], Assert.Single(_beforeSubmit));
+        Assert.Equal(form.Pressed[..^1], Assert.Single(_pressedWhenSubmitRecorded));
     }
 
     [Theory]
@@ -191,7 +188,7 @@ public sealed class ApplyFormRunnerTests : IDisposable
 
         await RunAsync(form, dryRun: false);
 
-        Assert.DoesNotContain(FormButton.Submit, Assert.Single(_beforeSubmit));
+        Assert.DoesNotContain(FormButton.Submit, Assert.Single(_pressedWhenSubmitRecorded));
         Assert.Single(form.Pressed, FormButton.Submit);
     }
 
@@ -206,7 +203,7 @@ public sealed class ApplyFormRunnerTests : IDisposable
 
         await RunAsync(form, dryRun, knowsEverything);
 
-        Assert.Empty(_beforeSubmit);
+        Assert.Empty(_pressedWhenSubmitRecorded);
         Assert.DoesNotContain(FormButton.Submit, form.Pressed);
     }
 
@@ -246,7 +243,7 @@ public sealed class ApplyFormRunnerTests : IDisposable
 
         Assert.Contains("stayed on the same step", failure.Message);
         Assert.DoesNotContain(FormButton.Submit, form.Pressed);
-        Assert.Empty(_beforeSubmit);
+        Assert.Empty(_pressedWhenSubmitRecorded);
     }
 
     [Theory]
@@ -260,7 +257,7 @@ public sealed class ApplyFormRunnerTests : IDisposable
 
         Assert.Contains("Aisha_Rahman_Resume_old.pdf", failure.Message);
         Assert.DoesNotContain(FormButton.Submit, form.Pressed);
-        Assert.Empty(_beforeSubmit);
+        Assert.Empty(_pressedWhenSubmitRecorded);
     }
 
     [Theory]

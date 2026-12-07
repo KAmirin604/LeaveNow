@@ -16,10 +16,6 @@ public sealed class CaptureScrubException(IReadOnlyList<string> leftovers)
     public IReadOnlyList<string> Leftovers { get; } = leftovers;
 }
 
-/// <summary>
-/// Saves real pages for writing and testing the site adapters (milestone 2b). The raw copy, with its screenshot, stays
-/// in the git-ignored data folder; only the scrubbed copy may be copied into tests/.
-/// </summary>
 public sealed partial class CaptureStore(IOptions<StorageOptions> storage, TimeProvider clock)
 {
     private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web)

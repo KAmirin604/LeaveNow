@@ -7,7 +7,6 @@ import type { ProfileData, ProfileResponse } from '@/lib/types'
 import { ProfileForm } from './profile/ProfileForm'
 import { ResumeUpload } from './profile/ResumeUpload'
 
-// Lets the user type a profile by hand instead of uploading a resume.
 const emptyProfile: ProfileData = {
   contact: { fullName: '', email: '', phone: '', location: '', linkedInUrl: '' },
   summary: '',
@@ -24,8 +23,7 @@ const emptyProfile: ProfileData = {
 export default function ProfilePage() {
   const queryClient = useQueryClient()
   const profile = useQuery({ queryKey: ['profile'], queryFn: getProfile })
-  // Bumped after an upload so the form reloads from the merged profile; normal saves keep the form as typed.
-  const [formVersion, setFormVersion] = useState(0)
+  const [resumeUploadRemountKey, setResumeUploadRemountKey] = useState(0)
   const [added, setAdded] = useState<string[] | null>(null)
   const store = (data: ProfileResponse) => queryClient.setQueryData(['profile'], data)
 
@@ -39,11 +37,11 @@ export default function ProfilePage() {
         onUploaded={(data) => {
           store(data)
           setAdded(data.added)
-          setFormVersion((version) => version + 1)
+          setResumeUploadRemountKey((version) => version + 1)
         }}
       />
       {added && <MergeSummary added={added} />}
-      <ProfileForm key={formVersion} initial={profile.data?.data ?? emptyProfile} onSaved={store} />
+      <ProfileForm key={resumeUploadRemountKey} initial={profile.data?.data ?? emptyProfile} onSaved={store} />
     </div>
   )
 }

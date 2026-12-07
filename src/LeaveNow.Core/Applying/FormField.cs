@@ -13,7 +13,6 @@ public enum FieldKind
     File,
 }
 
-/// <summary>One field of an apply form, as a site adapter read it (milestone 6 decision 1).</summary>
 public sealed record FormField
 {
     public static readonly IReadOnlyList<string> CheckboxChoices = ["Yes", "No"];
@@ -44,7 +43,6 @@ public sealed record FormField
     }
 }
 
-/// <summary>One page of a multi-step apply form.</summary>
 public sealed record FormStep
 {
     public IReadOnlyList<FormField> Fields { get; init; } = [];

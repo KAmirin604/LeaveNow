@@ -115,7 +115,6 @@ public class ApplySchedulerTests
     public void The_cap_counts_only_todays_real_attempts_in_local_time()
     {
         var zone = TimeZoneInfo.CreateCustomTimeZone("MYT", TimeSpan.FromHours(8), "MYT", "MYT");
-        // 00:30 on 5 Dec in Kuala Lumpur.
         var now = new DateTimeOffset(2026, 12, 4, 16, 30, 0, TimeSpan.Zero);
         ApplicationAttempt Attempt(DateTimeOffset started, bool dryRun = false, ApplyOutcome outcome = ApplyOutcome.Applied)
         {

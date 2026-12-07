@@ -1,6 +1,5 @@
 namespace LeaveNow.Infrastructure.Tests.Sites;
 
-/// <summary>Scrubbed pages saved from the real sites, copied next to the test assembly.</summary>
 public static class SiteFixtures
 {
     public static string Directory => Path.Combine(AppContext.BaseDirectory, "Sites", "Fixtures");

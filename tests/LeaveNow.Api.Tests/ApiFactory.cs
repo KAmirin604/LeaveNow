@@ -11,10 +11,6 @@ using Telegram.Bot;
 
 namespace LeaveNow.Api.Tests;
 
-/// <summary>
-/// The real API on its own fresh Postgres database and temp folder, with the resume parser and Telegram faked and automatic scans
-/// off (a scan starting on its own would race the test). <paramref name="settings"/> overrides configuration keys.
-/// </summary>
 public sealed class ApiFactory(IReadOnlyDictionary<string, string?>? settings = null) : WebApplicationFactory<Program>
 {
     private readonly string _connectionString = TestPostgres.CreateDatabase();
@@ -32,7 +28,6 @@ public sealed class ApiFactory(IReadOnlyDictionary<string, string?>? settings = 
         builder.UseSetting("ConnectionStrings:LeaveNow", _connectionString);
         builder.UseSetting("Storage:DataDirectory", DataDirectory);
         builder.UseSetting("Discovery:AutoScan", "false");
-        // A bot token in the user's own secrets must not leak into tests.
         builder.UseSetting("Telegram:BotToken", "");
         builder.UseSetting("Telegram:ChatId", "0");
         foreach (var (key, value) in settings ?? new Dictionary<string, string?>())
@@ -48,19 +43,18 @@ public sealed class ApiFactory(IReadOnlyDictionary<string, string?>? settings = 
             services.AddSingleton<IBackgroundJobClient>(Jobs);
         });
 
-        // After the app's own registrations, so the real client is replaced only where the app registered one, and a
-        // test still proves when it does.
-        builder.ConfigureTestServices(services =>
-        {
-            if (services.Any(service => service.ServiceType == typeof(ITelegramBotClient)))
-            {
-                services.RemoveAll<ITelegramBotClient>();
-                services.AddSingleton<ITelegramBotClient>(Telegram);
-            }
-        });
+        builder.ConfigureTestServices(ReplaceTelegramClientIfRegistered);
     }
 
-    /// <summary>A client that sends the header the real frontend sends.</summary>
+    private void ReplaceTelegramClientIfRegistered(IServiceCollection services)
+    {
+        if (services.Any(service => service.ServiceType == typeof(ITelegramBotClient)))
+        {
+            services.RemoveAll<ITelegramBotClient>();
+            services.AddSingleton<ITelegramBotClient>(Telegram);
+        }
+    }
+
     public HttpClient CreateAppClient()
     {
         var client = CreateClient();

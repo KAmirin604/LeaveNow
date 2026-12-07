@@ -5,10 +5,6 @@ using LeaveNow.Core.Tailoring;
 
 namespace LeaveNow.Infrastructure.Tailoring;
 
-/// <summary>
-/// An <see cref="IResumeTailor"/> that never calls Claude, for verification runs (milestone 5 decision 9). It picks the
-/// whole profile word for word, so its content is valid for whatever profile the run has, and the verifier passes it.
-/// </summary>
 public sealed class FixtureResumeTailor : IResumeTailor
 {
     public Task<TailoredContent> TailorAsync(

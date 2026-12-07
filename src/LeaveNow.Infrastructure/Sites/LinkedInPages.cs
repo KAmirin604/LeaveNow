@@ -88,7 +88,6 @@ public static partial class LinkedInPages
         return new JobDetails(HtmlText.Lines(copy), ReadApply(apply));
     }
 
-    /// <summary>Null for a card without an ID, title or company, so one odd card (an ad, say) doesn't fail the page.</summary>
     private static JobSummary? ReadCard(IElement card, DateTimeOffset now)
     {
         // Cards have no links: the ID is only in this attribute, and the visible title repeats itself in hidden text.

@@ -27,11 +27,6 @@ public sealed record SiteFixture
     public bool SubmitUnconfirmed { get; init; }
 }
 
-/// <summary>
-/// An <see cref="IJobSite"/> that never touches the network. Tests build it in code; a verification run loads it from
-/// the file named by Discovery:FixtureFile, so the real app can be driven end to end without LinkedIn or JobStreet.
-/// Its apply form is filled step by step like a real one, and the screenshot is an image of the filled fields.
-/// </summary>
 public sealed class FixtureJobSite(JobSource source, SiteFixture fixture, ILogger<FixtureJobSite>? logger = null) : IJobSite
 {
     private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web)
@@ -43,9 +38,7 @@ public sealed class FixtureJobSite(JobSource source, SiteFixture fixture, ILogge
     public bool CanApply => fixture.ApplyForm is not null;
     public List<int> PagesRequested { get; } = [];
     public List<string> DetailsRequested { get; } = [];
-    /// <summary>Jobs whose form was opened, by URL.</summary>
     public List<string> FormsOpened { get; } = [];
-    /// <summary>Jobs whose form was submitted, by URL.</summary>
     public List<string> Submitted { get; } = [];
 
     public Task<SearchPage> SearchAsync(SavedSearch search, int pageNumber, CancellationToken cancellationToken)
@@ -69,7 +62,7 @@ public sealed class FixtureJobSite(JobSource source, SiteFixture fixture, ILogge
     }
 
     public async Task<ApplyResult> ApplyAsync(
-        JobPosting job, ResumeFile resume, AnswerResolver answers, bool dryRun, Func<CancellationToken, Task> beforeSubmit, CancellationToken cancellationToken)
+        JobPosting job, ResumeFile resume, AnswerResolver answers, bool dryRun, Func<CancellationToken, Task> recordSubmitBeforePressing, CancellationToken cancellationToken)
     {
         var form = fixture.ApplyForm ?? throw new NotSupportedException($"Fixture {source} has no apply form.");
         FormsOpened.Add(job.Url);
@@ -98,7 +91,7 @@ public sealed class FixtureJobSite(JobSource source, SiteFixture fixture, ILogge
             return new ApplyResult.StoppedBeforeSubmit(screenshot);
         }
 
-        await beforeSubmit(cancellationToken);
+        await recordSubmitBeforePressing(cancellationToken);
         Submitted.Add(job.Url);
         if (fixture.SubmitUnconfirmed)
         {

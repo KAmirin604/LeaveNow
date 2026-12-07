@@ -7,11 +7,6 @@ using Telegram.Bot.Types.Enums;
 
 namespace LeaveNow.Infrastructure.Notifications;
 
-/// <summary>
-/// Long-polls Telegram for taps and commands (design §6), outside Hangfire so an answer never waits for a worker.
-/// Registered only when a bot token is set. When Telegram is unreachable it logs and tries again; alerts meanwhile wait
-/// in the database.
-/// </summary>
 public sealed class TelegramBotService(ITelegramBotClient bot, IServiceScopeFactory scopes, ILogger<TelegramBotService> logger) : BackgroundService
 {
     public static readonly TimeSpan RetryDelay = TimeSpan.FromSeconds(30);

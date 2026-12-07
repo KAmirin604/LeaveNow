@@ -32,6 +32,9 @@ public static partial class JobStreetApplyPages
 
     public static Uri ApplyUrl(string jobId) => new($"https://my.jobstreet.com/job/{jobId}/apply");
 
+    private static bool ProbablySubmitted(HashSet<FormButton> buttons, Uri url) =>
+        buttons.Count == 0 && url.AbsolutePath.StartsWith("/job/", StringComparison.OrdinalIgnoreCase);
+
     public static ApplyPage Parse(string html, Uri url)
     {
         var document = HtmlText.Parse(html);
@@ -43,9 +46,7 @@ public static partial class JobStreetApplyPages
             .ToHashSet();
         if (PageOf(url) is not { } page)
         {
-            // Not captured yet (decision 4): taken as the page after Submit once the address leaves the apply steps and
-            // the form's buttons are gone. The loop only accepts success right after Submit.
-            return buttons.Count == 0 && url.AbsolutePath.StartsWith("/job/", StringComparison.OrdinalIgnoreCase)
+            return ProbablySubmitted(buttons, url)
                 ? ApplyPage.Success(url.AbsolutePath)
                 : ApplyPage.Unrecognised($"JobStreet page {url.AbsolutePath}");
         }

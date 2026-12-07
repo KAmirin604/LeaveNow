@@ -34,11 +34,7 @@ public static partial class SalaryParser
             return null;
         }
 
-        // "RM 8 - 10k": a "k" on one number applies to the small numbers next to it.
-        if (amounts.Any(amount => amount.Thousands))
-        {
-            amounts = amounts.Select(amount => amount.Thousands || amount.Value >= 1000 ? amount : amount with { Value = amount.Value * 1000 }).ToList();
-        }
+        amounts = SpreadThousandsSuffix(amounts);
 
         var min = amounts[0].Value;
         var max = amounts.Count > 1 ? amounts[1].Value : min;
@@ -55,6 +51,11 @@ public static partial class SalaryParser
 
         return new SalaryRange(Currency(lower, defaultCurrency), Math.Round(min), Math.Round(max));
     }
+
+    private static List<ParsedAmount> SpreadThousandsSuffix(List<ParsedAmount> amounts) =>
+        amounts.Any(amount => amount.Thousands)
+            ? amounts.Select(amount => amount.Thousands || amount.Value >= 1000 ? amount : amount with { Value = amount.Value * 1000 }).ToList()
+            : amounts;
 
     private static ParsedAmount ParseAmount(Match match)
     {

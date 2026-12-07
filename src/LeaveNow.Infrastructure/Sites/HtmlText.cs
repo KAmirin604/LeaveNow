@@ -6,7 +6,6 @@ using AngleSharp.Html.Parser;
 
 namespace LeaveNow.Infrastructure.Sites;
 
-/// <summary>Reads rendered site HTML into plain text.</summary>
 public static partial class HtmlText
 {
     private static readonly HashSet<string> BlockElements =

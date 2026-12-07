@@ -86,24 +86,20 @@ export function Checkbox({
   )
 }
 
-/**
- * Edits a string list as text. Keeps its own text so blank lines and trailing commas survive while typing;
- * remount it (change its parent's key) to load a new list.
- */
 export function ListTextArea({
   label,
-  value,
+  initialValue,
   onChange,
   separator = 'lines',
   rows = 3,
 }: {
   label: string
-  value: string[]
+  initialValue: string[]
   onChange: (value: string[]) => void
   separator?: 'lines' | 'commas'
   rows?: number
 }) {
-  const [text, setText] = useState(() => value.join(separator === 'lines' ? '\n' : ', '))
+  const [text, setText] = useState(() => initialValue.join(separator === 'lines' ? '\n' : ', '))
   const split = (raw: string) =>
     raw
       .split(separator === 'lines' ? '\n' : ',')

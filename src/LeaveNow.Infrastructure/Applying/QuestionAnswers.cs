@@ -5,7 +5,6 @@ using Microsoft.EntityFrameworkCore;
 
 namespace LeaveNow.Infrastructure.Applying;
 
-/// <summary>Answering a form question, from Telegram or the dashboard (milestone 6 decisions 2 and 7).</summary>
 public static class QuestionAnswers
 {
     /// <summary>

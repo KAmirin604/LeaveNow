@@ -9,7 +9,6 @@ using MsOptions = Microsoft.Extensions.Options.Options;
 
 namespace LeaveNow.Infrastructure.Tests.Capture;
 
-/// <summary>Headless Chrome on a local file: never a real site, never a visible window.</summary>
 public sealed class CaptureCurrentTests : IDisposable
 {
     private const string TypedAnswer = "Seven years building payment APIs";
@@ -61,7 +60,6 @@ public sealed class CaptureCurrentTests : IDisposable
         await db.SaveChangesAsync();
     }
 
-    /// <summary>A form step that shows the contact details and echoes the typed answer back, as a review step would.</summary>
     private string ApplyFormPage()
     {
         var path = Path.Combine(_dataDirectory, "apply-step.html");

@@ -68,7 +68,6 @@ public static class ApplyScheduler
     public static TimeSpan NextGap(ApplyRules rules, IRandom random) =>
         rules.MinGap + (rules.MaxGap - rules.MinGap) * random.NextDouble();
 
-    // A finished dry run isn't repeated while the site stays dry-run only (decision 5).
     private static bool CanOpenForm(ApplyCandidate candidate, IReadOnlyDictionary<JobSource, SiteApplyState> sites) =>
         sites.TryGetValue(candidate.Site, out var site)
         && site.CanApply

@@ -96,7 +96,6 @@ public class ClaudeJobScorerTests
         Assert.Equal(["5 years of C# and .NET", "Built REST APIs", "Based in Kuala Lumpur"], full.TopMatches);
         Assert.Equal(["Kubernetes", "Go"], full.MissingSkills);
         Assert.Equal("test-writing-model", full.Model);
-        // 0.40 * 85 + 0.25 * 70 + 0.15 * 60 + 0.20 * 90 = 34 + 17.5 + 9 + 18 = 78.5
         Assert.Equal(79, full.Total);
     }
 

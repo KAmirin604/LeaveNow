@@ -14,7 +14,6 @@ import type {
   ScoreBreakdown,
 } from '@/lib/types'
 
-// Scans run in the background on the API; polling shows new jobs as they arrive.
 const refetchInterval = 10_000
 
 const statusLabel: Partial<Record<JobStatus, string>> = {
@@ -66,7 +65,6 @@ const statusStyle: Partial<Record<JobStatus, string>> = {
 
 type SortOrder = 'score' | 'newest'
 
-// The API returns jobs newest first, and Array.sort is stable, so equal scores stay newest first.
 const byScore = (a: JobListItem, b: JobListItem) => (b.score ?? -1) - (a.score ?? -1)
 
 const breakdownParts: { key: keyof ScoreBreakdown; label: string }[] = [
@@ -283,7 +281,6 @@ const outcomeLabel: Record<ApplyOutcome, string> = {
   Cancelled: 'Interrupted',
 }
 
-/** What the user can do or read next for a job, under its status. */
 function JobActions({ job }: { job: JobListItem }) {
   const queryClient = useQueryClient()
   const approve = useMutation({

@@ -4,7 +4,6 @@ using Microsoft.EntityFrameworkCore;
 
 namespace LeaveNow.Infrastructure.Tests;
 
-/// <summary>A fresh Postgres database with all migrations applied. Dropped when disposed.</summary>
 public sealed class TestDb : IDisposable
 {
     public string ConnectionString { get; } = TestPostgres.CreateDatabase();
@@ -15,7 +14,6 @@ public sealed class TestDb : IDisposable
         db.Database.Migrate();
     }
 
-    /// <summary>A fresh context (empty change tracker) over the same database.</summary>
     public LeaveNowDbContext Create() =>
         new(new DbContextOptionsBuilder<LeaveNowDbContext>().UseNpgsql(ConnectionString).Options);
 

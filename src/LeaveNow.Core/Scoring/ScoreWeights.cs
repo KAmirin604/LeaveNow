@@ -1,6 +1,5 @@
 namespace LeaveNow.Core.Scoring;
 
-/// <summary>How much each part of a <see cref="ScoreBreakdown"/> counts towards the total.</summary>
 public sealed record ScoreWeights(int Skills, int Seniority, int Domain, int LocationSalary)
 {
     public static readonly ScoreWeights Default = new(Skills: 40, Seniority: 25, Domain: 15, LocationSalary: 20);

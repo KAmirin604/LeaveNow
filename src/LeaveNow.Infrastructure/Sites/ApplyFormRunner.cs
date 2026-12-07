@@ -5,18 +5,12 @@ namespace LeaveNow.Infrastructure.Sites;
 /// <summary>An apply form went somewhere LeaveNow won't submit from. Nothing was submitted.</summary>
 public sealed class ApplyFormException(string message) : Exception(message);
 
-/// <summary>
-/// The loop both sites share (milestone 6b decision 3): read the step, resolve every field, ask when a required one
-/// is unknown, otherwise fill it and press Next or Review, until the review step. Before Submit it checks the review;
-/// after Submit it only looks for success, and anything else is <see cref="ApplyResult.Unconfirmed"/>, never a retry
-/// (decision 4).
-/// </summary>
 public static class ApplyFormRunner
 {
     public const int MaxSteps = 12;
 
     public static async Task<ApplyResult> RunAsync(
-        IApplyForm form, AnswerResolver answers, ResumeFile resume, bool dryRun, Func<CancellationToken, Task> beforeSubmit, CancellationToken cancellationToken)
+        IApplyForm form, AnswerResolver answers, ResumeFile resume, bool dryRun, Func<CancellationToken, Task> recordSubmitBeforePressing, CancellationToken cancellationToken)
     {
         var uploaded = false;
         var page = await form.ReadAsync(cancellationToken);
@@ -37,7 +31,7 @@ public static class ApplyFormRunner
                             await form.PressAsync(FormButton.Close, cancellationToken);
                             return new ApplyResult.NeedsAnswers(unknown.Fields);
                         case StepFill.Ready ready:
-                            uploaded |= await FillAsync(form, ready.Fields, resume, uploaded, cancellationToken);
+                            uploaded |= await FillAsync(form, ready.Fields, resume, uploaded, cancellationToken) == ResumeUploadOnStep.UploadedNow;
                             break;
                     }
 
@@ -52,8 +46,7 @@ public static class ApplyFormRunner
                         return new ApplyResult.StoppedBeforeSubmit(shot ?? []);
                     }
 
-                    // Outside SubmitAsync: if recording fails, Submit was never pressed and the attempt is a plain failure.
-                    await beforeSubmit(cancellationToken);
+                    await recordSubmitBeforePressing(cancellationToken);
                     return await SubmitAsync(form, cancellationToken);
                 case ApplyStepKind.Success:
                     throw new ApplyFormException("The site shows a submitted application before LeaveNow pressed Submit.");
@@ -83,8 +76,13 @@ public static class ApplyFormRunner
             : throw new ApplyFormException($"Couldn't set the form's defaults: {string.Join(", ", corrected.Corrections)} still needed.");
     }
 
-    /// <summary>Returns whether the resume was uploaded. It is uploaded once per form, even when a file of the same name is chosen already.</summary>
-    private static async Task<bool> FillAsync(IApplyForm form, IReadOnlyList<FilledField> fields, ResumeFile resume, bool uploaded, CancellationToken cancellationToken)
+    private enum ResumeUploadOnStep
+    {
+        NotUploaded,
+        UploadedNow,
+    }
+
+    private static async Task<ResumeUploadOnStep> FillAsync(IApplyForm form, IReadOnlyList<FilledField> fields, ResumeFile resume, bool uploaded, CancellationToken cancellationToken)
     {
         var uploadedNow = false;
         foreach (var (field, answer) in fields)
@@ -106,7 +104,7 @@ public static class ApplyFormRunner
             }
         }
 
-        return uploadedNow;
+        return uploadedNow ? ResumeUploadOnStep.UploadedNow : ResumeUploadOnStep.NotUploaded;
     }
 
     private static async Task UploadAsync(IApplyForm form, FormField field, ResumeFile resume, CancellationToken cancellationToken)
@@ -167,7 +165,6 @@ public static class ApplyFormRunner
         }
     }
 
-    /// <summary>Submit is pressed once. From here every outcome but success is unconfirmed, because the press may have gone through.</summary>
     private static async Task<ApplyResult> SubmitAsync(IApplyForm form, CancellationToken cancellationToken)
     {
         try
@@ -179,12 +176,18 @@ public static class ApplyFormRunner
                 ? new ApplyResult.Submitted(shot ?? [])
                 : new ApplyResult.Unconfirmed(shot, $"After Submit the page was {Describe(after)}.");
         }
-        // Cancellation too: an attempt left unfinished starts again from the beginning, which here could apply twice.
+        catch (OperationCanceledException cancelled)
+        {
+            return await UnconfirmedAfterSubmitAsync(form, cancelled);
+        }
         catch (Exception exception)
         {
-            return new ApplyResult.Unconfirmed(await ScreenshotOrNullAsync(form), $"Submit was pressed and then: {exception.Message}");
+            return await UnconfirmedAfterSubmitAsync(form, exception);
         }
     }
+
+    private static async Task<ApplyResult> UnconfirmedAfterSubmitAsync(IApplyForm form, Exception exception) =>
+        new ApplyResult.Unconfirmed(await ScreenshotOrNullAsync(form), $"Submit was pressed and then: {exception.Message}");
 
     private static string Describe(ApplyPage page) => page.Kind switch
     {

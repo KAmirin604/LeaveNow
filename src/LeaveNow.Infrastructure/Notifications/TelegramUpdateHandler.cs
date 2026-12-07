@@ -20,11 +20,6 @@ using Telegram.Bot.Types.Enums;
 
 namespace LeaveNow.Infrastructure.Notifications;
 
-/// <summary>
-/// Answers one Telegram update (design §6): a tap on a job alert, a resume, an apply result or a form question, a
-/// reply that answers a form question, or a command. Only the user's own chat is heard. Until
-/// the chat ID is set, the one thing answered is /start, with the chat's ID, so the user can finish setup.
-/// </summary>
 public sealed class TelegramUpdateHandler(
     LeaveNowDbContext db,
     ITelegramBotClient bot,
@@ -82,7 +77,6 @@ public sealed class TelegramUpdateHandler(
         }
     }
 
-    /// <summary>A text answer to a form question. A reply to any other message is ignored.</summary>
     private async Task HandleReplyAsync(long chatId, int repliedToId, string text, CancellationToken cancellationToken)
     {
         var question = await db.PendingQuestions.SingleOrDefaultAsync(q => q.TelegramMessageId == repliedToId, cancellationToken);
@@ -139,7 +133,6 @@ public sealed class TelegramUpdateHandler(
         }
     }
 
-    /// <summary>The question stays; it shows the answer and loses its buttons.</summary>
     private async Task EditQuestionAsync(long chatId, PendingQuestion question, string answer, CancellationToken cancellationToken)
     {
         if (question.TelegramMessageId is not { } messageId)
@@ -195,8 +188,7 @@ public sealed class TelegramUpdateHandler(
             return;
         }
 
-        // A Retry on a failed application edits the result message; on a failed tailoring, the resume message.
-        var applyMessage = data.Choice == JobChoice.Applied || (data.Choice == JobChoice.Retry && job.RetryTo == JobStatus.Tailored);
+        var applyMessage = TappedOnApplyResultMessage(data.Choice, job.RetryTo);
         var next = JobDecision.Decide(job.Status, data.Choice, job.RetryTo);
         if (next is { } status && status != job.Status)
         {
@@ -223,7 +215,6 @@ public sealed class TelegramUpdateHandler(
         {
             var result = await ApplyMessages.LatestResultAsync(db, job, cancellationToken);
             var caption = result?.ToCaption(outcome) ?? MessageHtml.Escape(outcome);
-            // A failed result without a screenshot went out as text, which has no caption to edit.
             await IgnoreUnchangedAsync(message.Text is not null
                 ? bot.EditMessageText(message.Chat.Id, message.Id, caption, ParseMode.Html, linkPreviewOptions: TelegramNotifier.NoPreview, cancellationToken: cancellationToken)
                 : bot.EditMessageCaption(message.Chat.Id, message.Id, caption, ParseMode.Html, cancellationToken: cancellationToken));
@@ -241,11 +232,13 @@ public sealed class TelegramUpdateHandler(
                 alert.ToHtml(outcome),
                 ParseMode.Html,
                 linkPreviewOptions: TelegramNotifier.NoPreview,
-                // Later keeps the buttons, so the user can still answer from the same message.
                 replyMarkup: job.Status == JobStatus.Notified ? TelegramNotifier.Buttons(job.Id) : null,
                 cancellationToken: cancellationToken));
         }
     }
+
+    private static bool TappedOnApplyResultMessage(JobChoice choice, JobStatus? retryTo) =>
+        choice == JobChoice.Applied || (choice == JobChoice.Retry && retryTo == JobStatus.Tailored);
 
     /// <summary>The PDF stays; its caption shows the outcome and loses the button.</summary>
     private async Task EditResumeAsync(Message message, JobPosting job, string outcome, CancellationToken cancellationToken)

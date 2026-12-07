@@ -5,7 +5,6 @@ using MsOptions = Microsoft.Extensions.Options.Options;
 
 namespace LeaveNow.Infrastructure.Tests.Browser;
 
-/// <summary>Drives the installed Google Chrome headless against local files: never a real site, never a visible window.</summary>
 public sealed class BrowserSessionTests : IDisposable
 {
     private readonly string _dataDirectory = Directory.CreateTempSubdirectory("leavenow-browser-tests-").FullName;

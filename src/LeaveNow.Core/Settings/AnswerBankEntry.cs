@@ -7,7 +7,6 @@ public class AnswerBankEntry
 {
     public int Id { get; set; }
 
-    // Set only through SetQuestion so the two never disagree; [JsonInclude] lets API clients deserialize them.
     [JsonInclude]
     public string Question { get; private set; } = "";
 

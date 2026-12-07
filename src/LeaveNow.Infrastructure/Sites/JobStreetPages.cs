@@ -12,7 +12,6 @@ namespace LeaveNow.Infrastructure.Sites;
 public static class JobStreetPages
 {
     public const string Name = "JobStreet";
-    /// <summary>Shown when a card names no company. Assumed: no captured card lacked one.</summary>
     public const string PrivateAdvertiser = "Private advertiser";
     private static readonly Uri Origin = new("https://my.jobstreet.com/");
 
@@ -66,7 +65,6 @@ public static class JobStreetPages
             Location: NullIfEmpty(HtmlText.Line(document.QuerySelector("[data-automation='job-detail-location']"))));
     }
 
-    /// <summary>Null for a card without an ID or title, so one odd card doesn't fail the page.</summary>
     private static JobSummary? ReadCard(IElement card, DateTimeOffset now)
     {
         var id = card.GetAttribute("data-job-id");

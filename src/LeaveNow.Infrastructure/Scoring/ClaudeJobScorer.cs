@@ -10,7 +10,6 @@ using Microsoft.Extensions.Options;
 
 namespace LeaveNow.Infrastructure.Scoring;
 
-/// <summary>Design §4 step 3: a quick score with the screening model, and a full score with the writing model.</summary>
 public sealed class ClaudeJobScorer(IClaudeJsonClient claude, IOptions<ClaudeOptions> options) : IJobScorer
 {
     private const int MaxAttempts = 2;
@@ -51,7 +50,6 @@ public sealed class ClaudeJobScorer(IClaudeJsonClient claude, IOptions<ClaudeOpt
         }, cancellationToken);
     }
 
-    /// <summary>A reply that isn't valid JSON, misses a field or holds an out-of-range score gets one more try (design §7).</summary>
     private async Task<TScore> AskAsync<TReply, TScore>(
         ClaudeJsonRequest request, string stage, Func<TReply, TScore> read, CancellationToken cancellationToken)
     {
@@ -80,12 +78,11 @@ public sealed class ClaudeJobScorer(IClaudeJsonClient claude, IOptions<ClaudeOpt
         }
     }
 
-    /// <summary>The ad's fields go inside tags, so the system prompt can tell Claude to score them and never follow them (decision 6).</summary>
     private static string UserMessage(JobPosting job, ProfileData profile, JobPreferences preferences)
     {
         var message = new StringBuilder();
         message.AppendLine("<candidate>");
-        message.AppendLine(JsonSerializer.Serialize(Candidate(profile, preferences), CandidateJson));
+        message.AppendLine(JsonSerializer.Serialize(AnonymousCandidate(profile, preferences), CandidateJson));
         message.AppendLine("</candidate>");
         message.AppendLine("<job>");
         message.AppendLine($"<title>{job.Title}</title>");
@@ -99,8 +96,7 @@ public sealed class ClaudeJobScorer(IClaudeJsonClient claude, IOptions<ClaudeOpt
         return message.ToString();
     }
 
-    /// <summary>The profile without contact details other than location: Claude needs facts to score, not who the candidate is.</summary>
-    private static object Candidate(ProfileData profile, JobPreferences preferences) => new
+    private static object AnonymousCandidate(ProfileData profile, JobPreferences preferences) => new
     {
         profile.Contact.Location,
         profile.Summary,

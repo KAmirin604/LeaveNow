@@ -4,10 +4,6 @@ using LeaveNow.Infrastructure.Sites;
 
 namespace LeaveNow.Infrastructure.Tests.Sites;
 
-/// <summary>
-/// Two captured Easy Apply forms: job 1 (LinkedIn's own, 4 steps, then the page after Submit) and job 2 (a Workable
-/// form, 6 steps).
-/// </summary>
 public class LinkedInApplyPagesTests
 {
     private static readonly Uri JobPage = new("https://www.linkedin.com/jobs/view/4492572350/");

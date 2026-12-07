@@ -49,7 +49,6 @@ public class JobScorerRegistrationTests
             var full = await scorer.FullScoreAsync(backend, new ProfileData(), new JobPreferences(), CancellationToken.None);
             var quick = await scorer.QuickScoreAsync(analyst, new ProfileData(), new JobPreferences(), CancellationToken.None);
 
-            // 0.40 * 90 + 0.25 * 80 + 0.15 * 70 + 0.20 * 80 = 36 + 20 + 10.5 + 16 = 82.5
             Assert.Equal(83, full.Total);
             Assert.Equal(["C#"], full.TopMatches);
             Assert.Equal(new QuickScore(30, FixtureJobScorer.Model), quick);

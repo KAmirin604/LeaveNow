@@ -3,7 +3,6 @@ using LeaveNow.Infrastructure.Sites;
 
 namespace LeaveNow.Infrastructure.Tests.Sites;
 
-/// <summary>Two captured JobStreet forms: job 1 with documents, questions, profile and review; job 2 without profile.</summary>
 public class JobStreetApplyPagesTests
 {
     public static readonly (string Fixture, string Path)[] Job1 =

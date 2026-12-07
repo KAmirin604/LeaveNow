@@ -68,10 +68,6 @@ public static class TailoredResumeBuilder
             profile.Languages);
     }
 
-    /// <summary>
-    /// The chosen skills that the profile has, grouped by their profile group. Groups keep the order they first appear
-    /// in the profile and skills keep the tailored order inside a group, so the resume reads like the user's own.
-    /// </summary>
     private static List<SkillGroup> SkillGroups(List<string> chosen, List<Skill> profileSkills)
     {
         var byName = profileSkills
@@ -90,7 +86,6 @@ public static class TailoredResumeBuilder
             .ToList();
     }
 
-    /// <summary>"Impact Hack: Top 10 Finalist 2023" repeats the project "Impact Hack (Top 10 Finalist, 2023)".</summary>
     private static bool Repeats(string achievement, ResumeProject project)
     {
         var title = WordText.Normalize(project.Title);

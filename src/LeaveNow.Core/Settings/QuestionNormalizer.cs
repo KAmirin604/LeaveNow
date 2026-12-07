@@ -1,5 +1,6 @@
 using System.Text;
 using System.Text.RegularExpressions;
+using LeaveNow.Core.Text;
 
 namespace LeaveNow.Core.Settings;
 
@@ -13,8 +14,7 @@ public static partial class QuestionNormalizer
         var builder = new StringBuilder(text.Length);
         foreach (var c in text)
         {
-            // '#' and '+' are kept so "C#" and "C++" stay distinct from "C".
-            builder.Append(char.IsLetterOrDigit(c) || c is '#' or '+' ? c : ' ');
+            builder.Append(WordText.IsWordChar(c) ? c : ' ');
         }
 
         return Whitespace().Replace(builder.ToString(), " ").Trim();

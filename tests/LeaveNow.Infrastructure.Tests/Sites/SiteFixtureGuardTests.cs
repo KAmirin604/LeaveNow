@@ -3,11 +3,6 @@ using LeaveNow.Infrastructure.Capture;
 
 namespace LeaveNow.Infrastructure.Tests.Sites;
 
-/// <summary>
-/// Every saved site page is committed, so none may carry contact details, live script, or the personal data apply forms
-/// show back. The user's name, employers and schools are checked by hand before a fixture is added: putting them here
-/// would commit them.
-/// </summary>
 public partial class SiteFixtureGuardTests
 {
     public static TheoryData<string> Fixtures() => new(SiteFixtures.All.Select(path => Path.GetRelativePath(SiteFixtures.Directory, path)));
@@ -88,7 +83,6 @@ public partial class SiteFixtureGuardTests
         return checks.Where(check => check.Found).Select(check => check.Leak).ToList();
     }
 
-    /// <summary>A document name is fine once nothing but generic words is left, such as "[removed]_Resume".</summary>
     private static bool NamesSomeone(string stem) =>
         GenericFileWords().Replace(stem.Replace(CaptureScrubber.Placeholder, " "), " ").Trim().Length > 0;
 
@@ -123,7 +117,6 @@ public partial class SiteFixtureGuardTests
     [GeneratedRegex(@"(?<![\p{L}\p{N}])(?:resume|resumé|cv|curriculum|vitae|latest|final|updated|\d+)(?![\p{L}\p{N}])|[_.\-\s]+", RegexOptions.IgnoreCase)]
     private static partial Regex GenericFileWords();
 
-    /// <summary>A masked element may hold only tags and scrubbed text.</summary>
     [GeneratedRegex(@"<(?<tag>[a-z][a-z0-9]*)\b[^>]*\bdata-(?:hj-masked|hj-suppress|adora-mask)\b[^>]*>(?!(?:\s|\[removed\]|<[^>]*>)*</\k<tag>\s*>)", RegexOptions.IgnoreCase)]
     private static partial Regex MaskedText();
 
@@ -133,7 +126,6 @@ public partial class SiteFixtureGuardTests
     [GeneratedRegex(@"<textarea\b[^>]*>(?!</textarea)", RegexOptions.IgnoreCase)]
     private static partial Regex TypedText();
 
-    /// <summary>Profile photos, and logos whose file names spell out the user's employers and schools.</summary>
     [GeneratedRegex(@"media\.licdn\.com/dms/image/", RegexOptions.IgnoreCase)]
     private static partial Regex LinkedInImage();
 }

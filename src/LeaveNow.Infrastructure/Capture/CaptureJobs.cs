@@ -27,7 +27,6 @@ public sealed class CaptureJobs(
             .map(field => field.value)
         """;
 
-    /// <summary>Opens <paramref name="url"/> in LeaveNow's logged-in Chrome and saves it raw and scrubbed (see <see cref="CaptureStore"/>).</summary>
     [Queue(BrowserQueue.Name)]
     [AutomaticRetry(Attempts = 0)]
     public async Task CaptureAsync(JobSource site, CaptureKind kind, string url, CancellationToken cancellationToken)
@@ -42,11 +41,6 @@ public sealed class CaptureJobs(
         logger.LogInformation("Captured {Site} {Kind}: raw {Raw}, scrubbed {Scrubbed}", site, kind, files.RawHtml, files.ScrubbedHtml);
     }
 
-    /// <summary>
-    /// Opens a job's page for the user to walk its apply form by hand (milestone 6 decision 9), and holds the browser
-    /// worker until they close the window or the walk times out. Each Capture this step in the dashboard saves the page
-    /// as it is at that moment. LeaveNow never clicks anything in the form.
-    /// </summary>
     [Queue(BrowserQueue.Name)]
     [AutomaticRetry(Attempts = 0)]
     public async Task WalkFormAsync(JobSource site, string url, CancellationToken cancellationToken)
@@ -78,10 +72,6 @@ public sealed class CaptureJobs(
         }
     }
 
-    /// <summary>
-    /// Saves the page LeaveNow's Chrome shows now, without navigating, raw and scrubbed. Besides the profile's contact
-    /// details, it scrubs what the user typed into the form, since a later step may show those answers back.
-    /// </summary>
     internal async Task<CaptureFiles> CaptureCurrentAsync(JobSource site, CancellationToken cancellationToken)
     {
         var profile = await ProfileAsync(cancellationToken);
@@ -91,12 +81,14 @@ public sealed class CaptureJobs(
         var html = await page.ContentAsync();
         var screenshot = await page.ScreenshotAsync(new() { FullPage = true });
 
-        var extra = options.Value.ExtraTerms.Concat(typed.Select(value => value.Trim()).Where(value => value.Length >= 3).Distinct());
-        var terms = CaptureScrubber.TermsFrom(profile, extra);
+        var terms = CaptureScrubber.TermsFrom(profile, ExtraTermsPlusTypedAnswers(typed));
         var files = await store.SaveAsync(site, CaptureKind.ApplyForm, new Uri(page.Url), html, screenshot, terms, cancellationToken);
         logger.LogInformation("Captured {Site} apply form step: raw {Raw}, scrubbed {Scrubbed}", site, files.RawHtml, files.ScrubbedHtml);
         return files;
     }
+
+    private IEnumerable<string> ExtraTermsPlusTypedAnswers(string[] typed) =>
+        options.Value.ExtraTerms.Concat(typed.Select(value => value.Trim()).Where(value => value.Length >= 3).Distinct());
 
     // Some sites open the apply form in a new tab, so the newest open tab is the one the user is looking at.
     private async Task<IPage> CurrentPageAsync()

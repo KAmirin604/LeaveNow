@@ -8,7 +8,6 @@ public sealed class FakeBrowserSession : IBrowserSession
     public List<string> DebugCaptures { get; } = [];
     public List<Uri> LoginPagesOpened { get; } = [];
     public List<Uri> PagesLoaded { get; } = [];
-    /// <summary>What each address serves, keyed by absolute URI. Any other address fails like a page that never loaded.</summary>
     public Dictionary<string, LoadedPage> Pages { get; } = [];
 
     public Task<IPage> PageAsync() => throw new NotSupportedException("Automated tests never open Chrome.");
@@ -27,7 +26,6 @@ public sealed class FakeBrowserSession : IBrowserSession
         return Task.FromResult<string?>($"debug/{label}");
     }
 
-    /// <summary>What <see cref="ScreenshotAsync"/> returns, as if a page were open.</summary>
     public byte[]? Screenshot { get; set; }
 
     public Task<byte[]?> ScreenshotAsync(CancellationToken cancellationToken) => Task.FromResult(Screenshot);

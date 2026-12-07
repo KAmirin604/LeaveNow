@@ -5,7 +5,6 @@ import { card, dangerLink, inputClass, primaryButton, secondaryButton } from '@/
 import { answerQuestion, createAnswer, deleteAnswer, getAnswers, getQuestions, updateAnswer } from '@/lib/endpoints'
 import type { AnswerBankEntry, QuestionItem } from '@/lib/types'
 
-// Matches FormField.ListSeparator: how the answer bank stores the ticked options of a multi-select question.
 const listSeparator = '; '
 
 export function AnswerBankSection() {
@@ -40,7 +39,6 @@ export function AnswerBankSection() {
   )
 }
 
-/** Questions an application form asked that nobody knew. Answering here works like answering on Telegram. */
 function OpenQuestions({ onAnswered }: { onAnswered: () => void }) {
   const questions = useQuery({ queryKey: ['questions'], queryFn: getQuestions, refetchInterval: 10_000 })
 

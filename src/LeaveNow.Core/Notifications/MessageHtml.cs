@@ -2,7 +2,6 @@ using System.Text;
 
 namespace LeaveNow.Core.Notifications;
 
-/// <summary>Text helpers for Telegram's HTML formatting.</summary>
 public static class MessageHtml
 {
     private const int ItemLength = 120;

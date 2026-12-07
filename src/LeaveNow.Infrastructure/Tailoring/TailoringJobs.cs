@@ -14,12 +14,6 @@ using Microsoft.Extensions.Options;
 
 namespace LeaveNow.Infrastructure.Tailoring;
 
-/// <summary>
-/// Tailors one approved job (design §4 step 5, milestone 5 decision 6): tailor, verify, regenerate once if the verifier
-/// caught claims, then render. Safe to run any number of times: it does nothing unless the job is still Approved, and
-/// runs one at a time, so GO, the sweep and retries can't pay twice for one job. The result goes to Telegram through the
-/// flush, so an outage loses nothing.
-/// </summary>
 public sealed class TailoringJobs(
     LeaveNowDbContext db,
     IResumeTailor tailor,
@@ -31,7 +25,6 @@ public sealed class TailoringJobs(
     public static void Enqueue(IBackgroundJobClient jobs, int jobId) =>
         jobs.Enqueue<TailoringJobs>(tailoring => tailoring.TailorAsync(jobId, CancellationToken.None));
 
-    /// <summary>Queues every Approved job: at the end of each scan and at startup, so a crashed or lost run is picked up.</summary>
     public static async Task EnqueueApprovedAsync(LeaveNowDbContext db, IBackgroundJobClient jobs, CancellationToken cancellationToken)
     {
         var approved = await db.Jobs.Where(j => j.Status == JobStatus.Approved).OrderBy(j => j.Id).Select(j => j.Id).ToListAsync(cancellationToken);

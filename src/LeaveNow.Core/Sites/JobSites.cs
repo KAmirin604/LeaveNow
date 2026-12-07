@@ -4,7 +4,6 @@ namespace LeaveNow.Core.Sites;
 
 public sealed record JobSiteInfo(string DisplayName, Uri LoginUrl, string Domain);
 
-/// <summary>Fixed facts about each supported site.</summary>
 public static class JobSites
 {
     public static readonly IReadOnlyDictionary<JobSource, JobSiteInfo> All = new Dictionary<JobSource, JobSiteInfo>

@@ -5,10 +5,6 @@ namespace LeaveNow.Core.Notifications;
 /// <summary>What a tap on a button does (design §4 and §6).</summary>
 public static class JobDecision
 {
-    /// <summary>
-    /// Each button works only while the job is in the status it was sent for, and moves it to one status. Retry's
-    /// target is the job's own <see cref="JobPosting.RetryTo"/>, so it isn't here.
-    /// </summary>
     private static readonly IReadOnlyDictionary<JobChoice, (JobStatus From, JobStatus To)> Moves = new Dictionary<JobChoice, (JobStatus, JobStatus)>
     {
         [JobChoice.Go] = (JobStatus.Notified, JobStatus.Approved),

@@ -1,6 +1,5 @@
 namespace LeaveNow.Infrastructure.Discovery;
 
-/// <summary>Waiting between page loads, injected so tests don't sleep.</summary>
 public interface IDelay
 {
     Task WaitAsync(TimeSpan delay, CancellationToken cancellationToken);
