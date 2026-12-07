@@ -15,6 +15,8 @@ namespace LeaveNow.Infrastructure.Sites;
 public sealed record SiteFixture
 {
     public List<List<JobSummary>> Pages { get; init; } = [];
+    /// <summary>Result pages for a search with these keywords, in place of <see cref="Pages"/>.</summary>
+    public Dictionary<string, List<List<JobSummary>>> PagesByKeywords { get; init; } = [];
     /// <summary>Listings by URL. A URL missing here fails like a page whose layout changed.</summary>
     public Dictionary<string, JobDetails> Details { get; init; } = [];
     /// <summary>When set, every search throws this problem, as the real adapter would on that page.</summary>
@@ -49,8 +51,9 @@ public sealed class FixtureJobSite(JobSource source, SiteFixture fixture, ILogge
             throw new SiteProblemException(problem, $"Fixture {source} search shows a {problem} page.");
         }
 
-        var jobs = pageNumber <= fixture.Pages.Count ? fixture.Pages[pageNumber - 1] : [];
-        return Task.FromResult(new SearchPage(jobs, pageNumber < fixture.Pages.Count));
+        var pages = fixture.PagesByKeywords.GetValueOrDefault(search.Keywords, fixture.Pages);
+        var jobs = pageNumber <= pages.Count ? pages[pageNumber - 1] : [];
+        return Task.FromResult(new SearchPage(jobs, pageNumber < pages.Count));
     }
 
     public Task<JobDetails> GetDetailsAsync(string url, CancellationToken cancellationToken)

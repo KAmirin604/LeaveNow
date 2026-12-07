@@ -20,14 +20,21 @@ public static partial class LinkedInPages
     private static readonly string[] LoginPaths = ["/login", "/uas/login", "/authwall", "/checkpoint/lg/", "/signup"];
     private const string DismissButton = "[aria-label^='Dismiss '][aria-label$=' job']";
 
-    /// <summary>
-    /// Assumed, not yet seen on a real scan: LinkedIn honours <c>location</c> and pages with <c>start</c>. If it ignores
-    /// <c>start</c>, page 2 repeats page 1 and dedupe drops the repeats.
-    /// </summary>
+    // LinkedIn's search-results page ignores a typed location and shows the member's own region; only geoId filters.
+    // Seen 2026-12-07: location=Singapore returned Kuala Lumpur jobs, geoId=102454443 returned Singapore ones.
+    private static readonly Dictionary<string, string> GeoIds = new(StringComparer.OrdinalIgnoreCase)
+    {
+        ["Malaysia"] = "106808692",
+        ["Singapore"] = "102454443",
+    };
+
     public static Uri SearchUrl(SavedSearch search, int pageNumber)
     {
         var location = string.IsNullOrWhiteSpace(search.Location) ? "Malaysia" : search.Location.Trim();
-        var query = $"keywords={Uri.EscapeDataString(search.Keywords.Trim())}&location={Uri.EscapeDataString(location)}";
+        var where = GeoIds.TryGetValue(location, out var geoId)
+            ? $"geoId={geoId}"
+            : $"location={Uri.EscapeDataString(location)}";
+        var query = $"keywords={Uri.EscapeDataString(search.Keywords.Trim())}&{where}";
         if (pageNumber > 1)
         {
             query += $"&start={(pageNumber - 1) * PageSize}";

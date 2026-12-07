@@ -35,10 +35,10 @@ public sealed class DiscoveryRunnerTests : IDisposable
         Details = pages.SelectMany(page => page).ToDictionary(job => job.Url, _ => new JobDetails("Build APIs in C#.", ApplyType.InSite)),
     });
 
-    private async Task<SavedSearch> AddSearchAsync(bool linkedIn = true, bool jobStreet = true, bool enabled = true)
+    private async Task<SavedSearch> AddSearchAsync(bool linkedIn = true, bool jobStreet = true, bool enabled = true, string keywords = "Backend")
     {
         await using var db = _db.Create();
-        var search = new SavedSearch { Keywords = "Backend", IncludeLinkedIn = linkedIn, IncludeJobStreet = jobStreet, Enabled = enabled };
+        var search = new SavedSearch { Keywords = keywords, IncludeLinkedIn = linkedIn, IncludeJobStreet = jobStreet, Enabled = enabled };
         db.SavedSearches.Add(search);
         await db.SaveChangesAsync();
         return search;
@@ -198,6 +198,48 @@ public sealed class DiscoveryRunnerTests : IDisposable
 
         Assert.Equal(["1", "2"], (await JobsAsync()).Select(j => j.ExternalId));
         Assert.Equal([1], site.PagesRequested);
+    }
+
+    [Fact]
+    public async Task A_busy_search_leaves_the_next_search_its_share_of_the_cap()
+    {
+        await AddSearchAsync(keywords: "Backend");
+        await AddSearchAsync(keywords: "Singapore");
+        var site = new FixtureJobSite(JobSource.LinkedIn, new SiteFixture
+        {
+            PagesByKeywords = new()
+            {
+                ["Backend"] = [[Listing("1"), Listing("2"), Listing("3"), Listing("4")]],
+                ["Singapore"] = [[Listing("5"), Listing("6"), Listing("7")]],
+            },
+            Details = new[] { "1", "2", "3", "4", "5", "6", "7" }
+                .ToDictionary(id => Listing(id).Url, _ => new JobDetails("Build APIs in C#.", ApplyType.InSite)),
+        });
+
+        await RunAsync([site], new DiscoveryPolicy { MaxNewJobsPerSiteRun = 4 });
+
+        Assert.Equal(["1", "2", "5", "6"], (await JobsAsync()).Select(j => j.ExternalId));
+    }
+
+    [Fact]
+    public async Task A_quiet_search_passes_its_unused_share_to_the_next()
+    {
+        await AddSearchAsync(keywords: "Backend");
+        await AddSearchAsync(keywords: "Singapore");
+        var site = new FixtureJobSite(JobSource.LinkedIn, new SiteFixture
+        {
+            PagesByKeywords = new()
+            {
+                ["Backend"] = [[Listing("1")]],
+                ["Singapore"] = [[Listing("5"), Listing("6"), Listing("7"), Listing("8")]],
+            },
+            Details = new[] { "1", "5", "6", "7", "8" }
+                .ToDictionary(id => Listing(id).Url, _ => new JobDetails("Build APIs in C#.", ApplyType.InSite)),
+        });
+
+        await RunAsync([site], new DiscoveryPolicy { MaxNewJobsPerSiteRun = 4 });
+
+        Assert.Equal(["1", "5", "6", "7"], (await JobsAsync()).Select(j => j.ExternalId));
     }
 
     [Fact]
