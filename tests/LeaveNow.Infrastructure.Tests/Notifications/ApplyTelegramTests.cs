@@ -262,7 +262,8 @@ public sealed class ApplyTelegramTests : IDisposable
 
         Assert.Equal([$"done:{newer.Id}", $"done:{older.Id}"], _telegram.Documents.SelectMany(d => ButtonData(d.ReplyMarkup)));
         Assert.All(_telegram.Documents, d => Assert.StartsWith("<b>Apply yourself: Backend Developer</b>", d.Caption));
-        Assert.Equal("2 job(s) to apply to yourself, above. Tap I applied on each one you finish.", _telegram.Sent[^1].Text);
+        Assert.Contains("Ready with a resume: 2 above. Tap I applied on each one you finish.", _telegram.Sent[^1].Text);
+        Assert.Contains("Waiting for GO: none.", _telegram.Sent[^1].Text);
     }
 
     private Update Command(string text) => new()

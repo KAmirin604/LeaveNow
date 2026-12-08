@@ -34,7 +34,7 @@ public static class JobDecision
     {
         JobStatus.Approved => "Approved: tailoring your resume now",
         JobStatus.Declined => "Declined",
-        JobStatus.Notified => "Later: kept in /pending",
+        JobStatus.Notified => "Later: kept in /pending or /manual",
         JobStatus.Tailored => "Queued to apply again",
         JobStatus.Applied => "Applied",
         _ => $"Status: {status}",
