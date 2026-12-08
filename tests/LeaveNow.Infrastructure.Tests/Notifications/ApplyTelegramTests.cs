@@ -338,7 +338,7 @@ public sealed class ApplyTelegramTests : IDisposable
     }
 
     [Fact]
-    public async Task The_cap_notice_is_sent_once_per_day()
+    public async Task The_cap_notice_is_sent_once_per_day_and_again_when_a_raised_cap_is_reached()
     {
         await using (var db = _db.Create())
         {
@@ -347,33 +347,47 @@ public sealed class ApplyTelegramTests : IDisposable
         }
 
         var job = await AddJobAsync(JobStatus.Tailored);
-        for (var i = 0; i < 10; i++)
-        {
-            await AddAttemptAsync(job.Id, ApplyOutcome.Failed, screenshot: false);
-        }
-
-        await using (var db = _db.Create())
-        {
-            await db.ApplicationAttempts.ExecuteUpdateAsync(set => set.SetProperty(a => a.NotifiedAt, _clock.Now));
-            (await db.SiteStates.SingleAsync(s => s.Site == JobSource.LinkedIn)).DryRunOnly = false;
-            await db.SaveChangesAsync();
-        }
-
+        await AddFailedAttemptsAsync(job.Id, 10);
         _clock.Advance(TimeSpan.FromMinutes(30));
         var site = new FixtureJobSite(JobSource.LinkedIn, new SiteFixture { ApplyForm = [] });
-        for (var tick = 0; tick < 2; tick++)
-        {
-            await using var db = _db.Create();
-            await new ApplyJobs(
-                    db, [site], new FakeBrowserSession(), Notifier, _jobs, new FixedRandom(0), _clock,
-                    MsOptions.Create(new PipelineOptions()), MsOptions.Create(new DiscoveryOptions()),
-                    MsOptions.Create(new StorageOptions { DataDirectory = _dataDirectory }), NullLogger<ApplyJobs>.Instance)
-                .TickAsync(CancellationToken.None);
-            await FlushAsync();
-        }
+
+        await TickAtCapAsync(site, 10);
+        await TickAtCapAsync(site, 10);
+        await AddFailedAttemptsAsync(job.Id, 15);
+        _clock.Advance(TimeSpan.FromMinutes(30));
+        await TickAtCapAsync(site, 25);
+        await TickAtCapAsync(site, 25);
 
         Assert.Empty(site.FormsOpened);
-        var notice = Assert.Single(_telegram.Sent);
-        Assert.StartsWith("Today's cap of 10 applications is reached.", notice.Text);
+        Assert.Equal(
+            ["Today's cap of 10 applications is reached.", "Today's cap of 25 applications is reached."],
+            _telegram.Sent.Select(sent => sent.Text[..sent.Text.IndexOf(" is reached.", StringComparison.Ordinal)] + " is reached."));
+    }
+
+    private async Task AddFailedAttemptsAsync(int jobId, int count)
+    {
+        for (var i = 0; i < count; i++)
+        {
+            await AddAttemptAsync(jobId, ApplyOutcome.Failed, screenshot: false);
+        }
+
+        await using var db = _db.Create();
+        await db.ApplicationAttempts.ExecuteUpdateAsync(set => set.SetProperty(a => a.NotifiedAt, _clock.Now));
+        (await db.SiteStates.SingleAsync(s => s.Site == JobSource.LinkedIn)).DryRunOnly = false;
+        await db.SaveChangesAsync();
+    }
+
+    private async Task TickAtCapAsync(FixtureJobSite site, int cap)
+    {
+        await using (var db = _db.Create())
+        {
+            await new ApplyJobs(
+                    db, [site], new FakeBrowserSession(), Notifier, _jobs, new FixedRandom(0), _clock,
+                    MsOptions.Create(new PipelineOptions { DailyApplyCap = cap }), MsOptions.Create(new DiscoveryOptions()),
+                    MsOptions.Create(new StorageOptions { DataDirectory = _dataDirectory }), NullLogger<ApplyJobs>.Instance)
+                .TickAsync(CancellationToken.None);
+        }
+
+        await FlushAsync();
     }
 }

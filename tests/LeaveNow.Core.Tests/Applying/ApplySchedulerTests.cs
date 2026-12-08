@@ -130,6 +130,7 @@ public class ApplySchedulerTests
             Attempt(now.AddMinutes(-40)),
             Attempt(now.AddMinutes(-5), dryRun: true),
             Attempt(now.AddMinutes(-5), outcome: ApplyOutcome.NeedsManual),
+            Attempt(now.AddMinutes(-3), outcome: ApplyOutcome.NeedsAnswer),
         };
 
         Assert.Equal(2, ApplyScheduler.CountToday(attempts, now, zone));

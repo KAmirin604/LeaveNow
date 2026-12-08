@@ -51,8 +51,8 @@ public class ApplicationAttempt
         NextApplyAt = nextApplyAt;
     }
 
-    /// <summary>Real applications count toward the daily cap: neither a dry run nor a job handed to the user.</summary>
-    public bool CountsTowardCap => !DryRun && Outcome != ApplyOutcome.NeedsManual;
+    /// <summary>Real applications count toward the daily cap: not a dry run, a job handed to the user, or a stop on an unanswered question.</summary>
+    public bool CountsTowardCap => !DryRun && Outcome is not (ApplyOutcome.NeedsManual or ApplyOutcome.NeedsAnswer);
 
     /// <summary>The outcomes Telegram reports. A question is sent instead of a NeedsAnswer attempt; a cancelled one restarts quietly.</summary>
     public static readonly ApplyOutcome?[] ReportedOutcomes = [ApplyOutcome.Applied, ApplyOutcome.Failed, ApplyOutcome.DryRun, ApplyOutcome.NeedsManual, ApplyOutcome.Unconfirmed];

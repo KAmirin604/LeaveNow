@@ -30,10 +30,11 @@ public class Notice
     {
         Text = $"Today's cap of {cap} applications is reached. Approved jobs stay queued and LeaveNow applies to them tomorrow.",
         CreatedAt = now,
-        DedupeKey = ApplyCapKey(localDay),
+        DedupeKey = ApplyCapKey(localDay, cap),
     };
 
-    public static string ApplyCapKey(DateOnly localDay) => $"apply-cap:{localDay:yyyy-MM-dd}";
+    /// <summary>Includes the cap, so raising it the same day sends a new notice when the new cap is reached.</summary>
+    public static string ApplyCapKey(DateOnly localDay, int cap) => $"apply-cap:{localDay:yyyy-MM-dd}:{cap}";
 
     private static string Explain(SitePauseReason? reason) => reason switch
     {
