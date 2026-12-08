@@ -10,11 +10,13 @@ public enum JobChoice
     Later,
     Cancel,
     Retry,
-    /// <summary>"I applied" on an Apply yourself message.</summary>
+    /// <summary>"I applied" on an Apply yourself or failed message.</summary>
     Applied,
+    /// <summary>Gives up on the job, so it never holds the queue or comes back in /manual.</summary>
+    Drop,
 }
 
-/// <summary>What a button carries (design §6): <c>go:{id}</c>, <c>nogo:{id}</c>, <c>later:{id}</c>, <c>cancel:{id}</c>, <c>retry:{id}</c> or <c>done:{id}</c>.</summary>
+/// <summary>What a button carries (design §6): <c>go:{id}</c>, <c>nogo:{id}</c>, <c>later:{id}</c>, <c>cancel:{id}</c>, <c>retry:{id}</c>, <c>done:{id}</c> or <c>drop:{id}</c>.</summary>
 public sealed record CallbackData(JobChoice Choice, int JobId)
 {
     private static readonly IReadOnlyDictionary<JobChoice, string> Verbs = new Dictionary<JobChoice, string>
@@ -25,6 +27,7 @@ public sealed record CallbackData(JobChoice Choice, int JobId)
         [JobChoice.Cancel] = "cancel",
         [JobChoice.Retry] = "retry",
         [JobChoice.Applied] = "done",
+        [JobChoice.Drop] = "drop",
     };
 
     public override string ToString() => $"{Verbs[Choice]}:{JobId.ToString(CultureInfo.InvariantCulture)}";

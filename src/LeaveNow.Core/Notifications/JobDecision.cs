@@ -5,13 +5,14 @@ namespace LeaveNow.Core.Notifications;
 /// <summary>What a tap on a button does (design §4 and §6).</summary>
 public static class JobDecision
 {
-    private static readonly IReadOnlyDictionary<JobChoice, (JobStatus From, JobStatus To)> Moves = new Dictionary<JobChoice, (JobStatus, JobStatus)>
+    private static readonly IReadOnlyDictionary<JobChoice, (JobStatus[] From, JobStatus To)> Moves = new Dictionary<JobChoice, (JobStatus[], JobStatus)>
     {
-        [JobChoice.Go] = (JobStatus.Notified, JobStatus.Approved),
-        [JobChoice.NoGo] = (JobStatus.Notified, JobStatus.Declined),
-        [JobChoice.Later] = (JobStatus.Notified, JobStatus.Notified),
-        [JobChoice.Cancel] = (JobStatus.Tailored, JobStatus.Declined),
-        [JobChoice.Applied] = (JobStatus.NeedsManual, JobStatus.Applied),
+        [JobChoice.Go] = ([JobStatus.Notified], JobStatus.Approved),
+        [JobChoice.NoGo] = ([JobStatus.Notified], JobStatus.Declined),
+        [JobChoice.Later] = ([JobStatus.Notified], JobStatus.Notified),
+        [JobChoice.Cancel] = ([JobStatus.Tailored], JobStatus.Declined),
+        [JobChoice.Applied] = ([JobStatus.NeedsManual, JobStatus.Failed], JobStatus.Applied),
+        [JobChoice.Drop] = ([JobStatus.Tailored, JobStatus.Failed, JobStatus.NeedsManual], JobStatus.Declined),
     };
 
     /// <summary>
@@ -26,7 +27,7 @@ public static class JobDecision
             return current == JobStatus.Failed ? retryTo : null;
         }
 
-        return Moves[choice] is var (from, to) && from == current ? to : null;
+        return Moves[choice] is var (from, to) && from.Contains(current) ? to : null;
     }
 
     /// <summary>The line an answered message shows. It depends only on the status, so tapping again shows the same text.</summary>

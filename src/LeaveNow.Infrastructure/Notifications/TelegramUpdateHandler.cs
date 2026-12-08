@@ -32,6 +32,8 @@ public sealed class TelegramUpdateHandler(
 {
     public const int PendingLimit = 10;
 
+    public const string Dropped = "Dropped: LeaveNow won't try this job again.";
+
     private const string Commands = """
         /status  jobs, scans and sites
         /pending  re-send jobs LeaveNow can apply to itself, waiting for GO
@@ -207,13 +209,21 @@ public sealed class TelegramUpdateHandler(
         }
 
         var outcome = JobDecision.Describe(job.Status);
-        await bot.AnswerCallbackQuery(tap.Id, next is null ? $"Already answered. {outcome}" : outcome, cancellationToken: cancellationToken);
+        await bot.AnswerCallbackQuery(
+            tap.Id,
+            next is null ? $"Already answered. {outcome}" : data.Choice == JobChoice.Drop ? Dropped : outcome,
+            cancellationToken: cancellationToken);
         if (tap.Message is not { } message)
         {
             return;
         }
 
-        if (applyMessage)
+        if (data.Choice == JobChoice.Drop)
+        {
+            // Drop sits on failed, apply-yourself and question messages alike: the text stays and only the buttons go.
+            await IgnoreUnchangedAsync(bot.EditMessageReplyMarkup(message.Chat.Id, message.Id, replyMarkup: null, cancellationToken: cancellationToken));
+        }
+        else if (applyMessage)
         {
             var result = await ApplyMessages.LatestResultAsync(db, job, cancellationToken);
             var caption = result?.ToCaption(outcome) ?? MessageHtml.Escape(outcome);

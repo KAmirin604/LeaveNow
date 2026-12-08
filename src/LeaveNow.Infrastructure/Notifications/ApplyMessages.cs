@@ -10,7 +10,7 @@ namespace LeaveNow.Infrastructure.Notifications;
 public static class ApplyMessages
 {
     public static QuestionMessage Question(PendingQuestion question, JobPosting job) =>
-        new(question.Id, job.Title, job.Company, question.Question, question.Options, question.Kind == FieldKind.MultiSelect);
+        new(question.Id, job.Id, job.Title, job.Company, question.Question, question.Options, question.Kind == FieldKind.MultiSelect);
 
     public static ApplyResultMessage Result(ApplicationAttempt attempt, JobPosting job) =>
         new(job.Id, job.Title, job.Company, job.Url, JobSites.All[job.Source].DisplayName, attempt.Outcome!.Value, job.Status, attempt.Error);

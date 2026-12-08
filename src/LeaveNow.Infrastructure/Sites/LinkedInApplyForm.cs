@@ -18,7 +18,12 @@ public sealed class LinkedInApplyForm(IBrowserSession browser, IPage page) : IAp
         LinkedInPages.ThrowIfBlocked(HtmlText.Parse(loaded.Html), loaded.Url);
         var page = await browser.PageAsync();
         var apply = page.Locator(LinkedInApplyPages.ApplyButton).First;
-        if (await apply.CountAsync() == 0)
+        try
+        {
+            // The job page draws its buttons after it loads, so a check straight away can miss one that is coming.
+            await apply.WaitForAsync(new() { State = WaitForSelectorState.Attached, Timeout = DialogWaitMs });
+        }
+        catch (TimeoutException)
         {
             throw new ApplyFormException("The job page has no Easy Apply button: it may be closed or applied to already.");
         }
