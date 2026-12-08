@@ -36,6 +36,7 @@ public sealed class TelegramUpdateHandler(
         /status  jobs, scans and sites
         /pending  re-send jobs waiting for your answer
         /questions  re-send form questions waiting for your answer
+        /manual  re-send jobs to apply to yourself, with their resumes
         /scan  scan now
         /pause  stop automatic scans
         /resume  start automatic scans again
@@ -269,6 +270,7 @@ public sealed class TelegramUpdateHandler(
         "/status" => StatusAsync(cancellationToken),
         "/pending" => PendingAsync(cancellationToken),
         "/questions" => ResendQuestionsAsync(cancellationToken),
+        "/manual" => ManualAsync(cancellationToken),
         "/scan" => ScanAsync(),
         "/pause" => SetPausedAsync(true, cancellationToken),
         "/resume" => SetPausedAsync(false, cancellationToken),
@@ -316,6 +318,37 @@ public sealed class TelegramUpdateHandler(
         await db.SaveChangesAsync(cancellationToken);
         TelegramJobs.Enqueue(backgroundJobs);
         return TelegramJobs.ResendText(waiting.Count);
+    }
+
+    private async Task<string> ManualAsync(CancellationToken cancellationToken)
+    {
+        var manual = db.Jobs.Where(j => j.Status == JobStatus.NeedsManual);
+        var total = await manual.CountAsync(cancellationToken);
+        if (total == 0)
+        {
+            return "No jobs are waiting for you to apply yourself.";
+        }
+
+        var jobs = await manual
+            .OrderByDescending(j => j.Score)
+            .ThenByDescending(j => j.Id)
+            .Take(PendingLimit)
+            .ToListAsync(cancellationToken);
+        foreach (var job in jobs)
+        {
+            var pdfPath = await db.TailoredResumes.Where(r => r.JobPostingId == job.Id).Select(r => r.PdfPath).SingleOrDefaultAsync(cancellationToken);
+            if (await ApplyMessages.LatestResultAsync(db, job, cancellationToken) is not { } message || pdfPath is null || !File.Exists(pdfPath))
+            {
+                continue;
+            }
+
+            await delay.WaitAsync(TelegramJobs.SendGap, cancellationToken);
+            await notifier.SendApplyYourselfAsync(message, await File.ReadAllBytesAsync(pdfPath, cancellationToken), cancellationToken);
+        }
+
+        return total > jobs.Count
+            ? $"Those are the best {jobs.Count} of {total} jobs to apply to yourself. Tap I applied on each one you finish."
+            : $"{total} job(s) to apply to yourself, above. Tap I applied on each one you finish.";
     }
 
     private async Task<string> PendingAsync(CancellationToken cancellationToken)
