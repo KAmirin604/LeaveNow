@@ -246,6 +246,26 @@ public sealed class ApplyTelegramTests : IDisposable
         Assert.Contains("Why do you want this job?", after[2].Text);
     }
 
+    [Fact]
+    public async Task The_manual_command_resends_each_apply_yourself_job_with_its_pdf_and_i_applied_button()
+    {
+        await HandleAsync(Command("/manual"));
+        Assert.Equal("No jobs are waiting for you to apply yourself.", _telegram.Sent[^1].Text);
+
+        var older = await AddJobAsync(JobStatus.NeedsManual, ApplyType.External);
+        var newer = await AddJobAsync(JobStatus.NeedsManual, ApplyType.External);
+        await AddJobAsync(JobStatus.Applied);
+        await AddAttemptAsync(older.Id, ApplyOutcome.NeedsManual, screenshot: false);
+        await AddAttemptAsync(newer.Id, ApplyOutcome.NeedsManual, screenshot: false);
+
+        await HandleAsync(Command("/manual"));
+
+        Assert.Equal([$"done:{newer.Id}", $"done:{older.Id}"], _telegram.Documents.SelectMany(d => ButtonData(d.ReplyMarkup)));
+        Assert.All(_telegram.Documents, d => Assert.StartsWith("<b>Apply yourself: Backend Developer</b>", d.Caption));
+        Assert.Contains("Ready with a resume: 2 above. Tap I applied on each one you finish.", _telegram.Sent[^1].Text);
+        Assert.Contains("Waiting for GO: none.", _telegram.Sent[^1].Text);
+    }
+
     private Update Command(string text) => new()
     {
         Id = ++_updateId,

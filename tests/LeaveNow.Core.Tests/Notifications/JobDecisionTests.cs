@@ -40,6 +40,6 @@ public class JobDecisionTests
     {
         Assert.Equal("Approved: tailoring your resume now", JobDecision.Describe(JobStatus.Approved));
         Assert.Equal("Declined", JobDecision.Describe(JobStatus.Declined));
-        Assert.Equal("Later: kept in /pending", JobDecision.Describe(JobStatus.Notified));
+        Assert.Equal("Later: kept in /pending or /manual", JobDecision.Describe(JobStatus.Notified));
     }
 }

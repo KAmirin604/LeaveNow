@@ -38,10 +38,10 @@ public sealed class TelegramUpdateHandlerTests : IDisposable
 
     public void Dispose() => _db.Dispose();
 
-    private async Task<int> AddJobAsync(JobStatus status, int score = 80, string title = "Backend Developer")
+    private async Task<int> AddJobAsync(JobStatus status, int score = 80, string title = "Backend Developer", ApplyType applyType = ApplyType.Unknown)
     {
         await using var db = _db.Create();
-        var job = new JobPosting { ExternalId = $"{title}-{score}", Title = title, Company = "Acme", Url = $"https://www.linkedin.com/jobs/view/{score}" };
+        var job = new JobPosting { ExternalId = $"{title}-{score}", Title = title, Company = "Acme", Url = $"https://www.linkedin.com/jobs/view/{score}", ApplyType = applyType };
         job.MoveTo(JobStatus.Screened);
         job.ApplyScoring(new ScoringDecision(JobStatus.Scored, score));
         if (status is JobStatus.Notified or JobStatus.Approved or JobStatus.Declined)
@@ -143,7 +143,7 @@ public sealed class TelegramUpdateHandlerTests : IDisposable
         Assert.Equal(JobStatus.Declined, await StatusAsync(declined));
         Assert.Equal(JobStatus.Notified, await StatusAsync(later));
         Assert.StartsWith("<b>Declined</b>", _telegram.Edits[0].Text);
-        Assert.StartsWith("<b>Later: kept in /pending</b>", _telegram.Edits[1].Text);
+        Assert.StartsWith("<b>Later: kept in /pending or /manual</b>", _telegram.Edits[1].Text);
         var buttons = Assert.IsType<InlineKeyboardMarkup>(_telegram.Edits[1].ReplyMarkup);
         Assert.Equal([$"go:{later}", $"nogo:{later}", $"later:{later}"], buttons.InlineKeyboard.SelectMany(row => row).Select(b => b.CallbackData));
 
@@ -273,7 +273,7 @@ public sealed class TelegramUpdateHandlerTests : IDisposable
         Assert.Equal($"go:{best}", Assert.IsType<InlineKeyboardMarkup>(sent[0].ReplyMarkup).InlineKeyboard.First().First().CallbackData);
         Assert.StartsWith("<b>Backend Developer</b>", sent[1].Text);
         Assert.Equal($"go:{good}", Assert.IsType<InlineKeyboardMarkup>(sent[1].ReplyMarkup).InlineKeyboard.First().First().CallbackData);
-        Assert.Equal("2 job(s) waiting for your answer, above.", sent[2].Text);
+        Assert.Equal("Jobs LeaveNow can apply to itself, waiting for your answer: 2 above. /manual has the ones you apply to yourself.", sent[2].Text);
     }
 
     [Fact]
@@ -281,7 +281,35 @@ public sealed class TelegramUpdateHandlerTests : IDisposable
     {
         await HandleAsync(Command("/pending"));
 
-        Assert.Equal("Nothing is waiting for your answer.", Assert.Single(_telegram.Sent).Text);
+        Assert.Equal(
+            "No jobs LeaveNow can apply to itself are waiting for your answer. /manual has the ones you apply to yourself.",
+            Assert.Single(_telegram.Sent).Text);
+    }
+
+    [Fact]
+    public async Task Pending_holds_jobs_leavenow_applies_to_and_manual_holds_company_site_jobs_waiting_for_go()
+    {
+        var quick = await AddJobAsync(JobStatus.Notified, score: 85, title: "Quick Apply Job", applyType: ApplyType.InSite);
+        var companySite = await AddJobAsync(JobStatus.Notified, score: 90, title: "Company Site Job", applyType: ApplyType.External);
+
+        await HandleAsync(Command("/pending"));
+        var pending = _telegram.Sent.ToList();
+        await HandleAsync(Command("/manual"));
+        var manual = _telegram.Sent.Skip(pending.Count).ToList();
+
+        Assert.Equal(2, pending.Count);
+        Assert.StartsWith("<b>Quick Apply Job</b>", pending[0].Text);
+        Assert.Equal($"go:{quick}", Assert.IsType<InlineKeyboardMarkup>(pending[0].ReplyMarkup).InlineKeyboard.First().First().CallbackData);
+        Assert.Equal(2, manual.Count);
+        Assert.StartsWith("<b>Company Site Job</b>", manual[0].Text);
+        Assert.Equal($"go:{companySite}", Assert.IsType<InlineKeyboardMarkup>(manual[0].ReplyMarkup).InlineKeyboard.First().First().CallbackData);
+        Assert.Equal(
+            """
+            Jobs you apply to yourself, on the company's site:
+            Ready with a resume: none. Tap I applied on each one you finish.
+            Waiting for GO: 1 above. GO tailors a resume for you.
+            """.ReplaceLineEndings(),
+            manual[1].Text!.ReplaceLineEndings());
     }
 
     [Fact]

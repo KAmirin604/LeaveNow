@@ -34,7 +34,8 @@ public sealed class TelegramUpdateHandler(
 
     private const string Commands = """
         /status  jobs, scans and sites
-        /pending  re-send jobs waiting for your answer
+        /pending  re-send jobs LeaveNow can apply to itself, waiting for GO
+        /manual  re-send jobs you apply to yourself, with their resumes
         /questions  re-send form questions waiting for your answer
         /scan  scan now
         /pause  stop automatic scans
@@ -269,6 +270,7 @@ public sealed class TelegramUpdateHandler(
         "/status" => StatusAsync(cancellationToken),
         "/pending" => PendingAsync(cancellationToken),
         "/questions" => ResendQuestionsAsync(cancellationToken),
+        "/manual" => ManualAsync(cancellationToken),
         "/scan" => ScanAsync(),
         "/pause" => SetPausedAsync(true, cancellationToken),
         "/resume" => SetPausedAsync(false, cancellationToken),
@@ -318,20 +320,51 @@ public sealed class TelegramUpdateHandler(
         return TelegramJobs.ResendText(waiting.Count);
     }
 
-    private async Task<string> PendingAsync(CancellationToken cancellationToken)
+    /// <summary>Jobs you apply to yourself: the tailored ones with their PDF and I applied button, then the ones still waiting for GO.</summary>
+    private async Task<string> ManualAsync(CancellationToken cancellationToken)
     {
-        var pending = db.Jobs.Where(j => j.Status == JobStatus.Notified);
-        var total = await pending.CountAsync(cancellationToken);
-        if (total == 0)
+        var ready = db.Jobs.Where(j => j.Status == JobStatus.NeedsManual);
+        var readyTotal = await ready.CountAsync(cancellationToken);
+        foreach (var job in await BestAsync(ready, cancellationToken))
         {
-            return "Nothing is waiting for your answer.";
+            var pdfPath = await db.TailoredResumes.Where(r => r.JobPostingId == job.Id).Select(r => r.PdfPath).SingleOrDefaultAsync(cancellationToken);
+            if (await ApplyMessages.LatestResultAsync(db, job, cancellationToken) is not { } message || pdfPath is null || !File.Exists(pdfPath))
+            {
+                continue;
+            }
+
+            await delay.WaitAsync(TelegramJobs.SendGap, cancellationToken);
+            await notifier.SendApplyYourselfAsync(message, await File.ReadAllBytesAsync(pdfPath, cancellationToken), cancellationToken);
         }
 
-        var jobs = await pending
-            .OrderByDescending(j => j.Score)
-            .ThenByDescending(j => j.Id)
-            .Take(PendingLimit)
-            .ToListAsync(cancellationToken);
+        var (undecidedSent, undecidedTotal) = await SendAlertsAsync(
+            db.Jobs.Where(j => j.Status == JobStatus.Notified && j.ApplyType == ApplyType.External), cancellationToken);
+        if (readyTotal == 0 && undecidedTotal == 0)
+        {
+            return "No jobs are waiting for you to apply yourself.";
+        }
+
+        return $"""
+            Jobs you apply to yourself, on the company's site:
+            Ready with a resume: {Shown(Math.Min(readyTotal, PendingLimit), readyTotal)}. Tap I applied on each one you finish.
+            Waiting for GO: {Shown(undecidedSent, undecidedTotal)}. GO tailors a resume for you.
+            """;
+    }
+
+    /// <summary>Jobs LeaveNow can apply to itself, waiting for GO or NO GO. Company-site jobs are in /manual.</summary>
+    private async Task<string> PendingAsync(CancellationToken cancellationToken)
+    {
+        var (sent, total) = await SendAlertsAsync(
+            db.Jobs.Where(j => j.Status == JobStatus.Notified && j.ApplyType != ApplyType.External), cancellationToken);
+        return total == 0
+            ? "No jobs LeaveNow can apply to itself are waiting for your answer. /manual has the ones you apply to yourself."
+            : $"Jobs LeaveNow can apply to itself, waiting for your answer: {Shown(sent, total)}. /manual has the ones you apply to yourself.";
+    }
+
+    private async Task<(int Sent, int Total)> SendAlertsAsync(IQueryable<JobPosting> notified, CancellationToken cancellationToken)
+    {
+        var total = await notified.CountAsync(cancellationToken);
+        var jobs = await BestAsync(notified, cancellationToken);
         var alerts = await JobAlerts.LoadAsync(db, jobs, cancellationToken);
         foreach (var job in jobs)
         {
@@ -339,10 +372,16 @@ public sealed class TelegramUpdateHandler(
             await notifier.SendJobAlertAsync(alerts[job.Id], cancellationToken);
         }
 
-        return total > jobs.Count
-            ? $"Those are the best {jobs.Count} of {total} jobs waiting for your answer."
-            : $"{total} job(s) waiting for your answer, above.";
+        return (jobs.Count, total);
     }
+
+    private static Task<List<JobPosting>> BestAsync(IQueryable<JobPosting> jobs, CancellationToken cancellationToken) => jobs
+        .OrderByDescending(j => j.Score)
+        .ThenByDescending(j => j.Id)
+        .Take(PendingLimit)
+        .ToListAsync(cancellationToken);
+
+    private static string Shown(int sent, int total) => total == 0 ? "none" : sent < total ? $"best {sent} of {total} above" : $"{total} above";
 
     private Task<string> ScanAsync()
     {
