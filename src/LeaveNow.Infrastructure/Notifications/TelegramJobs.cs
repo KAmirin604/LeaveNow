@@ -100,6 +100,7 @@ public sealed class TelegramJobs(LeaveNowDbContext db, INotifier notifier, IDela
         var questions = await db.PendingQuestions
             .Where(q => q.TelegramMessageId == null && q.Answer == null)
             .Join(db.Jobs, q => q.JobPostingId, j => j.Id, (q, j) => new { Question = q, Job = j })
+            .Where(pair => pair.Job.Status == JobStatus.Tailored)
             .OrderBy(pair => pair.Question.Id)
             .ToListAsync(cancellationToken);
         foreach (var (question, job) in questions.Select(pair => (pair.Question, pair.Job)))

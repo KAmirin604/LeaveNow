@@ -172,7 +172,7 @@ public sealed class ApplyTelegramTests : IDisposable
 
         var sent = Assert.Single(_telegram.Sent);
         Assert.Contains("How did you hear about this job?", sent.Text);
-        Assert.Equal([$"ans:{question.Id}:0", $"ans:{question.Id}:1", $"ans:{question.Id}:2"], ButtonData(sent.ReplyMarkup));
+        Assert.Equal([$"ans:{question.Id}:0", $"ans:{question.Id}:1", $"ans:{question.Id}:2", $"drop:{job.Id}"], ButtonData(sent.ReplyMarkup));
         var messageId = (await QuestionAndBankAsync(question.Id)).Question.TelegramMessageId!.Value;
 
         await HandleAsync(Tap($"ans:{question.Id}:1", messageId));
@@ -206,15 +206,15 @@ public sealed class ApplyTelegramTests : IDisposable
 
         _clock.Advance(TelegramJobs.QuestionReminderAfter - TimeSpan.FromMinutes(1));
         await FlushAsync();
-        Assert.Equal(2, _telegram.Sent.Count);
+        Assert.Single(_telegram.Sent);
 
         _clock.Advance(TimeSpan.FromMinutes(1));
         await FlushAsync();
         await FlushAsync();
 
-        Assert.Equal("Still waiting on 1 question. Re-sent below: reply to each one.", _telegram.Sent[2].Text);
-        Assert.Contains("Why do you want this job?", _telegram.Sent[3].Text);
-        Assert.Equal(4, _telegram.Sent.Count);
+        Assert.Equal("Still waiting on 1 question. Re-sent below: reply to each one.", _telegram.Sent[1].Text);
+        Assert.Contains("Why do you want this job?", _telegram.Sent[2].Text);
+        Assert.Equal(3, _telegram.Sent.Count);
         var second = (await QuestionAndBankAsync(question.Id)).Question.TelegramMessageId!.Value;
         Assert.NotEqual(first, second);
 
@@ -242,7 +242,7 @@ public sealed class ApplyTelegramTests : IDisposable
         var after = _telegram.Sent.Skip(before).ToList();
         Assert.Equal(3, after.Count);
         Assert.Equal("Still waiting on 2 questions. Re-sent below: reply to each one.", after[0].Text);
-        Assert.Equal([$"ans:{choice.Id}:0", $"ans:{choice.Id}:1"], ButtonData(after[1].ReplyMarkup));
+        Assert.Equal([$"ans:{choice.Id}:0", $"ans:{choice.Id}:1", $"drop:{job.Id}"], ButtonData(after[1].ReplyMarkup));
         Assert.Contains("Why do you want this job?", after[2].Text);
     }
 
@@ -260,7 +260,7 @@ public sealed class ApplyTelegramTests : IDisposable
 
         await HandleAsync(Command("/manual"));
 
-        Assert.Equal([$"done:{newer.Id}", $"done:{older.Id}"], _telegram.Documents.SelectMany(d => ButtonData(d.ReplyMarkup)));
+        Assert.Equal([$"done:{newer.Id}", $"drop:{newer.Id}", $"done:{older.Id}", $"drop:{older.Id}"], _telegram.Documents.SelectMany(d => ButtonData(d.ReplyMarkup)));
         Assert.All(_telegram.Documents, d => Assert.StartsWith("<b>Apply yourself: Backend Developer</b>", d.Caption));
         Assert.Contains("Ready with a resume: 2 above. Tap I applied on each one you finish.", _telegram.Sent[^1].Text);
         Assert.Contains("Waiting for GO: none.", _telegram.Sent[^1].Text);
@@ -279,7 +279,7 @@ public sealed class ApplyTelegramTests : IDisposable
         var question = await AskAsync(job.Id, FieldKind.Text);
         await FlushAsync();
         var messageId = (await QuestionAndBankAsync(question.Id)).Question.TelegramMessageId!.Value;
-        Assert.Null(_telegram.Sent[0].ReplyMarkup);
+        Assert.Equal([$"drop:{job.Id}"], ButtonData(_telegram.Sent[0].ReplyMarkup));
 
         await HandleAsync(Reply("Because I like it", messageId + 50));
         await HandleAsync(Reply("Because I like it", messageId, Stranger));
@@ -300,7 +300,7 @@ public sealed class ApplyTelegramTests : IDisposable
         var question = await AskAsync(job.Id, FieldKind.MultiSelect, "MySQL", "PostgreSQL", "Oracle");
         await FlushAsync();
         var sent = Assert.Single(_telegram.Sent);
-        Assert.Null(sent.ReplyMarkup);
+        Assert.Equal([$"drop:{job.Id}"], ButtonData(sent.ReplyMarkup));
         Assert.Contains("- PostgreSQL", sent.Text);
         var messageId = (await QuestionAndBankAsync(question.Id)).Question.TelegramMessageId!.Value;
 
@@ -352,12 +352,52 @@ public sealed class ApplyTelegramTests : IDisposable
         Assert.StartsWith("<b>Applied: Backend Developer</b>", _telegram.Photos[0].Caption);
         Assert.Empty(ButtonData(_telegram.Photos[0].ReplyMarkup));
         Assert.Contains("Reason: The Submit button is missing.", _telegram.Photos[1].Caption);
-        Assert.Equal([$"retry:{failed.Id}"], ButtonData(_telegram.Photos[1].ReplyMarkup));
+        Assert.Equal([$"retry:{failed.Id}", $"done:{failed.Id}", $"drop:{failed.Id}"], ButtonData(_telegram.Photos[1].ReplyMarkup));
         var document = Assert.Single(_telegram.Documents);
         Assert.StartsWith("<b>Apply yourself: Backend Developer</b>", document.Caption);
         Assert.Contains("href=\"https://www.linkedin.com/jobs/view/42\"", document.Caption);
-        Assert.Equal([$"done:{manual.Id}"], ButtonData(document.ReplyMarkup));
+        Assert.Equal([$"done:{manual.Id}", $"drop:{manual.Id}"], ButtonData(document.ReplyMarkup));
         Assert.Empty(_telegram.Sent);
+    }
+
+    [Fact]
+    public async Task Drop_takes_a_failed_apply_yourself_or_question_job_out_of_the_queue_and_removes_the_buttons()
+    {
+        var failed = await AddJobAsync(JobStatus.Failed);
+        var manual = await AddJobAsync(JobStatus.NeedsManual, ApplyType.External);
+        var asking = await AddJobAsync(JobStatus.Tailored);
+        await AskAsync(asking.Id, FieldKind.Text);
+        var applied = await AddJobAsync(JobStatus.Applied);
+
+        await HandleAsync(Tap($"drop:{failed.Id}", 601));
+        await HandleAsync(Tap($"drop:{manual.Id}", 602));
+        await HandleAsync(Tap($"drop:{asking.Id}", 603));
+        await HandleAsync(Tap($"drop:{applied.Id}", 604));
+
+        Assert.Equal(
+            [JobStatus.Declined, JobStatus.Declined, JobStatus.Declined, JobStatus.Applied],
+            [await StatusAsync(failed.Id), await StatusAsync(manual.Id), await StatusAsync(asking.Id), await StatusAsync(applied.Id)]);
+        Assert.Equal(
+            [TelegramUpdateHandler.Dropped, TelegramUpdateHandler.Dropped, TelegramUpdateHandler.Dropped, "Already answered. Applied"],
+            _telegram.Answers.Select(a => a.Text));
+        Assert.Equal([601, 602, 603, 604], _telegram.MarkupEdits.Select(edit => edit.MessageId));
+        Assert.All(_telegram.MarkupEdits, edit => Assert.Null(edit.ReplyMarkup));
+        Assert.DoesNotContain(_jobs.Created, created => created.Type == typeof(ApplyJobs));
+
+        await FlushAsync();
+        Assert.Empty(_telegram.Sent);
+    }
+
+    [Fact]
+    public async Task I_applied_on_a_failed_application_marks_it_applied()
+    {
+        var failed = await AddJobAsync(JobStatus.Failed);
+        await AddAttemptAsync(failed.Id, ApplyOutcome.Failed, "No Easy Apply button.");
+
+        await HandleAsync(Tap($"done:{failed.Id}", 605));
+
+        Assert.Equal(JobStatus.Applied, await StatusAsync(failed.Id));
+        Assert.Equal("Applied", _telegram.Answers[^1].Text);
     }
 
     [Fact]

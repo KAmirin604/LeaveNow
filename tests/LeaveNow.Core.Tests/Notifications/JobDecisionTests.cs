@@ -35,6 +35,43 @@ public class JobDecisionTests
         Assert.Null(JobDecision.Decide(current, choice, JobStatus.Approved));
     }
 
+    [Theory]
+    [InlineData(JobStatus.Failed, JobChoice.Drop, JobStatus.Declined)]
+    [InlineData(JobStatus.NeedsManual, JobChoice.Drop, JobStatus.Declined)]
+    [InlineData(JobStatus.Tailored, JobChoice.Drop, JobStatus.Declined)]
+    [InlineData(JobStatus.Failed, JobChoice.Applied, JobStatus.Applied)]
+    public void Drop_and_i_applied_take_a_stuck_job_out_of_the_queue(JobStatus current, JobChoice choice, JobStatus expected)
+    {
+        Assert.Equal(expected, JobDecision.Decide(current, choice, JobStatus.Tailored));
+    }
+
+    [Theory]
+    [InlineData(JobStatus.Applied)]
+    [InlineData(JobStatus.Applying)]
+    [InlineData(JobStatus.Notified)]
+    public void Drop_does_nothing_once_the_job_is_applied_running_or_not_yet_approved(JobStatus current)
+    {
+        Assert.Null(JobDecision.Decide(current, JobChoice.Drop, JobStatus.Tailored));
+    }
+
+    [Fact]
+    public void Every_move_a_tap_makes_is_an_allowed_status_change()
+    {
+        foreach (var current in Enum.GetValues<JobStatus>())
+        {
+            foreach (var choice in Enum.GetValues<JobChoice>())
+            {
+                foreach (var retryTo in new JobStatus?[] { JobStatus.Approved, JobStatus.Tailored })
+                {
+                    if (JobDecision.Decide(current, choice, retryTo) is { } next && next != current)
+                    {
+                        Assert.True(JobStatusTransitions.CanMove(current, next), $"{choice} moves {current} to {next}");
+                    }
+                }
+            }
+        }
+    }
+
     [Fact]
     public void The_shown_outcome_depends_only_on_the_status()
     {

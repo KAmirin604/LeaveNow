@@ -12,8 +12,8 @@ public static class JobStatusTransitions
         [JobStatus.Approved] = [JobStatus.Tailored, JobStatus.Failed],
         [JobStatus.Tailored] = [JobStatus.Declined, JobStatus.Applying, JobStatus.NeedsManual],
         [JobStatus.Applying] = [JobStatus.Applied, JobStatus.Failed, JobStatus.Tailored, JobStatus.NeedsManual],
-        [JobStatus.Failed] = [JobStatus.Approved, JobStatus.Tailored],
-        [JobStatus.NeedsManual] = [JobStatus.Applied],
+        [JobStatus.Failed] = [JobStatus.Approved, JobStatus.Tailored, JobStatus.Applied, JobStatus.Declined],
+        [JobStatus.NeedsManual] = [JobStatus.Applied, JobStatus.Declined],
     };
 
     public static bool CanMove(JobStatus from, JobStatus to) =>

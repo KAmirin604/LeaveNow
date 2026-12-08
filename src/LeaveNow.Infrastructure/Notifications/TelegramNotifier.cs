@@ -79,7 +79,7 @@ public sealed class TelegramNotifier(IOptions<TelegramOptions> options, ITelegra
                 options.Value.ChatId,
                 message.ToCaption(),
                 ParseMode.Html,
-                replyMarkup: ButtonOf(message.Button),
+                replyMarkup: RowOf(message.Buttons),
                 linkPreviewOptions: NoPreview,
                 cancellationToken: cancellationToken);
             return;
@@ -90,12 +90,12 @@ public sealed class TelegramNotifier(IOptions<TelegramOptions> options, ITelegra
         if (TelegramPhoto.Fits(screenshot))
         {
             await Bot.SendPhoto(
-                options.Value.ChatId, file, message.ToCaption(), ParseMode.Html, replyMarkup: ButtonOf(message.Button), cancellationToken: cancellationToken);
+                options.Value.ChatId, file, message.ToCaption(), ParseMode.Html, replyMarkup: RowOf(message.Buttons), cancellationToken: cancellationToken);
         }
         else
         {
             await Bot.SendDocument(
-                options.Value.ChatId, file, message.ToCaption(), ParseMode.Html, replyMarkup: ButtonOf(message.Button), cancellationToken: cancellationToken);
+                options.Value.ChatId, file, message.ToCaption(), ParseMode.Html, replyMarkup: RowOf(message.Buttons), cancellationToken: cancellationToken);
         }
     }
 
@@ -107,20 +107,26 @@ public sealed class TelegramNotifier(IOptions<TelegramOptions> options, ITelegra
             InputFile.FromStream(stream, message.FileName),
             message.ToCaption(),
             ParseMode.Html,
-            replyMarkup: ButtonOf(message.Button),
+            replyMarkup: RowOf(message.Buttons),
             cancellationToken: cancellationToken);
     }
 
     public Task SendNoticeAsync(string text, CancellationToken cancellationToken) =>
         Bot.SendMessage(options.Value.ChatId, text, cancellationToken: cancellationToken);
 
-    public static InlineKeyboardMarkup? QuestionButtons(QuestionMessage message) => message.Buttons.Count > 0
-        ? new InlineKeyboardMarkup(message.Buttons.Select(b => new[] { InlineKeyboardButton.WithCallbackData(b.Label, b.Data.ToString()) }))
-        : null;
+    /// <summary>One row per option, then Drop on its own row.</summary>
+    public static InlineKeyboardMarkup QuestionButtons(QuestionMessage message) => new(
+        message.Buttons.Select(b => new[] { InlineKeyboardButton.WithCallbackData(b.Label, b.Data.ToString()) })
+            .Append([ButtonFor(message.Drop)]));
 
-    public static InlineKeyboardMarkup? ButtonOf(CallbackData? button) => button is null
-        ? null
-        : new InlineKeyboardMarkup([[InlineKeyboardButton.WithCallbackData(button.Choice == JobChoice.Applied ? "I applied" : button.Choice.ToString(), button.ToString())]]);
+    public static InlineKeyboardMarkup? ButtonOf(CallbackData? button) => RowOf(button is null ? [] : [button]);
+
+    /// <summary>All the buttons on one row, or no keyboard when there are none.</summary>
+    public static InlineKeyboardMarkup? RowOf(IReadOnlyList<CallbackData> buttons) =>
+        buttons.Count == 0 ? null : new InlineKeyboardMarkup([buttons.Select(ButtonFor).ToArray()]);
+
+    private static InlineKeyboardButton ButtonFor(CallbackData button) => InlineKeyboardButton.WithCallbackData(
+        button.Choice == JobChoice.Applied ? "I applied" : button.Choice.ToString(), button.ToString());
 
     public static InlineKeyboardMarkup Buttons(int jobId) => new(
     [
