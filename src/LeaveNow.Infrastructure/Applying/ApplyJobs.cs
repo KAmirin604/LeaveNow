@@ -158,7 +158,7 @@ public sealed class ApplyJobs(
     private async Task<bool> AddCapNoticeAsync(DateTimeOffset now, CancellationToken cancellationToken)
     {
         var day = DateOnly.FromDateTime(TimeZoneInfo.ConvertTime(now, clock.LocalTimeZone).DateTime);
-        var key = Notice.ApplyCapKey(day);
+        var key = Notice.ApplyCapKey(day, pipeline.Value.DailyApplyCap);
         if (await db.Notices.AnyAsync(n => n.DedupeKey == key, cancellationToken))
         {
             return false;
