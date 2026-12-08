@@ -35,6 +35,7 @@ public sealed class TelegramUpdateHandler(
     private const string Commands = """
         /status  jobs, scans and sites
         /pending  re-send jobs waiting for your answer
+        /questions  re-send form questions waiting for your answer
         /scan  scan now
         /pause  stop automatic scans
         /resume  start automatic scans again
@@ -267,6 +268,7 @@ public sealed class TelegramUpdateHandler(
         "/start" => Task.FromResult($"LeaveNow is connected. Good jobs arrive here as they're scored.\n\n{Commands}"),
         "/status" => StatusAsync(cancellationToken),
         "/pending" => PendingAsync(cancellationToken),
+        "/questions" => ResendQuestionsAsync(cancellationToken),
         "/scan" => ScanAsync(),
         "/pause" => SetPausedAsync(true, cancellationToken),
         "/resume" => SetPausedAsync(false, cancellationToken),
@@ -301,6 +303,20 @@ public sealed class TelegramUpdateHandler(
 
     private string Format(DateTimeOffset time) =>
         TimeZoneInfo.ConvertTime(time, clock.LocalTimeZone).ToString("d MMM HH:mm", CultureInfo.InvariantCulture);
+
+    private async Task<string> ResendQuestionsAsync(CancellationToken cancellationToken)
+    {
+        var waiting = await TelegramJobs.WaitingQuestions(db).ToListAsync(cancellationToken);
+        if (waiting.Count == 0)
+        {
+            return "No form questions are waiting for your answer.";
+        }
+
+        waiting.ForEach(question => question.Resend());
+        await db.SaveChangesAsync(cancellationToken);
+        TelegramJobs.Enqueue(backgroundJobs);
+        return TelegramJobs.ResendText(waiting.Count);
+    }
 
     private async Task<string> PendingAsync(CancellationToken cancellationToken)
     {
