@@ -83,6 +83,9 @@ public sealed record ResumeProject(string Name, string Description, IReadOnlyLis
 
     public string Year => Split().Year;
 
+    /// <summary>A dated result such as "Impact Hack (Top 10 Finalist, 2023)", shown under Hackathons rather than Projects.</summary>
+    public bool IsHackathon => Year.Length > 0;
+
     private (string Title, string Subtitle, string Year) Split()
     {
         var name = Name.Trim();

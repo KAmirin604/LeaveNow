@@ -11,7 +11,7 @@ namespace LeaveNow.Infrastructure.Tests.Tailoring;
 public partial class QuestPdfResumeRendererTests
 {
     private static readonly string[] SectionHeadings =
-        ["SUMMARY", "WORK EXPERIENCE", "PROTOTYPES & HACKATHONS", "EDUCATION", "SKILLS", "OTHER"];
+        ["SUMMARY", "WORK EXPERIENCE", "PROJECTS", "HACKATHONS", "EDUCATION", "SKILLS", "OTHER"];
 
     private readonly QuestPdfResumeRenderer renderer = new();
 
@@ -85,7 +85,7 @@ public partial class QuestPdfResumeRendererTests
         Assert.Single(Regex.Matches(flat, "Impact Hack"));
         Assert.Contains("Impact Hack Top 10 Finalist 2023", flat);
         Assert.DoesNotContain("(", flat);
-        Assert.True(HeadingIndex(text, "OTHER") > HeadingIndex(text, "PROTOTYPES & HACKATHONS"));
+        Assert.True(HeadingIndex(text, "OTHER") > HeadingIndex(text, "HACKATHONS"));
         Assert.Contains("Speaker at .NET Conf Malaysia 2023", flat);
     }
 
@@ -135,7 +135,8 @@ public partial class QuestPdfResumeRendererTests
         var text = Text(renderer.Render(resume));
 
         Assert.True(HeadingIndex(text, "WORK EXPERIENCE") >= 0);
-        Assert.Equal(-1, HeadingIndex(text, "PROTOTYPES & HACKATHONS"));
+        Assert.Equal(-1, HeadingIndex(text, "PROJECTS"));
+        Assert.Equal(-1, HeadingIndex(text, "HACKATHONS"));
         Assert.Equal(-1, HeadingIndex(text, "OTHER"));
     }
 

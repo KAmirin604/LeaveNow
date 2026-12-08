@@ -73,8 +73,8 @@ public sealed class QuestPdfResumeRenderer : IResumeRenderer
                 Section(column, "WORK EXPERIENCE", resume.Roles, (item, role) =>
                     Entry(item, role.Company, role.Title, Range(role.StartDate, role.EndDate), role.Bullets));
 
-                Section(column, "PROTOTYPES & HACKATHONS", resume.Projects, (item, project) =>
-                    Entry(item, project.Title, project.Subtitle, project.Year, ProjectBullets(project)));
+                Section(column, "PROJECTS", resume.Projects.Where(p => !p.IsHackathon).ToList(), ProjectEntry);
+                Section(column, "HACKATHONS", resume.Projects.Where(p => p.IsHackathon).ToList(), ProjectEntry);
 
                 Section(column, "EDUCATION", resume.Education, (item, entry) =>
                     Entry(item, entry.Institution, entry.Qualification, ClassOf(entry.EndDate), DetailBullets(entry.Details)));
@@ -118,12 +118,14 @@ public sealed class QuestPdfResumeRenderer : IResumeRenderer
             return;
         }
 
-        Heading(column, title);
-        var first = true;
-        foreach (var current in items)
+        column.Item().PreventPageBreak().Column(block =>
         {
-            column.Item().PaddingTop(first ? 0 : 5).Column(item => entry(item, current));
-            first = false;
+            Heading(block, title);
+            entry(block, items[0]);
+        });
+        foreach (var current in items.Skip(1))
+        {
+            column.Item().PaddingTop(5).PreventPageBreak().Column(item => entry(item, current));
         }
     }
 
@@ -160,27 +162,30 @@ public sealed class QuestPdfResumeRenderer : IResumeRenderer
             return;
         }
 
-        Heading(column, "SKILLS");
-        foreach (var group in groups)
+        column.Item().PreventPageBreak().Column(block =>
         {
-            Bullet(column.Item(), text =>
+            Heading(block, "SKILLS");
+            foreach (var group in groups)
             {
-                if (group.Name.Length > 0)
+                Bullet(block.Item(), text =>
                 {
-                    text.Span($"{group.Name}: ").Bold();
-                }
-                text.Span(string.Join(", ", group.Skills));
-            });
-        }
+                    if (group.Name.Length > 0)
+                    {
+                        text.Span($"{group.Name}: ").Bold();
+                    }
+                    text.Span(string.Join(", ", group.Skills));
+                });
+            }
 
-        if (spoken.Length > 0)
-        {
-            Bullet(column.Item(), text =>
+            if (spoken.Length > 0)
             {
-                text.Span("Languages: ").Bold();
-                text.Span(spoken);
-            });
-        }
+                Bullet(block.Item(), text =>
+                {
+                    text.Span("Languages: ").Bold();
+                    text.Span(spoken);
+                });
+            }
+        });
     }
 
     private static void Bullet(IContainer container, Action<TextDescriptor> content) =>
@@ -189,6 +194,9 @@ public sealed class QuestPdfResumeRenderer : IResumeRenderer
             row.ConstantItem(18).Text("•");
             row.RelativeItem().Text(content);
         });
+
+    private static void ProjectEntry(ColumnDescriptor item, ResumeProject project) =>
+        Entry(item, project.Title, project.Subtitle, project.Year, ProjectBullets(project));
 
     private static IEnumerable<string> ProjectBullets(ResumeProject project)
     {
