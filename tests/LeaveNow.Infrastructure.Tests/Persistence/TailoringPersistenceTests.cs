@@ -71,6 +71,34 @@ public sealed class TailoringPersistenceTests : IDisposable
     }
 
     [Fact]
+    public async Task A_row_saved_before_cover_letters_reads_with_none()
+    {
+        await using (var db = _db.Create())
+        {
+            var job = ApprovedJob();
+            db.Jobs.Add(job);
+            await db.SaveChangesAsync();
+            db.TailoredResumes.Add(new TailoredResume
+            {
+                JobPostingId = job.Id,
+                Content = new TailoredContent("Backend engineer.", [], [], [], [], [], "A letter."),
+                PdfPath = "a.pdf",
+                CreatedAt = Now,
+            });
+            await db.SaveChangesAsync();
+            await db.Database.ExecuteSqlRawAsync("""UPDATE "TailoredResumes" SET "Content" = "Content" - 'coverLetter'""");
+        }
+
+        await using var fresh = _db.Create();
+        var saved = await fresh.TailoredResumes.SingleAsync();
+
+        Assert.Equal("Backend engineer.", saved.Content.Summary);
+        Assert.Equal("", saved.Content.CoverLetter);
+        Assert.Null(saved.CoverLetterPdfPath);
+        Assert.Null(CoverLetter.From(saved.Content, new()));
+    }
+
+    [Fact]
     public async Task A_job_has_at_most_one_tailored_resume()
     {
         await using var db = _db.Create();

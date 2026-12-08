@@ -46,6 +46,28 @@ public sealed class QuestPdfResumeRenderer : IResumeRenderer
         return pdf;
     }
 
+    public byte[] RenderCoverLetter(CoverLetter letter, DateOnly date)
+    {
+        _ = FontsRegistered.Value;
+        return Document.Create(container => container.Page(page =>
+        {
+            Page(page);
+            page.Content().Column(column =>
+            {
+                Header(column, letter.Contact);
+                column.Item().PaddingTop(18).Text(date.ToString("d MMMM yyyy", CultureInfo.InvariantCulture));
+                column.Item().PaddingTop(14).Text(CoverLetter.Greeting);
+                foreach (var paragraph in letter.Paragraphs)
+                {
+                    column.Item().PaddingTop(10).Text(paragraph).Justify();
+                }
+
+                column.Item().PaddingTop(14).Text(CoverLetter.SignOff);
+                column.Item().Text(letter.Contact.FullName.Trim());
+            });
+        })).GeneratePdf();
+    }
+
     private static int PageCount(byte[] pdf)
     {
         using var document = PdfDocument.Open(pdf);
@@ -55,11 +77,7 @@ public sealed class QuestPdfResumeRenderer : IResumeRenderer
     private static byte[] RenderOnce(ResumeDocument resume) =>
         Document.Create(container => container.Page(page =>
         {
-            page.Size(PageSizes.A4);
-            page.MarginTop(2.1f, Unit.Centimetre);
-            page.MarginBottom(1.6f, Unit.Centimetre);
-            page.MarginHorizontal(1.75f, Unit.Centimetre);
-            page.DefaultTextStyle(style => style.FontFamily(FontFamily).FontSize(BodySize).LineHeight(1.05f));
+            Page(page);
             page.Content().Column(column =>
             {
                 Header(column, resume.Contact);
@@ -92,6 +110,15 @@ public sealed class QuestPdfResumeRenderer : IResumeRenderer
                 }
             });
         })).GeneratePdf();
+
+    private static void Page(PageDescriptor page)
+    {
+        page.Size(PageSizes.A4);
+        page.MarginTop(2.1f, Unit.Centimetre);
+        page.MarginBottom(1.6f, Unit.Centimetre);
+        page.MarginHorizontal(1.75f, Unit.Centimetre);
+        page.DefaultTextStyle(style => style.FontFamily(FontFamily).FontSize(BodySize).LineHeight(1.05f));
+    }
 
     private static void Header(ColumnDescriptor column, ContactInfo contact)
     {

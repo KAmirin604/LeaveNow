@@ -97,11 +97,11 @@ public sealed class ApplyFormRunnerTests : IDisposable
 
     private readonly List<List<FormButton>> _pressedWhenSubmitRecorded = [];
 
-    private Task<ApplyResult> RunAsync(FakeApplyForm form, bool dryRun, bool knowsEverything = true) =>
+    private Task<ApplyResult> RunAsync(FakeApplyForm form, bool dryRun, bool knowsEverything = true, string? coverLetter = null) =>
         ApplyFormRunner.RunAsync(
             form,
             Answers(knowsEverything),
-            _resume,
+            _resume with { CoverLetter = coverLetter },
             dryRun,
             _ =>
             {
@@ -299,6 +299,92 @@ public sealed class ApplyFormRunnerTests : IDisposable
 
         Assert.Equal("The review shows 4 of 5 questions answered.", failure.Message);
         Assert.DoesNotContain(FormButton.Submit, form.Pressed);
+    }
+
+    private const string Letter = "Dear Hiring Manager,\n\nI would like to apply.\n\nSincerely,\nAisha binti Rahman";
+
+    private static FakeApplyForm JobStreetForm(Func<string, string>? editDocuments = null, bool? reviewShowsCoverLetter = null)
+    {
+        var steps = JobStreetApplyPagesTests.Job1
+            .Select((step, index) =>
+            {
+                var html = SiteFixtures.Read("jobstreet-apply", step.Fixture);
+                return (index == 0 && editDocuments is not null ? editDocuments(html) : html, JobStreetApplyPagesTests.At(step.Path));
+            })
+            .Append((AssumedJobStreetSuccessHtml, JobStreetApplyPagesTests.At("/job/96303868/apply/success")))
+            .ToList();
+        var form = new FakeApplyForm(JobStreetApplyPages.Parse, steps) { ReviewShowsCoverLetter = reviewShowsCoverLetter };
+        form.Live[Databases] = null;
+        return form;
+    }
+
+    [Fact]
+    public async Task A_jobstreet_application_with_a_cover_letter_chooses_write_your_own_types_it_and_submits()
+    {
+        var form = JobStreetForm();
+
+        var result = await RunAsync(form, dryRun: false, coverLetter: Letter);
+
+        Assert.IsType<ApplyResult.Submitted>(result);
+        Assert.Equal([Letter], form.CoverLetters);
+        Assert.Equal([FormButton.WriteCoverLetter, FormButton.Next, FormButton.Next, FormButton.Next, FormButton.Submit], form.Pressed);
+    }
+
+    [Fact]
+    public async Task A_jobstreet_application_without_a_cover_letter_leaves_it_out_and_writes_nothing()
+    {
+        var form = JobStreetForm();
+
+        await RunAsync(form, dryRun: false);
+
+        Assert.Empty(form.CoverLetters);
+        Assert.DoesNotContain(FormButton.WriteCoverLetter, form.Pressed);
+        Assert.DoesNotContain(FormButton.NoCoverLetter, form.Pressed);
+    }
+
+    [Fact]
+    public async Task A_jobstreet_cover_letter_choice_other_than_none_is_set_back_to_none_without_a_letter()
+    {
+        var form = JobStreetForm(html => html.Replace(JobStreetApplyPagesTests.NoneTicked, JobStreetApplyPagesTests.NoneUnticked));
+
+        var result = await RunAsync(form, dryRun: false);
+
+        Assert.IsType<ApplyResult.Submitted>(result);
+        Assert.Equal(FormButton.NoCoverLetter, form.Pressed[0]);
+    }
+
+    [Fact]
+    public async Task A_review_without_the_written_cover_letter_fails_unsubmitted()
+    {
+        var form = JobStreetForm(reviewShowsCoverLetter: false);
+
+        var failure = await Assert.ThrowsAsync<ApplyFormException>(() => RunAsync(form, dryRun: false, coverLetter: Letter));
+
+        Assert.Equal("The review shows no cover letter, but LeaveNow wrote one.", failure.Message);
+        Assert.DoesNotContain(FormButton.Submit, form.Pressed);
+        Assert.Empty(_pressedWhenSubmitRecorded);
+    }
+
+    [Fact]
+    public async Task A_review_with_a_cover_letter_nobody_wrote_fails_unsubmitted()
+    {
+        var form = JobStreetForm(reviewShowsCoverLetter: true);
+
+        var failure = await Assert.ThrowsAsync<ApplyFormException>(() => RunAsync(form, dryRun: false));
+
+        Assert.Equal("The review includes a cover letter LeaveNow didn't write.", failure.Message);
+        Assert.DoesNotContain(FormButton.Submit, form.Pressed);
+    }
+
+    [Fact]
+    public async Task A_linkedin_application_with_a_cover_letter_is_unchanged()
+    {
+        var form = Form(Site.LinkedIn);
+
+        var result = await RunAsync(form, dryRun: false, coverLetter: Letter);
+
+        Assert.IsType<ApplyResult.Submitted>(result);
+        Assert.Empty(form.CoverLetters);
     }
 
     [Fact]

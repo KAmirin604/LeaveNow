@@ -41,23 +41,40 @@ public class JobStreetApplyPagesTests
         Assert.Equal([FormButton.Submit], pages[3].Buttons);
     }
 
-    [Fact]
-    public void The_documents_step_is_the_resume_upload_with_the_cover_letter_left_out()
+    public const string NoneTicked = "aria-checked=\"true\" tabindex=\"0\" data-testid=\"coverLetter-method-none\"";
+    public const string NoneUnticked = "aria-checked=\"false\" tabindex=\"0\" data-testid=\"coverLetter-method-none\"";
+    public const string WriteUnticked = "aria-checked=\"false\" tabindex=\"-1\" data-testid=\"coverLetter-method-change\"";
+    public const string WriteTicked = "aria-checked=\"true\" tabindex=\"-1\" data-testid=\"coverLetter-method-change\"";
+
+    [Theory]
+    [InlineData(0)]
+    [InlineData(1)]
+    public void The_documents_step_is_the_resume_upload_with_the_cover_letter_left_out(int job)
     {
-        var page = Read(Job1[0]);
+        var page = Read(job == 0 ? Job1[0] : Job2[0]);
 
         var resume = Assert.Single(page.Step.Fields);
         Assert.Equal((JobStreetApplyPages.ResumeFieldId, FieldKind.File, "[removed]_[removed]_Resume.pdf"), (resume.Id, resume.Kind, resume.Value));
+        Assert.Equal(CoverLetterChoice.LeftOut, page.CoverLetter);
         Assert.Empty(page.Corrections);
+        Assert.Equal([FormButton.Next], page.Buttons);
     }
 
     [Fact]
-    public void A_cover_letter_choice_other_than_none_is_corrected()
+    public void The_documents_step_reads_the_write_your_own_choice_and_an_unticked_one()
     {
-        var html = SiteFixtures.Read("jobstreet-apply", Job1[0].Fixture)
-            .Replace("aria-checked=\"true\" tabindex=\"0\" data-testid=\"coverLetter-method-none\"", "aria-checked=\"false\" tabindex=\"0\" data-testid=\"coverLetter-method-none\"");
+        var html = SiteFixtures.Read("jobstreet-apply", Job1[0].Fixture);
+        var written = html.Replace(NoneTicked, NoneUnticked).Replace(WriteUnticked, WriteTicked);
+        var unticked = html.Replace(NoneTicked, NoneUnticked);
 
-        Assert.Equal([FormButton.NoCoverLetter], JobStreetApplyPages.Parse(html, At(Job1[0].Path)).Corrections);
+        Assert.Equal(CoverLetterChoice.Written, JobStreetApplyPages.Parse(written, At(Job1[0].Path)).CoverLetter);
+        Assert.Equal(CoverLetterChoice.Other, JobStreetApplyPages.Parse(unticked, At(Job1[0].Path)).CoverLetter);
+    }
+
+    [Fact]
+    public void Steps_after_the_documents_offer_no_cover_letter_choice()
+    {
+        Assert.All(Job1.Skip(1).Concat(Job2.Skip(1)).Select(Read), page => Assert.Null(page.CoverLetter));
     }
 
     [Fact]
@@ -102,6 +119,14 @@ public class JobStreetApplyPagesTests
     {
         Assert.Equal(new ReviewFacts("[removed]_[removed]_Resume.pdf", 5, 5), Read(Job1[3]).Review);
         Assert.Equal(new ReviewFacts("[removed]_[removed]_Resume.pdf", 4, 4), Read(Job2[2]).Review);
+    }
+
+    [Fact]
+    public void A_review_without_the_no_cover_letter_line_includes_a_cover_letter()
+    {
+        var html = SiteFixtures.Read("jobstreet-apply", Job1[3].Fixture).Replace("data-testid=\"cover-letter-dont\"", "data-testid=\"cover-letter-text\"");
+
+        Assert.True(JobStreetApplyPages.Parse(html, At(Job1[3].Path)).Review!.IncludesCoverLetter);
     }
 
     [Fact]

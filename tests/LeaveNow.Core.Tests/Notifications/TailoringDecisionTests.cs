@@ -44,6 +44,18 @@ public class TailoringDecisionTests
     }
 
     [Fact]
+    public void A_company_site_caption_says_to_apply_there_and_offers_no_cancel()
+    {
+        var message = new TailoredResumeMessage(7, "Backend Developer", "Acme", JobStatus.Tailored, [], [], AppliesOnCompanySite: true);
+
+        var caption = message.ToCaption();
+
+        Assert.Contains("company's website", caption);
+        Assert.DoesNotContain("Cancel", caption);
+        Assert.Null(message.Button);
+    }
+
+    [Fact]
     public void A_failed_caption_lists_the_claims_and_offers_retry()
     {
         var message = new TailoredResumeMessage(7, "Backend Developer", "Acme", JobStatus.Failed, [], ["Led a team of ten (profile says four)"]);

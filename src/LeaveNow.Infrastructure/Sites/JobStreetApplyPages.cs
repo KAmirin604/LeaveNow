@@ -14,13 +14,18 @@ public static partial class JobStreetApplyPages
     public const string ResumeFieldId = "resume";
     public const string ResumeInput = "#resume-fileFile";
     public const string ResumeChoices = "[data-testid='resumeSelectInput'] input[type='radio']";
+    public const string CoverLetterText = "[data-testid='coverLetterTextInput']";
 
     public static readonly IReadOnlyDictionary<FormButton, string> ButtonTestIds = new Dictionary<FormButton, string>
     {
         [FormButton.Next] = "continue-button",
         [FormButton.Submit] = "review-submit-application",
         [FormButton.NoCoverLetter] = "coverLetter-method-none",
+        [FormButton.WriteCoverLetter] = "coverLetter-method-change",
     };
+
+    /// <summary>The cover letter radios, which are pressed through their labels.</summary>
+    public static readonly IReadOnlySet<FormButton> CoverLetterButtons = new HashSet<FormButton> { FormButton.NoCoverLetter, FormButton.WriteCoverLetter };
 
     private enum Page
     {
@@ -41,7 +46,7 @@ public static partial class JobStreetApplyPages
         JobStreetPages.ThrowIfBlocked(document, url);
 
         var buttons = ButtonTestIds
-            .Where(button => button.Key != FormButton.NoCoverLetter && document.QuerySelector($"[data-testid='{button.Value}']") is not null)
+            .Where(button => !CoverLetterButtons.Contains(button.Key) && document.QuerySelector($"[data-testid='{button.Value}']") is not null)
             .Select(button => button.Key)
             .ToHashSet();
         if (PageOf(url) is not { } page)
@@ -58,8 +63,6 @@ public static partial class JobStreetApplyPages
             Page.RoleRequirements => Questions(document).ToList(),
             _ => [],
         };
-        var noCoverLetter = document.QuerySelector($"input[data-testid='{ButtonTestIds[FormButton.NoCoverLetter]}']");
-
         return new ApplyPage
         {
             Kind = page == Page.Review ? ApplyStepKind.Review : ApplyStepKind.Questions,
@@ -67,7 +70,7 @@ public static partial class JobStreetApplyPages
             Step = new FormStep { Fields = fields },
             Buttons = buttons,
             Problem = document.QuerySelector("form [aria-invalid='true']") is { } invalid ? $"\"{LabelOf(invalid)}\" is marked invalid" : null,
-            Corrections = noCoverLetter is not null && !IsChecked(noCoverLetter) ? [FormButton.NoCoverLetter] : [],
+            CoverLetter = CoverLetterOf(document),
             Review = page == Page.Review ? Review(document) : null,
         };
     }
@@ -97,6 +100,22 @@ public static partial class JobStreetApplyPages
             Kind = FieldKind.File,
             Required = true,
             Value = chosen is null ? null : LabelOf(chosen),
+        };
+    }
+
+    private static CoverLetterChoice? CoverLetterOf(IDocument document)
+    {
+        var radios = document.QuerySelectorAll("input[type='radio'][data-testid^='coverLetter-method-']").ToList();
+        if (radios.Count == 0)
+        {
+            return null;
+        }
+
+        return radios.FirstOrDefault(IsChecked)?.GetAttribute("data-testid") switch
+        {
+            var id when id == ButtonTestIds[FormButton.NoCoverLetter] => CoverLetterChoice.LeftOut,
+            var id when id == ButtonTestIds[FormButton.WriteCoverLetter] => CoverLetterChoice.Written,
+            _ => CoverLetterChoice.Other,
         };
     }
 

@@ -3,6 +3,7 @@ using LeaveNow.Core.Profiles;
 using LeaveNow.Core.Scoring;
 using LeaveNow.Infrastructure.Notifications;
 using LeaveNow.Infrastructure.Options;
+using LeaveNow.Infrastructure.Resumes;
 using LeaveNow.Infrastructure.Scoring;
 using LeaveNow.Infrastructure.Tailoring;
 using LeaveNow.Infrastructure.Tests.Discovery;
@@ -10,6 +11,7 @@ using LeaveNow.Tests;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging.Abstractions;
 using QuestPDF.Infrastructure;
+using Telegram.Bot.Requests;
 using Telegram.Bot.Types.ReplyMarkups;
 using UglyToad.PdfPig;
 using MsOptions = Microsoft.Extensions.Options.Options;
@@ -83,8 +85,10 @@ public sealed class TailoringJobsTests : IDisposable
     private static string[] ButtonData(object? markup) =>
         Assert.IsType<InlineKeyboardMarkup>(markup).InlineKeyboard.SelectMany(row => row).Select(button => button.CallbackData!).ToArray();
 
+    private const string CoverLetterCaption = "Cover letter for Backend Developer at Acme";
+
     [Fact]
-    public async Task Clean_content_ends_tailored_with_a_pdf_and_one_telegram_document()
+    public async Task Clean_content_ends_tailored_with_a_resume_and_a_cover_letter_sent_as_two_telegram_documents()
     {
         var jobId = await AddApprovedJobAsync();
 
@@ -95,20 +99,66 @@ public sealed class TailoringJobsTests : IDisposable
         Assert.NotNull(resume);
         Assert.True(resume.Verified);
         Assert.Equal(Path.Combine(_dataDirectory, "resumes", $"{jobId}.pdf"), resume.PdfPath);
+        Assert.Equal(Path.Combine(_dataDirectory, "resumes", $"{jobId}-cover-letter.pdf"), resume.CoverLetterPdfPath);
         using (var pdf = PdfDocument.Open(resume.PdfPath))
         {
             Assert.InRange(pdf.NumberOfPages, 1, 2);
         }
 
+        var letter = PdfText.Extract(await File.ReadAllBytesAsync(resume.CoverLetterPdfPath!));
+        Assert.Contains("Dear Hiring Manager,", letter);
+        Assert.Contains("Thank you for your time.", letter);
         Assert.Contains(_jobs.Created, created => created.Type == typeof(TelegramJobs));
 
         await FlushAsync();
         await FlushAsync();
 
-        var document = Assert.Single(_telegram.Documents);
-        Assert.Equal(ChatId, document.ChatId.Identifier);
+        Assert.Equal(2, _telegram.Documents.Count);
+        var document = _telegram.Documents[0];
+        Assert.Equal(ChatId, document.ChatId!.Identifier);
         Assert.Contains("Kubernetes", document.Caption);
         Assert.Equal([$"cancel:{jobId}"], ButtonData(document.ReplyMarkup));
+        Assert.Equal((ChatId, CoverLetterCaption), (_telegram.Documents[1].ChatId!.Identifier, _telegram.Documents[1].Caption));
+        Assert.NotNull((await LoadAsync(jobId)).Resume!.SentAt);
+    }
+
+    [Fact]
+    public async Task A_failed_cover_letter_send_leaves_the_resume_unsent_and_the_next_flush_sends_both()
+    {
+        var jobId = await AddApprovedJobAsync();
+        await TailorAsync(jobId, new FakeClaudeJsonClient(ClaudeResumeTailorTests.TailorReply, NoClaims));
+        _telegram.Refuses = request => request is SendDocumentRequest { Caption: CoverLetterCaption };
+
+        await FlushAsync();
+
+        Assert.Null((await LoadAsync(jobId)).Resume!.SentAt);
+
+        _telegram.Refuses = null;
+        await FlushAsync();
+        await FlushAsync();
+
+        Assert.Equal(4, _telegram.Documents.Count);
+        Assert.Contains("Kubernetes", _telegram.Documents[2].Caption);
+        Assert.Equal(CoverLetterCaption, _telegram.Documents[3].Caption);
+        Assert.NotNull((await LoadAsync(jobId)).Resume!.SentAt);
+    }
+
+    [Fact]
+    public async Task Content_without_a_cover_letter_sends_only_the_resume()
+    {
+        var jobId = await AddApprovedJobAsync();
+        await TailorAsync(jobId, new FakeClaudeJsonClient(ClaudeResumeTailorTests.TailorReply, NoClaims));
+        await using (var db = _db.Create())
+        {
+            var resume = await db.TailoredResumes.SingleAsync(r => r.JobPostingId == jobId);
+            resume.Content = resume.Content with { CoverLetter = "" };
+            resume.CoverLetterPdfPath = null;
+            await db.SaveChangesAsync();
+        }
+
+        await FlushAsync();
+
+        Assert.Contains("Kubernetes", Assert.Single(_telegram.Documents).Caption);
         Assert.NotNull((await LoadAsync(jobId)).Resume!.SentAt);
     }
 
@@ -142,9 +192,11 @@ public sealed class TailoringJobsTests : IDisposable
 
         await FlushAsync();
 
-        var document = Assert.Single(_telegram.Documents);
+        Assert.Equal(2, _telegram.Documents.Count);
+        var document = _telegram.Documents[0];
         Assert.Contains("led its team of four", document.Caption);
         Assert.Equal([$"retry:{jobId}"], ButtonData(document.ReplyMarkup));
+        Assert.Equal(CoverLetterCaption, _telegram.Documents[1].Caption);
     }
 
     [Fact]

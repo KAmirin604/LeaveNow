@@ -19,6 +19,9 @@ public sealed class FakeTelegramClient : ITelegramBotClient
 
     public bool Unreachable { get; set; }
 
+    /// <summary>Requests that fail as if Telegram were unreachable, while others go through.</summary>
+    public Func<object, bool>? Refuses { get; set; }
+
     public IReadOnlyList<object> Requests
     {
         get
@@ -62,7 +65,7 @@ public sealed class FakeTelegramClient : ITelegramBotClient
             _requests.Add(request);
         }
 
-        if (Unreachable)
+        if (Unreachable || Refuses?.Invoke(request) == true)
         {
             throw new RequestException("Telegram is unreachable (fake)");
         }

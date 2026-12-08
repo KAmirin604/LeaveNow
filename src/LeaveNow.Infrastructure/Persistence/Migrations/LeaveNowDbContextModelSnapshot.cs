@@ -500,6 +500,9 @@ namespace LeaveNow.Infrastructure.Persistence.Migrations
                         .IsRequired()
                         .HasColumnType("jsonb");
 
+                    b.Property<string>("CoverLetterPdfPath")
+                        .HasColumnType("text");
+
                     b.Property<DateTimeOffset>("CreatedAt")
                         .HasColumnType("timestamp with time zone");
 
@@ -512,6 +515,9 @@ namespace LeaveNow.Infrastructure.Persistence.Migrations
 
                     b.Property<DateTimeOffset?>("SentAt")
                         .HasColumnType("timestamp with time zone");
+
+                    b.Property<int?>("TelegramMessageId")
+                        .HasColumnType("integer");
 
                     b.PrimitiveCollection<List<string>>("UnsupportedClaims")
                         .IsRequired()

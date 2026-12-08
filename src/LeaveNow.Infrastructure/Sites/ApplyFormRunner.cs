@@ -13,6 +13,7 @@ public static class ApplyFormRunner
         IApplyForm form, AnswerResolver answers, ResumeFile resume, bool dryRun, Func<CancellationToken, Task> recordSubmitBeforePressing, CancellationToken cancellationToken)
     {
         var uploaded = false;
+        var wroteCoverLetter = false;
         var page = await form.ReadAsync(cancellationToken);
         for (var step = 1; step <= MaxSteps; step++)
         {
@@ -20,6 +21,12 @@ public static class ApplyFormRunner
             switch (page.Kind)
             {
                 case ApplyStepKind.Questions:
+                    if (page.CoverLetter is { } shown)
+                    {
+                        page = await ChooseCoverLetterAsync(form, page, shown, resume.CoverLetter, cancellationToken);
+                        wroteCoverLetter = resume.CoverLetter is not null;
+                    }
+
                     if (page.Problem is { } problem)
                     {
                         throw new ApplyFormException($"The form shows an error: {problem}");
@@ -38,7 +45,7 @@ public static class ApplyFormRunner
                     page = await NextAsync(form, page, cancellationToken);
                     break;
                 case ApplyStepKind.Review:
-                    CheckReview(page, resume, uploaded);
+                    CheckReview(page, resume, uploaded, wroteCoverLetter);
                     if (dryRun)
                     {
                         var shot = await form.ScreenshotAsync(cancellationToken);
@@ -74,6 +81,31 @@ public static class ApplyFormRunner
         return corrected.Corrections.Count == 0
             ? corrected
             : throw new ApplyFormException($"Couldn't set the form's defaults: {string.Join(", ", corrected.Corrections)} still needed.");
+    }
+
+    private static async Task<ApplyPage> ChooseCoverLetterAsync(
+        IApplyForm form, ApplyPage page, CoverLetterChoice shown, string? text, CancellationToken cancellationToken)
+    {
+        var wanted = text is null ? CoverLetterChoice.LeftOut : CoverLetterChoice.Written;
+        if (shown == wanted && text is null)
+        {
+            return page;
+        }
+
+        if (shown != wanted)
+        {
+            await form.PressAsync(text is null ? FormButton.NoCoverLetter : FormButton.WriteCoverLetter, cancellationToken);
+        }
+
+        if (text is not null)
+        {
+            await form.WriteCoverLetterAsync(text, cancellationToken);
+        }
+
+        var after = await form.ReadAsync(cancellationToken);
+        return after.CoverLetter == wanted
+            ? after
+            : throw new ApplyFormException($"Couldn't set the cover letter to {wanted}: the form shows {after.CoverLetter?.ToString() ?? "no choice"}.");
     }
 
     private enum ResumeUploadOnStep
@@ -136,7 +168,7 @@ public static class ApplyFormRunner
             : next;
     }
 
-    private static void CheckReview(ApplyPage page, ResumeFile resume, bool uploaded)
+    private static void CheckReview(ApplyPage page, ResumeFile resume, bool uploaded, bool wroteCoverLetter)
     {
         var review = page.Review ?? throw new ApplyFormException("The review step shows nothing to check.");
         if (!uploaded)
@@ -154,9 +186,11 @@ public static class ApplyFormRunner
             throw new ApplyFormException($"The review shows {review.Answered} of {review.Questions} questions answered.");
         }
 
-        if (review.IncludesCoverLetter)
+        if (review.IncludesCoverLetter != wroteCoverLetter)
         {
-            throw new ApplyFormException("The review includes a cover letter.");
+            throw new ApplyFormException(wroteCoverLetter
+                ? "The review shows no cover letter, but LeaveNow wrote one."
+                : "The review includes a cover letter LeaveNow didn't write.");
         }
 
         if (!page.Buttons.Contains(FormButton.Submit))

@@ -60,9 +60,21 @@ public sealed class TelegramJobs(LeaveNowDbContext db, INotifier notifier, IDela
         {
             var message = await TailoredResumeMessages.LoadAsync(db, job, resume, cancellationToken);
             var pdf = await File.ReadAllBytesAsync(resume.PdfPath, cancellationToken);
-            if (!await TrySendAsync(() => notifier.SendTailoredResumeAsync(message, pdf, cancellationToken), $"resume for job {job.Id}", cancellationToken))
+            var messageId = 0;
+            if (!await TrySendAsync(async () => messageId = await notifier.SendTailoredResumeAsync(message, pdf, cancellationToken), $"resume for job {job.Id}", cancellationToken))
             {
                 return;
+            }
+
+            resume.TelegramMessageId = messageId;
+
+            if (resume.CoverLetterPdfPath is { } coverLetterPath)
+            {
+                var coverLetter = await File.ReadAllBytesAsync(coverLetterPath, cancellationToken);
+                if (!await TrySendAsync(() => notifier.SendCoverLetterAsync(message, coverLetter, cancellationToken), $"cover letter for job {job.Id}", cancellationToken))
+                {
+                    return;
+                }
             }
 
             resume.SentAt = clock.GetUtcNow();
@@ -100,6 +112,7 @@ public sealed class TelegramJobs(LeaveNowDbContext db, INotifier notifier, IDela
 
             attempt.NotifiedAt = clock.GetUtcNow();
             await db.SaveChangesAsync(cancellationToken);
+            await MarkResumeFinishedAsync(attempt, job, cancellationToken);
         }
 
         var notices = await db.Notices.Where(notice => notice.SentAt == null).OrderBy(notice => notice.Id).ToListAsync(cancellationToken);
@@ -127,6 +140,40 @@ public sealed class TelegramJobs(LeaveNowDbContext db, INotifier notifier, IDela
 
         var screenshot = attempt.ScreenshotPath is { } path && File.Exists(path) ? await File.ReadAllBytesAsync(path, cancellationToken) : null;
         await notifier.SendApplyResultAsync(message, screenshot, cancellationToken);
+    }
+
+    private static string? FinishedLabel(ApplyOutcome? outcome) => outcome switch
+    {
+        ApplyOutcome.Applied => "Applied",
+        ApplyOutcome.NeedsManual => "Apply yourself: see the message below",
+        ApplyOutcome.Failed => "Application failed: see the message below",
+        ApplyOutcome.Unconfirmed => "Submit pressed but not confirmed: see the message below",
+        _ => null,
+    };
+
+    private async Task MarkResumeFinishedAsync(ApplicationAttempt attempt, JobPosting job, CancellationToken cancellationToken)
+    {
+        if (FinishedLabel(attempt.Outcome) is not { } label)
+        {
+            return;
+        }
+
+        var resume = await db.TailoredResumes.SingleOrDefaultAsync(r => r.JobPostingId == job.Id, cancellationToken);
+        if (resume?.TelegramMessageId is not { } messageId)
+        {
+            return;
+        }
+
+        try
+        {
+            await delay.WaitAsync(SendGap, cancellationToken);
+            var message = await TailoredResumeMessages.LoadAsync(db, job, resume, cancellationToken);
+            await notifier.MarkResumeFinishedAsync(messageId, message, label, cancellationToken);
+        }
+        catch (Exception exception) when (exception is not OperationCanceledException)
+        {
+            logger.LogWarning(exception, "Couldn't mark the resume message for job {JobId} as finished", job.Id);
+        }
     }
 
     private async Task<bool> TrySendAsync(Func<Task> send, string what, CancellationToken cancellationToken)

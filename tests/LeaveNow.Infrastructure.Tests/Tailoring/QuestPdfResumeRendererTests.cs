@@ -140,6 +140,27 @@ public partial class QuestPdfResumeRendererTests
         Assert.Equal(-1, HeadingIndex(text, "OTHER"));
     }
 
+    [Fact]
+    public void A_cover_letter_is_one_page_with_the_header_date_greeting_paragraphs_and_sign_off_in_order()
+    {
+        var words = string.Join(" ", Enumerable.Repeat("payments", 64));
+        string[] paragraphs = [$"I am applying for the Backend Developer role at Acme. {words}", $"At Initech I built a payments API. {words}", $"Thank you for your time. {words}"];
+        var letter = new CoverLetter(Typical().Contact, paragraphs);
+
+        var pdf = renderer.RenderCoverLetter(letter, new DateOnly(2026, 12, 8));
+
+        Assert.Equal(1, PageCount(pdf));
+        var flat = Flat(Text(pdf));
+        string[] expected =
+        [
+            "Aisha Rahman", "12 Jalan Example, Kuala Lumpur", "+60 12-345 6789 – aisha@example.com", "8 December 2026",
+            "Dear Hiring Manager,", .. paragraphs, "Sincerely, Aisha Rahman",
+        ];
+        Assert.All(expected, part => Assert.Contains(part, flat));
+        var positions = expected.Select(part => flat.IndexOf(part, StringComparison.Ordinal)).ToList();
+        Assert.Equal(positions.Order(), positions);
+    }
+
     public static ResumeDocument Typical() => new(
         new ContactInfo
         {

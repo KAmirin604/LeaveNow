@@ -37,6 +37,13 @@ public sealed class TailoringJobs(
     public static string PdfPath(StorageOptions storage, int jobId) =>
         Path.GetFullPath(Path.Combine(storage.DataDirectory, "resumes", $"{jobId}.pdf"));
 
+    public static string CoverLetterPdfPath(StorageOptions storage, int jobId) =>
+        Path.GetFullPath(Path.Combine(storage.DataDirectory, "resumes", $"{jobId}-cover-letter.pdf"));
+
+    /// <summary>The day a cover letter written now is dated, in the user's time zone.</summary>
+    public static DateOnly Today(TimeProvider clock) =>
+        DateOnly.FromDateTime(TimeZoneInfo.ConvertTime(clock.GetUtcNow(), clock.LocalTimeZone).DateTime);
+
     [Queue("default")]
     [DisableConcurrentExecution(timeoutInSeconds: 1800)]
     [AutomaticRetry(Attempts = 3, DelaysInSeconds = new[] { 60, 300, 900 })]
@@ -64,6 +71,13 @@ public sealed class TailoringJobs(
         Directory.CreateDirectory(Path.GetDirectoryName(path)!);
         await File.WriteAllBytesAsync(path, renderer.Render(TailoredResumeBuilder.Build(content, profile)), cancellationToken);
 
+        string? coverLetterPath = null;
+        if (CoverLetter.From(content, profile.Contact) is { } letter)
+        {
+            coverLetterPath = CoverLetterPdfPath(storage.Value, jobId);
+            await File.WriteAllBytesAsync(coverLetterPath, renderer.RenderCoverLetter(letter, Today(clock)), cancellationToken);
+        }
+
         var resume = await db.TailoredResumes.SingleOrDefaultAsync(r => r.JobPostingId == jobId, cancellationToken);
         if (resume is null)
         {
@@ -73,6 +87,7 @@ public sealed class TailoringJobs(
 
         resume.Content = content;
         resume.PdfPath = path;
+        resume.CoverLetterPdfPath = coverLetterPath;
         resume.Verified = claims.Count == 0;
         resume.UnsupportedClaims = [.. claims];
         resume.CreatedAt = clock.GetUtcNow();

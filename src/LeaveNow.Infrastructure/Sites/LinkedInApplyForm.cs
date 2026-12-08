@@ -73,6 +73,9 @@ public sealed class LinkedInApplyForm(IBrowserSession browser, IPage page) : IAp
             .WaitForAsync(new() { Timeout = UploadWaitMs });
     }
 
+    public Task WriteCoverLetterAsync(string text, CancellationToken cancellationToken) =>
+        throw new ApplyFormException("LeaveNow doesn't write cover letters on LinkedIn.");
+
     public async Task PressAsync(FormButton button, CancellationToken cancellationToken)
     {
         if (button == FormButton.Close)

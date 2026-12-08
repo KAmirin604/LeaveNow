@@ -181,6 +181,32 @@ public class TailoredResumeBuilderTests
         Assert.Contains(claims, c => c.Text == "A job hunting app that tailors resumes" && c.Facts.Contains("A job hunting app"));
     }
 
+    private const string Body = "I want the Backend Developer role at Initech.\r\n\r\nI built a payments API\n  in ASP.NET Core.\n \nThank you.";
+
+    [Fact]
+    public void Each_cover_letter_paragraph_is_a_claim_checked_against_the_whole_profile()
+    {
+        var claims = TailoredResumeBuilder.Claims(Content() with { CoverLetter = Body }, Profile);
+
+        var paragraphs = claims.Where(c => c.Facts.Any(f => f.Contains("Cover letter paragraph"))).Select(c => c.Text);
+        Assert.Equal(["I want the Backend Developer role at Initech.", "I built a payments API in ASP.NET Core.", "Thank you."], paragraphs);
+        Assert.Equal(TailoredResumeBuilder.Claims(Content(), Profile).Count + 3, claims.Count);
+    }
+
+    [Fact]
+    public void The_cover_letter_wraps_the_paragraphs_in_a_greeting_and_the_profiles_name()
+    {
+        Assert.Null(CoverLetter.From(Content(), Profile.Contact));
+        Assert.Null(CoverLetter.From(Content() with { CoverLetter = " \n\n " }, Profile.Contact));
+
+        var letter = CoverLetter.From(Content() with { CoverLetter = Body }, Profile.Contact)!;
+
+        Assert.Equal(Profile.Contact, letter.Contact);
+        Assert.Equal(
+            "Dear Hiring Manager,\n\nI want the Backend Developer role at Initech.\n\nI built a payments API in ASP.NET Core.\n\nThank you.\n\nSincerely,\nAisha Rahman",
+            letter.ToText());
+    }
+
     [Fact]
     public void Shortening_cuts_the_oldest_roles_extra_bullets_first()
     {

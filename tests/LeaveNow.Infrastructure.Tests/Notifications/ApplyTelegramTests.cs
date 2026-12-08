@@ -43,7 +43,7 @@ public sealed class ApplyTelegramTests : IDisposable
 
     private TelegramNotifier Notifier => new(MsOptions.Create(new TelegramOptions { BotToken = "1:test", ChatId = OwnChat }), _telegram);
 
-    private async Task<JobPosting> AddJobAsync(JobStatus status, ApplyType applyType = ApplyType.InSite)
+    private async Task<JobPosting> AddJobAsync(JobStatus status, ApplyType applyType = ApplyType.InSite, int? resumeMessageId = null)
     {
         await using var db = _db.Create();
         var job = new JobPosting { ExternalId = Guid.NewGuid().ToString(), Title = "Backend Developer", Company = "Acme", Url = "https://www.linkedin.com/jobs/view/42", ApplyType = applyType };
@@ -74,6 +74,7 @@ public sealed class ApplyTelegramTests : IDisposable
         db.TailoredResumes.Add(new TailoredResume
         {
             JobPostingId = job.Id, Content = new TailoredContent("", [], [], [], [], []), PdfPath = pdf, Verified = true, CreatedAt = _clock.Now, SentAt = _clock.Now,
+            TelegramMessageId = resumeMessageId,
         });
         await db.SaveChangesAsync();
         return job;
@@ -279,6 +280,47 @@ public sealed class ApplyTelegramTests : IDisposable
         Assert.Contains("href=\"https://www.linkedin.com/jobs/view/42\"", document.Caption);
         Assert.Equal([$"done:{manual.Id}"], ButtonData(document.ReplyMarkup));
         Assert.Empty(_telegram.Sent);
+    }
+
+    [Fact]
+    public async Task A_finished_job_puts_its_outcome_on_its_resume_message_and_takes_the_cancel_button_away()
+    {
+        var applied = await AddJobAsync(JobStatus.Applied, resumeMessageId: 501);
+        var manual = await AddJobAsync(JobStatus.NeedsManual, ApplyType.External, resumeMessageId: 502);
+        var older = await AddJobAsync(JobStatus.Applied);
+        var dryRun = await AddJobAsync(JobStatus.Tailored, resumeMessageId: 504);
+        await AddAttemptAsync(applied.Id, ApplyOutcome.Applied);
+        await AddAttemptAsync(manual.Id, ApplyOutcome.NeedsManual, screenshot: false);
+        await AddAttemptAsync(older.Id, ApplyOutcome.Applied);
+        await AddAttemptAsync(dryRun.Id, ApplyOutcome.DryRun);
+
+        await FlushAsync();
+        await FlushAsync();
+
+        Assert.Equal([501, 502], _telegram.CaptionEdits.Select(edit => edit.MessageId));
+        Assert.StartsWith("<b>Applied</b>\n\n<b>Resume for Backend Developer</b>", _telegram.CaptionEdits[0].Caption);
+        Assert.StartsWith("<b>Apply yourself: see the message below</b>", _telegram.CaptionEdits[1].Caption);
+        Assert.All(_telegram.CaptionEdits, edit => Assert.Null(edit.ReplyMarkup));
+        Assert.All(_telegram.CaptionEdits, edit => Assert.DoesNotContain("Cancel", edit.Caption));
+    }
+
+    [Fact]
+    public async Task A_resume_message_keeps_its_telegram_id()
+    {
+        var job = await AddJobAsync(JobStatus.Tailored);
+        await using (var db = _db.Create())
+        {
+            var resume = await db.TailoredResumes.SingleAsync(r => r.JobPostingId == job.Id);
+            resume.SentAt = null;
+            await db.SaveChangesAsync();
+        }
+
+        await FlushAsync();
+
+        await using var check = _db.Create();
+        var sent = Assert.Single(_telegram.Documents);
+        Assert.NotNull((await check.TailoredResumes.SingleAsync(r => r.JobPostingId == job.Id)).TelegramMessageId);
+        Assert.Equal([$"cancel:{job.Id}"], ButtonData(sent.ReplyMarkup));
     }
 
     [Fact]

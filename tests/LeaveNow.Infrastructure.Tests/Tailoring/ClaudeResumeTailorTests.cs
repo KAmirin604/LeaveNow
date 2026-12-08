@@ -22,9 +22,17 @@ public class ClaudeResumeTailorTests
           ],
           "projects": [{ "projectIndex": 0, "description": "A job hunting app written in C#" }],
           "certifications": [0],
-          "achievements": []
+          "achievements": [],
+          "coverLetter": "I am applying for the Backend Developer role at Acme Sdn Bhd.\n\nAt Initech I built a payments API in ASP.NET Core and led a team of four engineers.\n\nThank you for your time."
         }
         """;
+
+    public static readonly string[] CoverLetterParagraphs =
+    [
+        "I am applying for the Backend Developer role at Acme Sdn Bhd.",
+        "At Initech I built a payments API in ASP.NET Core and led a team of four engineers.",
+        "Thank you for your time.",
+    ];
 
     private static readonly JobPosting Job = new()
     {
@@ -103,10 +111,13 @@ public class ClaudeResumeTailorTests
         Assert.Equal(new TailoredProject(0, "A job hunting app written in C#"), Assert.Single(content.Projects));
         Assert.Equal([0], content.Certifications);
         Assert.Empty(content.Achievements);
+        Assert.Equal(CoverLetterParagraphs, CoverLetter.ParagraphsOf(content.CoverLetter));
     }
 
     [Theory]
     [InlineData("not json")]
+    [InlineData("""{ "summary": "x", "skills": [], "roles": [], "projects": [], "certifications": [], "achievements": [] }""")]
+    [InlineData("""{ "summary": "x", "skills": [], "roles": [], "projects": [], "certifications": [], "achievements": [], "coverLetter": " " }""")]
     [InlineData("""{ "summary": "x", "skills": [], "roles": [{ "roleIndex": 5, "bullets": [] }], "projects": [], "certifications": [], "achievements": [] }""")]
     public async Task One_unusable_reply_then_a_good_one_succeeds(string bad)
     {
@@ -142,6 +153,7 @@ public class ClaudeResumeTailorTests
         Assert.Equal(TailoringPrompts.VerifySchema, request.JsonSchema);
         Assert.Contains("Built a payments API in ASP.NET Core and led its team of four", request.UserMessage);
         Assert.Contains("<claims>", request.UserMessage);
+        Assert.All(CoverLetterParagraphs, paragraph => Assert.Contains(paragraph, request.UserMessage));
     }
 
     [Fact]

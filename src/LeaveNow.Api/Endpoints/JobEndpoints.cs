@@ -137,7 +137,8 @@ public static class JobEndpoints
             : Results.NotFound();
     }
 
-    private static async Task<IResult> RenderResume(int id, LeaveNowDbContext db, IResumeRenderer renderer, CancellationToken cancellationToken)
+    private static async Task<IResult> RenderResume(
+        int id, LeaveNowDbContext db, IResumeRenderer renderer, TimeProvider clock, CancellationToken cancellationToken)
     {
         var job = await db.Jobs.AsNoTracking().SingleOrDefaultAsync(job => job.Id == id, cancellationToken);
         if (job is null)
@@ -175,6 +176,11 @@ public static class JobEndpoints
 
         Directory.CreateDirectory(Path.GetDirectoryName(resume.PdfPath)!);
         await File.WriteAllBytesAsync(resume.PdfPath, renderer.Render(document), cancellationToken);
+        if (CoverLetter.From(resume.Content, profile.Contact) is { } letter && resume.CoverLetterPdfPath is { } coverLetterPath)
+        {
+            await File.WriteAllBytesAsync(coverLetterPath, renderer.RenderCoverLetter(letter, TailoringJobs.Today(clock)), cancellationToken);
+        }
+
         return Results.NoContent();
     }
 }

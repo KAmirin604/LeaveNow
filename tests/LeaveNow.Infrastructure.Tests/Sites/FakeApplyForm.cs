@@ -14,11 +14,17 @@ public sealed class FakeApplyForm(Func<string, Uri, ApplyPage> parse, IReadOnlyL
     public int? StuckAt { get; init; }
     public string? ReviewShowsResume { get; init; }
     public Exception? SubmitThrows { get; init; }
+    public List<string> CoverLetters { get; } = [];
+    /// <summary>Overrides whether the review shows a cover letter; by default it does once one was written.</summary>
+    public bool? ReviewShowsCoverLetter { get; init; }
+
+    private CoverLetterChoice? _coverLetterChoice;
 
     public Task<ApplyPage> ReadAsync(CancellationToken cancellationToken)
     {
         var (html, url) = steps[_index];
         var page = parse(html, url);
+        var written = _coverLetterChoice == CoverLetterChoice.Written && CoverLetters.Count > 0;
         var fields = page.Step.Fields.Select(field => field.Kind == FieldKind.File
                 ? field with { Value = Uploads.LastOrDefault() ?? field.Value }
                 : Live.TryGetValue(field.Label, out var value) ? field with { Value = value } : field)
@@ -27,8 +33,21 @@ public sealed class FakeApplyForm(Func<string, Uri, ApplyPage> parse, IReadOnlyL
         {
             Step = new FormStep { Fields = fields },
             Corrections = page.Corrections.Where(correction => !Pressed.Contains(correction)).ToList(),
-            Review = page.Review is { } review ? review with { AttachedResume = ReviewShowsResume ?? Uploads.LastOrDefault() ?? review.AttachedResume } : null,
+            CoverLetter = page.CoverLetter is null ? null : _coverLetterChoice ?? page.CoverLetter,
+            Review = page.Review is { } review
+                ? review with
+                {
+                    AttachedResume = ReviewShowsResume ?? Uploads.LastOrDefault() ?? review.AttachedResume,
+                    IncludesCoverLetter = ReviewShowsCoverLetter ?? (written || review.IncludesCoverLetter),
+                }
+                : null,
         });
+    }
+
+    public Task WriteCoverLetterAsync(string text, CancellationToken cancellationToken)
+    {
+        CoverLetters.Add(text);
+        return Task.CompletedTask;
     }
 
     public Task FillAsync(FormField field, string answer, CancellationToken cancellationToken)
@@ -53,6 +72,12 @@ public sealed class FakeApplyForm(Func<string, Uri, ApplyPage> parse, IReadOnlyL
         }
 
         Pressed.Add(button);
+        _coverLetterChoice = button switch
+        {
+            FormButton.NoCoverLetter => CoverLetterChoice.LeftOut,
+            FormButton.WriteCoverLetter => CoverLetterChoice.Written,
+            _ => _coverLetterChoice,
+        };
         if (button == FormButton.Submit && SubmitThrows is { } exception)
         {
             throw exception;

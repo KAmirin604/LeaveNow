@@ -6,6 +6,7 @@ using LeaveNow.Core.Notifications;
 using LeaveNow.Core.Profiles;
 using LeaveNow.Core.Settings;
 using LeaveNow.Core.Sites;
+using LeaveNow.Core.Tailoring;
 using LeaveNow.Infrastructure.Browser;
 using LeaveNow.Infrastructure.Notifications;
 using LeaveNow.Infrastructure.Options;
@@ -195,7 +196,7 @@ public sealed class ApplyJobs(
         {
             var result = await site.ApplyAsync(
                 job,
-                ResumeFile.For(resume.PdfPath, profile.Contact.FullName),
+                ResumeFile.For(resume.PdfPath, profile.Contact.FullName, CoverLetter.From(resume.Content, profile.Contact)?.ToText()),
                 answers,
                 attempt.DryRun,
                 async token =>

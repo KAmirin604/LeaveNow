@@ -17,6 +17,7 @@ public static class TailoredResumeMessages
             .Where(s => s.JobPostingId == job.Id && s.Stage == ScoreStage.Full)
             .Select(s => s.MissingSkills)
             .SingleOrDefaultAsync(cancellationToken);
-        return new TailoredResumeMessage(job.Id, job.Title, job.Company, job.Status, missing ?? [], resume.UnsupportedClaims);
+        return new TailoredResumeMessage(
+            job.Id, job.Title, job.Company, job.Status, missing ?? [], resume.UnsupportedClaims, job.ApplyType == ApplyType.External);
     }
 }
