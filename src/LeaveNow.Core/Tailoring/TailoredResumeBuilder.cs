@@ -46,13 +46,16 @@ public static class TailoredResumeBuilder
             .ToList();
 
         RequireDistinct(content.Projects.Select(p => p.ProjectIndex), "project");
-        var projects = content.Projects
+        var reworded = content.Projects
             .Select(chosen =>
             {
                 var project = At(profile.Projects, chosen.ProjectIndex, "project");
                 return new ResumeProject(project.Name, chosen.Description.Trim(), project.Technologies, project.Url);
-            })
-            .ToList();
+            });
+        var leftOut = profile.Projects
+            .Where((_, index) => content.Projects.All(chosen => chosen.ProjectIndex != index))
+            .Select(project => new ResumeProject(project.Name, project.Description.Trim(), project.Technologies, project.Url));
+        var projects = reworded.Concat(leftOut).ToList();
 
         return new ResumeDocument(
             profile.Contact,

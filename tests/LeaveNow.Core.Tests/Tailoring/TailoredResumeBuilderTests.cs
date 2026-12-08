@@ -98,9 +98,28 @@ public class TailoredResumeBuilderTests
 
         var resume = TailoredResumeBuilder.Build(content, profile);
 
-        Assert.Equal(["Can You Hack It: 1st Place 2022", "Asian Games esports"], resume.Achievements);
-        var project = Assert.Single(resume.Projects);
-        Assert.Equal(("Impact Hack", "Top 10 Finalist", "2023"), (project.Title, project.Subtitle, project.Year));
+        Assert.Equal(["Asian Games esports"], resume.Achievements);
+        Assert.Equal(("Impact Hack", "Top 10 Finalist", "2023"), (resume.Projects[0].Title, resume.Projects[0].Subtitle, resume.Projects[0].Year));
+    }
+
+    [Fact]
+    public void Every_profile_project_appears_and_one_claude_left_out_keeps_its_profile_description()
+    {
+        var profile = Profile with
+        {
+            Projects =
+            [
+                new ProjectEntry { Name = "LeaveNow", Description = "A job hunting app" },
+                new ProjectEntry { Name = "Can You Hack It (1st Place, 2022)", Description = "A banking prototype " },
+            ],
+        };
+        var content = Content() with { Projects = [new TailoredProject(0, "A job hunting app that tailors resumes")] };
+
+        var resume = TailoredResumeBuilder.Build(content, profile);
+
+        Assert.Equal(
+            [("LeaveNow", "A job hunting app that tailors resumes", false), ("Can You Hack It", "A banking prototype", true)],
+            resume.Projects.Select(p => (p.Title, p.Description, p.IsHackathon)));
     }
 
     [Theory]
