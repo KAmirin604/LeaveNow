@@ -6,6 +6,7 @@ public enum ApplyStepKind
 {
     /// <summary>A step to fill, possibly with no fields at all, ended by Next or Review.</summary>
     Questions,
+    /// <summary>The step with Submit. A one-page form also has its fields here, filled before the review is checked.</summary>
     Review,
     Success,
     /// <summary>Anything else: never filled and never taken for success.</summary>

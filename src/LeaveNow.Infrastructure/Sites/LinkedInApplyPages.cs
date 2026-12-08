@@ -54,18 +54,20 @@ public static partial class LinkedInApplyPages
             .Select(button => button.Key)
             .ToHashSet();
         var fields = Fields(column).ToList();
-        var review = column.QuerySelectorAll("h3").Any(h3 => HtmlText.Line(h3) == "Review your application") || buttons.Contains(FormButton.Submit);
+        var reviewHeading = column.QuerySelectorAll("h3").Any(h3 => HtmlText.Line(h3) == "Review your application");
+        var review = reviewHeading || buttons.Contains(FormButton.Submit);
+        var onePage = review && !reviewHeading;
         var follow = column.QuerySelector($"[data-view-name='{ButtonViewNames[FormButton.FollowCompany]}']");
 
         return new ApplyPage
         {
             Kind = review ? ApplyStepKind.Review : ApplyStepKind.Questions,
             Signature = $"{progress}|{HtmlText.Line(column.QuerySelector("p, h3"))}|{string.Join("|", fields.Select(field => field.Label))}",
-            Step = new FormStep { Fields = review ? [] : fields },
+            Step = new FormStep { Fields = review && !onePage ? [] : fields },
             Buttons = buttons,
             Problem = Problem(form),
             Corrections = follow?.GetAttribute("aria-checked") == "true" ? [FormButton.FollowCompany] : [],
-            Review = review ? new ReviewFacts(ReviewedResume(column)) : null,
+            Review = review ? new ReviewFacts(onePage ? fields.FirstOrDefault(f => f.Id == ResumeFieldId)?.Value : ReviewedResume(column)) : null,
         };
     }
 
