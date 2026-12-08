@@ -2,6 +2,7 @@ using LeaveNow.Core.Notifications;
 using LeaveNow.Infrastructure.Options;
 using Microsoft.Extensions.Options;
 using Telegram.Bot;
+using Telegram.Bot.Exceptions;
 using Telegram.Bot.Types;
 using Telegram.Bot.Types.Enums;
 using Telegram.Bot.Types.ReplyMarkups;
@@ -25,16 +26,28 @@ public sealed class TelegramNotifier(IOptions<TelegramOptions> options, ITelegra
             linkPreviewOptions: NoPreview,
             cancellationToken: cancellationToken);
 
-    public async Task SendTailoredResumeAsync(TailoredResumeMessage message, byte[] pdf, CancellationToken cancellationToken)
+    public async Task<int> SendTailoredResumeAsync(TailoredResumeMessage message, byte[] pdf, CancellationToken cancellationToken)
     {
         using var stream = new MemoryStream(pdf);
-        await Bot.SendDocument(
+        var sent = await Bot.SendDocument(
             options.Value.ChatId,
             InputFile.FromStream(stream, message.FileName),
             message.ToCaption(),
             ParseMode.Html,
             replyMarkup: ResumeButtons(message),
             cancellationToken: cancellationToken);
+        return sent.MessageId;
+    }
+
+    public async Task MarkResumeFinishedAsync(int messageId, TailoredResumeMessage message, string outcome, CancellationToken cancellationToken)
+    {
+        try
+        {
+            await Bot.EditMessageCaption(options.Value.ChatId, messageId, message.ToCaption(outcome), ParseMode.Html, cancellationToken: cancellationToken);
+        }
+        catch (ApiRequestException exception) when (exception.Message.Contains("message is not modified", StringComparison.OrdinalIgnoreCase))
+        {
+        }
     }
 
     public async Task SendCoverLetterAsync(TailoredResumeMessage message, byte[] pdf, CancellationToken cancellationToken)

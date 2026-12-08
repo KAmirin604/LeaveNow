@@ -9,8 +9,11 @@ public interface INotifier
     /// <summary>Sends the alert with its GO, NO GO and Later buttons.</summary>
     Task SendJobAlertAsync(JobAlert alert, CancellationToken cancellationToken);
 
-    /// <summary>Sends the tailored PDF with its caption and its Cancel or Retry button.</summary>
-    Task SendTailoredResumeAsync(TailoredResumeMessage message, byte[] pdf, CancellationToken cancellationToken);
+    /// <summary>Sends the tailored PDF with its caption and its Cancel or Retry button. Returns the message's ID.</summary>
+    Task<int> SendTailoredResumeAsync(TailoredResumeMessage message, byte[] pdf, CancellationToken cancellationToken);
+
+    /// <summary>Puts <paramref name="outcome"/> on top of a sent resume message and takes its button away.</summary>
+    Task MarkResumeFinishedAsync(int messageId, TailoredResumeMessage message, string outcome, CancellationToken cancellationToken);
 
     /// <summary>Sends the cover letter PDF that goes with the tailored resume.</summary>
     Task SendCoverLetterAsync(TailoredResumeMessage message, byte[] pdf, CancellationToken cancellationToken);

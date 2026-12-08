@@ -17,4 +17,6 @@ public class TailoredResume
     public DateTimeOffset CreatedAt { get; set; }
     /// <summary>When the PDF, and the cover letter when there is one, went to Telegram; null until both did.</summary>
     public DateTimeOffset? SentAt { get; set; }
+    /// <summary>The resume message's Telegram ID, so its Cancel button can come off once the job finishes.</summary>
+    public int? TelegramMessageId { get; set; }
 }
