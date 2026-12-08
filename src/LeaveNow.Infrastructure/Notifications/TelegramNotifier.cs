@@ -37,6 +37,16 @@ public sealed class TelegramNotifier(IOptions<TelegramOptions> options, ITelegra
             cancellationToken: cancellationToken);
     }
 
+    public async Task SendCoverLetterAsync(TailoredResumeMessage message, byte[] pdf, CancellationToken cancellationToken)
+    {
+        using var stream = new MemoryStream(pdf);
+        await Bot.SendDocument(
+            options.Value.ChatId,
+            InputFile.FromStream(stream, message.CoverLetterFileName),
+            message.CoverLetterCaption,
+            cancellationToken: cancellationToken);
+    }
+
     public async Task<int> SendQuestionAsync(QuestionMessage message, CancellationToken cancellationToken)
     {
         var sent = await Bot.SendMessage(

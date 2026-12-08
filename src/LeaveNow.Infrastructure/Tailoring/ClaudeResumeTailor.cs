@@ -64,7 +64,9 @@ public sealed class ClaudeResumeTailor(IClaudeJsonClient claude, IOptions<Claude
                 throw new JsonException(exception.Message, exception);
             }
 
-            return content;
+            return CoverLetter.ParagraphsOf(content.CoverLetter).Count > 0
+                ? content
+                : throw new JsonException("The reply has no cover letter.");
         }, cancellationToken);
     }
 

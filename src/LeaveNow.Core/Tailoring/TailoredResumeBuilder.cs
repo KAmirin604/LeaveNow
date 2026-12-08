@@ -98,7 +98,8 @@ public static class TailoredResumeBuilder
 
     /// <summary>
     /// The lines Claude wrote, each with what it may rest on: a bullet with the profile bullets it cites, a project
-    /// description with the project as the profile has it, and the summary with the whole profile.
+    /// description with the project as the profile has it, and the summary and each cover letter paragraph with the
+    /// whole profile.
     /// </summary>
     public static IReadOnlyList<ClaimToCheck> Claims(TailoredContent content, ProfileData profile)
     {
@@ -128,6 +129,8 @@ public static class TailoredResumeBuilder
                 [$"Project: {project.Name}", project.Description, $"Technologies: {string.Join(", ", project.Technologies)}"]));
         }
 
+        claims.AddRange(CoverLetter.ParagraphsOf(content.CoverLetter)
+            .Select(paragraph => new ClaimToCheck(paragraph, ["Cover letter paragraph, check against the whole profile."])));
         return claims;
     }
 

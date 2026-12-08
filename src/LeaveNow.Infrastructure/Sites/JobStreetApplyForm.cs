@@ -39,6 +39,16 @@ public sealed class JobStreetApplyForm(IBrowserSession browser, IPage page) : IA
             new() { Timeout = UploadWaitMs });
     }
 
+    public async Task WriteCoverLetterAsync(string text, CancellationToken cancellationToken)
+    {
+        var box = page.Locator(JobStreetApplyPages.CoverLetterText).First;
+        await box.FillAsync(text);
+        if (await box.InputValueAsync() != text)
+        {
+            throw new ApplyFormException("JobStreet's cover letter box didn't keep the letter.");
+        }
+    }
+
     public async Task PressAsync(FormButton button, CancellationToken cancellationToken)
     {
         if (button == FormButton.Close)
@@ -50,7 +60,7 @@ public sealed class JobStreetApplyForm(IBrowserSession browser, IPage page) : IA
             ? id
             : throw new ApplyFormException($"JobStreet has no {button} button.");
         var control = page.Locator($"[data-testid='{testId}']").First;
-        if (button == FormButton.NoCoverLetter)
+        if (JobStreetApplyPages.CoverLetterButtons.Contains(button))
         {
             await page.Locator($"label[for='{await control.GetAttributeAsync("id")}']").First.ClickAsync();
         }

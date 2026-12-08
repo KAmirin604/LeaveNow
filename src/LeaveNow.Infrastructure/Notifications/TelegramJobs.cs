@@ -65,6 +65,15 @@ public sealed class TelegramJobs(LeaveNowDbContext db, INotifier notifier, IDela
                 return;
             }
 
+            if (resume.CoverLetterPdfPath is { } coverLetterPath)
+            {
+                var coverLetter = await File.ReadAllBytesAsync(coverLetterPath, cancellationToken);
+                if (!await TrySendAsync(() => notifier.SendCoverLetterAsync(message, coverLetter, cancellationToken), $"cover letter for job {job.Id}", cancellationToken))
+                {
+                    return;
+                }
+            }
+
             resume.SentAt = clock.GetUtcNow();
             await db.SaveChangesAsync(cancellationToken);
         }

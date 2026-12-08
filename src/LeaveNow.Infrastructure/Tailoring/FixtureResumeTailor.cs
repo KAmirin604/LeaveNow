@@ -16,7 +16,14 @@ public sealed class FixtureResumeTailor : IResumeTailor
                 index, role.Bullets.Select((bullet, source) => new TailoredBullet(bullet, [source])).ToList())).ToList(),
             profile.Projects.Select((project, index) => new TailoredProject(index, project.Description)).ToList(),
             Enumerable.Range(0, profile.Certifications.Count).ToList(),
-            Enumerable.Range(0, profile.Achievements.Count).ToList()));
+            Enumerable.Range(0, profile.Achievements.Count).ToList(),
+            $"""
+            I would like to apply for the {job.Title} role at {job.Company}.
+
+            My profile lists the skills and experience this role asks for.
+
+            Thank you for considering my application.
+            """));
 
     public Task<IReadOnlyList<string>> VerifyAsync(TailoredContent content, ProfileData profile, CancellationToken cancellationToken) =>
         Task.FromResult<IReadOnlyList<string>>([]);

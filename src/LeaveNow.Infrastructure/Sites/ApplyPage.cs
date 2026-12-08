@@ -22,6 +22,17 @@ public enum FormButton
     FollowCompany,
     /// <summary>JobStreet's "Don't include a cover letter" choice.</summary>
     NoCoverLetter,
+    /// <summary>JobStreet's "Write a cover letter" choice.</summary>
+    WriteCoverLetter,
+}
+
+/// <summary>Which cover letter choice a step has ticked.</summary>
+public enum CoverLetterChoice
+{
+    LeftOut,
+    Written,
+    /// <summary>An upload, or nothing ticked.</summary>
+    Other,
 }
 
 /// <param name="AttachedResume">The resume file name the application will carry.</param>
@@ -40,6 +51,8 @@ public sealed record ApplyPage
     public string? Problem { get; init; }
     /// <summary>Presses that put the page in the state decision 7 wants, such as unticking Follow. Empty once it is.</summary>
     public IReadOnlyList<FormButton> Corrections { get; init; } = [];
+    /// <summary>The step's cover letter choice; null when the step offers none.</summary>
+    public CoverLetterChoice? CoverLetter { get; init; }
     /// <summary>Set on the review step only.</summary>
     public ReviewFacts? Review { get; init; }
 

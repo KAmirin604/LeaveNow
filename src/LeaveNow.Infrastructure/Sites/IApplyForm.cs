@@ -13,6 +13,9 @@ public interface IApplyForm
     /// <summary>Uploads the tailored PDF under its upload name and waits until the form shows it chosen.</summary>
     Task UploadResumeAsync(ResumeFile resume, CancellationToken cancellationToken);
 
+    /// <summary>Types <paramref name="text"/> into the cover letter box, once the step has the written cover letter chosen.</summary>
+    Task WriteCoverLetterAsync(string text, CancellationToken cancellationToken);
+
     Task PressAsync(FormButton button, CancellationToken cancellationToken);
 
     Task<byte[]?> ScreenshotAsync(CancellationToken cancellationToken);

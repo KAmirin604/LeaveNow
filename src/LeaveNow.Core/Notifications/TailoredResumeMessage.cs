@@ -32,6 +32,12 @@ public sealed record TailoredResumeMessage(
 
     public string FileName => $"Resume {JobId}.pdf";
 
+    public string CoverLetterFileName => $"Cover letter {JobId}.pdf";
+
+    /// <summary>Plain text, sent right after the resume.</summary>
+    public string CoverLetterCaption =>
+        $"Cover letter for {MessageHtml.Cut(Title, FieldLength)} at {MessageHtml.Cut(Company, FieldLength)}";
+
     /// <param name="outcome">Shown on top once the user has tapped (see <see cref="JobDecision.Describe"/>).</param>
     public string ToCaption(string? outcome = null)
     {

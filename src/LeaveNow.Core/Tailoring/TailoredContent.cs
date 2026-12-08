@@ -8,13 +8,18 @@ namespace LeaveNow.Core.Tailoring;
 /// <param name="Skills">Skill names in the order to show them. Names not in the profile are dropped.</param>
 /// <param name="Certifications">Indices into the profile's certifications.</param>
 /// <param name="Achievements">Indices into the profile's achievements.</param>
+/// <param name="CoverLetter">
+/// The cover letter's body, paragraphs separated by a blank line, without greeting or sign-off. Empty for content
+/// tailored before cover letters existed.
+/// </param>
 public sealed record TailoredContent(
     string Summary,
     List<string> Skills,
     List<TailoredRole> Roles,
     List<TailoredProject> Projects,
     List<int> Certifications,
-    List<int> Achievements);
+    List<int> Achievements,
+    string CoverLetter = "");
 
 /// <param name="RoleIndex">Index into the profile's roles.</param>
 public sealed record TailoredRole(int RoleIndex, List<TailoredBullet> Bullets);

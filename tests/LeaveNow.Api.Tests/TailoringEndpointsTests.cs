@@ -85,7 +85,11 @@ public sealed class TailoringEndpointsTests : IDisposable
             await scope.ServiceProvider.GetRequiredService<TailoringJobs>().TailorAsync(jobId, CancellationToken.None);
             var db = scope.ServiceProvider.GetRequiredService<LeaveNowDbContext>();
             var profile = db.Profiles.Single();
-            profile.Data = profile.Data with { Skills = [new Skill("C#", 6, SkillLevel.Expert, "Backend")] };
+            profile.Data = profile.Data with
+            {
+                Contact = new ContactInfo { FullName = "Aisha Hana Rahman" },
+                Skills = [new Skill("C#", 6, SkillLevel.Expert, "Backend")],
+            };
             await db.SaveChangesAsync();
         }
         var tailorRequests = _factory.Jobs.Created.Count;
@@ -96,6 +100,15 @@ public sealed class TailoringEndpointsTests : IDisposable
         var pdf = await _client.GetByteArrayAsync($"/api/jobs/{jobId}/resume");
         Assert.Contains("Backend: C#", LeaveNow.Infrastructure.Resumes.PdfText.Extract(pdf));
         Assert.Equal(tailorRequests, _factory.Jobs.Created.Count);
+        using (var scope = _factory.Services.CreateScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<LeaveNowDbContext>();
+            var coverLetterPath = db.TailoredResumes.Single(r => r.JobPostingId == jobId).CoverLetterPdfPath!;
+            var letter = System.Text.RegularExpressions.Regex.Replace(
+                LeaveNow.Infrastructure.Resumes.PdfText.Extract(await File.ReadAllBytesAsync(coverLetterPath)), @"\s+", " ");
+            Assert.Contains("Platform Engineer role at Hooli", letter);
+            Assert.Contains("Aisha Hana Rahman", letter);
+        }
     }
 
     [Fact]

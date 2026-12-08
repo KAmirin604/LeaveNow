@@ -16,8 +16,11 @@ public interface IResumeTailor
     Task<IReadOnlyList<string>> VerifyAsync(TailoredContent content, ProfileData profile, CancellationToken cancellationToken);
 }
 
-/// <summary>Lays out a finished resume as a PDF of at most two pages (decision 7).</summary>
+/// <summary>Lays out a finished resume as a PDF of at most two pages (decision 7), and its cover letter on one page.</summary>
 public interface IResumeRenderer
 {
     byte[] Render(ResumeDocument resume);
+
+    /// <param name="date">The day the letter is dated, in the user's time zone.</param>
+    byte[] RenderCoverLetter(CoverLetter letter, DateOnly date);
 }
