@@ -124,6 +124,23 @@ public sealed class ApplyFormRunnerTests : IDisposable
     }
 
     [Fact]
+    public async Task A_one_page_linkedin_form_uploads_the_tailored_resume_before_it_submits()
+    {
+        var url = new Uri("https://www.linkedin.com/jobs/view/4492572350/");
+        var form = new FakeApplyForm(LinkedInApplyPages.Parse,
+        [
+            (LinkedInApplyPagesTests.OnePageForm(), url),
+            (SiteFixtures.Read("linkedin-apply", LinkedInApplyPagesTests.Job1Submitted), url),
+        ]);
+
+        var result = await RunAsync(form, dryRun: false);
+
+        Assert.IsType<ApplyResult.Submitted>(result);
+        Assert.Equal(["Aisha_Rahman_Resume.pdf"], form.Uploads);
+        Assert.Equal([FormButton.Submit], form.Pressed);
+    }
+
+    [Fact]
     public async Task The_workable_form_passes_its_steps_without_fields_and_keeps_prefilled_answers()
     {
         var url = new Uri("https://www.linkedin.com/jobs/view/4459118562/");

@@ -23,6 +23,21 @@ public class LinkedInApplyPagesTests
 
     public static ApplyPage Read(string fixture) => LinkedInApplyPages.Parse(SiteFixtures.Read("linkedin-apply", fixture), JobPage);
 
+    public static string OnePageForm() =>
+        SiteFixtures.Read("linkedin-apply", Job1Resume).Replace("data-view-name=\"continue-unify", "data-view-name=\"submit-unify", StringComparison.Ordinal);
+
+    [Fact]
+    public void A_one_page_form_with_the_resume_and_submit_reads_as_review_and_keeps_its_resume_field()
+    {
+        var page = LinkedInApplyPages.Parse(OnePageForm(), JobPage);
+
+        Assert.Equal(ApplyStepKind.Review, page.Kind);
+        Assert.Contains(FormButton.Submit, page.Buttons);
+        var field = Assert.Single(page.Step.Fields);
+        Assert.Equal(LinkedInApplyPages.ResumeFieldId, field.Id);
+        Assert.Equal(new ReviewFacts(field.Value), page.Review);
+    }
+
     [Theory]
     [InlineData(Job1Contact, ApplyStepKind.Questions)]
     [InlineData(Job1Resume, ApplyStepKind.Questions)]

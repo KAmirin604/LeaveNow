@@ -45,6 +45,21 @@ public static class ApplyFormRunner
                     page = await NextAsync(form, page, cancellationToken);
                     break;
                 case ApplyStepKind.Review:
+                    if (page.Step.Fields.Count > 0)
+                    {
+                        switch (answers.Fill(page.Step))
+                        {
+                            case StepFill.Unknown unknown:
+                                await form.PressAsync(FormButton.Close, cancellationToken);
+                                return new ApplyResult.NeedsAnswers(unknown.Fields);
+                            case StepFill.Ready ready:
+                                uploaded |= await FillAsync(form, ready.Fields, resume, uploaded, cancellationToken) == ResumeUploadOnStep.UploadedNow;
+                                break;
+                        }
+
+                        page = await form.ReadAsync(cancellationToken);
+                    }
+
                     CheckReview(page, resume, uploaded, wroteCoverLetter);
                     if (dryRun)
                     {
