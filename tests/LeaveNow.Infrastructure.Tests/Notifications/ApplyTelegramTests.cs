@@ -195,6 +195,64 @@ public sealed class ApplyTelegramTests : IDisposable
     }
 
     [Fact]
+    public async Task An_unanswered_question_is_resent_at_the_bottom_after_three_hours_and_a_reply_to_the_new_copy_answers_it()
+    {
+        var job = await AddJobAsync(JobStatus.Tailored);
+        var finished = await AddJobAsync(JobStatus.Applied);
+        var question = await AskAsync(job.Id, FieldKind.Text);
+        await AskAsync(finished.Id, FieldKind.Text);
+        await FlushAsync();
+        var first = (await QuestionAndBankAsync(question.Id)).Question.TelegramMessageId!.Value;
+
+        _clock.Advance(TelegramJobs.QuestionReminderAfter - TimeSpan.FromMinutes(1));
+        await FlushAsync();
+        Assert.Equal(2, _telegram.Sent.Count);
+
+        _clock.Advance(TimeSpan.FromMinutes(1));
+        await FlushAsync();
+        await FlushAsync();
+
+        Assert.Equal("Still waiting on 1 question. Re-sent below: reply to each one.", _telegram.Sent[2].Text);
+        Assert.Contains("Why do you want this job?", _telegram.Sent[3].Text);
+        Assert.Equal(4, _telegram.Sent.Count);
+        var second = (await QuestionAndBankAsync(question.Id)).Question.TelegramMessageId!.Value;
+        Assert.NotEqual(first, second);
+
+        await HandleAsync(Reply("I build APIs every day", first));
+        Assert.True((await QuestionAndBankAsync(question.Id)).Question.IsOpen);
+        await HandleAsync(Reply("I build APIs every day", second));
+        Assert.Equal("I build APIs every day", (await QuestionAndBankAsync(question.Id)).Question.Answer);
+    }
+
+    [Fact]
+    public async Task The_questions_command_resends_every_waiting_question_now()
+    {
+        await HandleAsync(Command("/questions"));
+        Assert.Equal("No form questions are waiting for your answer.", _telegram.Sent[^1].Text);
+
+        var job = await AddJobAsync(JobStatus.Tailored);
+        var choice = await AskAsync(job.Id, FieldKind.Select, "LinkedIn", "A friend");
+        await AskAsync(job.Id, FieldKind.Text);
+        await FlushAsync();
+        var before = _telegram.Sent.Count;
+
+        await HandleAsync(Command("/questions"));
+        await FlushAsync();
+
+        var after = _telegram.Sent.Skip(before).ToList();
+        Assert.Equal(3, after.Count);
+        Assert.Equal("Still waiting on 2 questions. Re-sent below: reply to each one.", after[0].Text);
+        Assert.Equal([$"ans:{choice.Id}:0", $"ans:{choice.Id}:1"], ButtonData(after[1].ReplyMarkup));
+        Assert.Contains("Why do you want this job?", after[2].Text);
+    }
+
+    private Update Command(string text) => new()
+    {
+        Id = ++_updateId,
+        Message = new Message { Id = 2000 + _updateId, Chat = new Chat { Id = OwnChat }, Text = text },
+    };
+
+    [Fact]
     public async Task A_text_reply_to_the_question_answers_it_and_other_replies_do_nothing()
     {
         var job = await AddJobAsync(JobStatus.Tailored);

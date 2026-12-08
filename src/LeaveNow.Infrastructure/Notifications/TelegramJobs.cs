@@ -16,7 +16,18 @@ public sealed class TelegramJobs(LeaveNowDbContext db, INotifier notifier, IDela
     /// <summary>Telegram allows about one message per second in one chat.</summary>
     public static readonly TimeSpan SendGap = TimeSpan.FromSeconds(1);
 
+    /// <summary>An unanswered question is sent again, at the bottom of the chat, once it has waited this long.</summary>
+    public static readonly TimeSpan QuestionReminderAfter = TimeSpan.FromHours(3);
+
     private bool _anySent;
+
+    /// <summary>Unanswered questions whose job is still waiting on them, in the order they were asked.</summary>
+    public static IQueryable<PendingQuestion> WaitingQuestions(LeaveNowDbContext db) => db.PendingQuestions
+        .Where(q => q.Answer == null && db.Jobs.Any(j => j.Id == q.JobPostingId && j.Status == JobStatus.Tailored))
+        .OrderBy(q => q.Id);
+
+    public static string ResendText(int count) =>
+        $"Still waiting on {count} {(count == 1 ? "question" : "questions")}. Re-sent below: reply to each one.";
 
     public static void Enqueue(IBackgroundJobClient jobs) =>
         jobs.Enqueue<TelegramJobs>(telegram => telegram.FlushAsync(CancellationToken.None));
@@ -81,6 +92,11 @@ public sealed class TelegramJobs(LeaveNowDbContext db, INotifier notifier, IDela
             await db.SaveChangesAsync(cancellationToken);
         }
 
+        if (!await RemindAsync(cancellationToken))
+        {
+            return;
+        }
+
         var questions = await db.PendingQuestions
             .Where(q => q.TelegramMessageId == null && q.Answer == null)
             .Join(db.Jobs, q => q.JobPostingId, j => j.Id, (q, j) => new { Question = q, Job = j })
@@ -95,6 +111,7 @@ public sealed class TelegramJobs(LeaveNowDbContext db, INotifier notifier, IDela
             }
 
             question.TelegramMessageId = messageId;
+            question.SentAt = clock.GetUtcNow();
             await db.SaveChangesAsync(cancellationToken);
         }
 
@@ -174,6 +191,27 @@ public sealed class TelegramJobs(LeaveNowDbContext db, INotifier notifier, IDela
         {
             logger.LogWarning(exception, "Couldn't mark the resume message for job {JobId} as finished", job.Id);
         }
+    }
+
+    private async Task<bool> RemindAsync(CancellationToken cancellationToken)
+    {
+        var due = clock.GetUtcNow() - QuestionReminderAfter;
+        var stale = await WaitingQuestions(db)
+            .Where(q => q.TelegramMessageId != null && (q.SentAt ?? q.AskedAt) <= due)
+            .ToListAsync(cancellationToken);
+        if (stale.Count == 0)
+        {
+            return true;
+        }
+
+        if (!await TrySendAsync(() => notifier.SendNoticeAsync(ResendText(stale.Count), cancellationToken), "question reminder", cancellationToken))
+        {
+            return false;
+        }
+
+        stale.ForEach(question => question.Resend());
+        await db.SaveChangesAsync(cancellationToken);
+        return true;
     }
 
     private async Task<bool> TrySendAsync(Func<Task> send, string what, CancellationToken cancellationToken)

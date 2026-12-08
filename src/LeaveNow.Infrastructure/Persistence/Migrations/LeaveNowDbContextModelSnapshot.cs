@@ -102,6 +102,9 @@ namespace LeaveNow.Infrastructure.Persistence.Migrations
                         .IsRequired()
                         .HasColumnType("text");
 
+                    b.Property<DateTimeOffset?>("SentAt")
+                        .HasColumnType("timestamp with time zone");
+
                     b.Property<int?>("TelegramMessageId")
                         .HasColumnType("integer");
 

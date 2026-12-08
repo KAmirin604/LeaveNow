@@ -14,6 +14,8 @@ public class PendingQuestion
     public List<string> Options { get; set; } = [];
     /// <summary>The Telegram message that asked it, so a reply to it answers it. Null until sent.</summary>
     public int? TelegramMessageId { get; set; }
+    /// <summary>When it last went to Telegram; a reminder re-sends it once this is old enough.</summary>
+    public DateTimeOffset? SentAt { get; set; }
     public string? Answer { get; private set; }
     public DateTimeOffset AskedAt { get; set; }
     public DateTimeOffset? AnsweredAt { get; private set; }
@@ -21,6 +23,9 @@ public class PendingQuestion
     public bool IsOpen => Answer is null;
 
     public bool IsChoice => Options.Count > 0;
+
+    /// <summary>The next Telegram flush sends it again, at the bottom of the chat; replies to the old message no longer count.</summary>
+    public void Resend() => TelegramMessageId = null;
 
     public static PendingQuestion Ask(int jobId, FormField field, DateTimeOffset now) => new()
     {
