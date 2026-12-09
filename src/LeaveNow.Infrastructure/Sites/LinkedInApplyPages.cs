@@ -21,7 +21,8 @@ public static partial class LinkedInApplyPages
         [FormButton.FollowCompany] = "follow-company-unify",
     };
 
-    public const string ApplyButton = "[data-view-name='job-apply-button']";
+    /// <summary>Either apply button. LinkedIn dropped data-view-name from it on 2026-12-08, so it is found by its label.</summary>
+    public const string ApplyButton = $"[aria-label^='Easy Apply'], {LinkedInPages.CompanySiteApply}";
     public const string Form = "[data-view-name='unified-apply']";
 
     /// <summary>"Job search safety reminder", shown for some jobs before the Easy Apply dialog opens.</summary>

@@ -152,6 +152,24 @@ public class LinkedInApplyPagesTests
         Assert.All([Job1Contact, Job1Review, Job2Review], fixture => Assert.NotEqual(ApplyStepKind.Success, Read(fixture).Kind));
     }
 
+    [Theory]
+    [InlineData("<button type=\"button\" aria-label=\"Easy Apply to this job\"><span>Easy Apply</span></button>")]
+    [InlineData("<a href=\"https://www.linkedin.com/safety/go/?url=x\" target=\"_blank\" aria-label=\"Apply on company website\">Apply</a>")]
+    public void Both_apply_buttons_are_found_as_linkedin_draws_them_now(string button)
+    {
+        var page = HtmlText.Parse($"<main><div>{button}</div><p>Save</p></main>");
+
+        Assert.NotNull(page.QuerySelector(LinkedInApplyPages.ApplyButton));
+    }
+
+    [Fact]
+    public void A_job_still_showing_easy_apply_is_not_read_as_submitted()
+    {
+        var html = "<main><button type=\"button\" aria-label=\"Easy Apply to this job\">Easy Apply</button><p>Application submitted</p></main>";
+
+        Assert.NotEqual(ApplyStepKind.Success, LinkedInApplyPages.Parse(html, JobPage).Kind);
+    }
+
     [Fact]
     public void Steps_have_different_signatures_so_an_unchanged_step_shows()
     {
