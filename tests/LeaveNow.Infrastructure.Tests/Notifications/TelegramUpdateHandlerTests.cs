@@ -301,7 +301,7 @@ public sealed class TelegramUpdateHandlerTests : IDisposable
         Assert.StartsWith("<b>Quick Apply Job</b>", pending[0].Text);
         Assert.Equal($"go:{quick}", Assert.IsType<InlineKeyboardMarkup>(pending[0].ReplyMarkup).InlineKeyboard.First().First().CallbackData);
         Assert.Equal(2, manual.Count);
-        Assert.StartsWith("<b>Company Site Job</b>", manual[0].Text);
+        Assert.StartsWith("<b>Apply yourself: Company Site Job</b>", manual[0].Text);
         Assert.Equal($"go:{companySite}", Assert.IsType<InlineKeyboardMarkup>(manual[0].ReplyMarkup).InlineKeyboard.First().First().CallbackData);
         Assert.Equal(
             """

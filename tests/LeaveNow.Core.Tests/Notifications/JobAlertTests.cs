@@ -21,11 +21,19 @@ public class JobAlertTests
     [Theory]
     [InlineData(JobSource.LinkedIn, ApplyType.InSite, "Acme, Kuala Lumpur\nQuick apply on LinkedIn\nSalary:")]
     [InlineData(JobSource.JobStreet, ApplyType.InSite, "Acme, Kuala Lumpur\nQuick apply on JobStreet\nSalary:")]
-    [InlineData(JobSource.LinkedIn, ApplyType.External, "Acme, Kuala Lumpur\nApply on the company's site\nSalary:")]
+    [InlineData(JobSource.LinkedIn, ApplyType.External, "Acme, Kuala Lumpur\nApply on the company's site. Get resume tailors one for you to send there.\nSalary:")]
     [InlineData(JobSource.LinkedIn, ApplyType.Unknown, "Acme, Kuala Lumpur\nSalary:")]
     public void Says_how_the_job_is_applied_to(JobSource source, ApplyType applyType, string expected)
     {
         Assert.Contains(expected, (Alert() with { Source = source, ApplyType = applyType }).ToHtml());
+    }
+
+    [Fact]
+    public void A_company_site_job_is_headed_apply_yourself_and_others_are_not()
+    {
+        Assert.StartsWith("<b>Apply yourself: Backend Developer</b>", (Alert() with { ApplyType = ApplyType.External }).ToHtml());
+        Assert.StartsWith("<b>Backend Developer</b>", (Alert() with { ApplyType = ApplyType.InSite }).ToHtml());
+        Assert.StartsWith("<b>Backend Developer</b>", Alert().ToHtml());
     }
 
     [Fact]

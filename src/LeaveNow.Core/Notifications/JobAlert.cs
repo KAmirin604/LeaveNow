@@ -24,6 +24,9 @@ public sealed record JobAlert(
 
     private const int FieldLength = 200;
 
+    /// <summary>LeaveNow never applies on a company's site, so GO only tailors a resume for the user to send.</summary>
+    public bool AppliesYourself => ApplyType == ApplyType.External;
+
     /// <summary>
     /// Telegram HTML. Every field comes from a job ad or from Claude, so each is escaped, and long fields are cut. The
     /// lists fill what room is left, so the message always fits.
@@ -37,7 +40,7 @@ public sealed record JobAlert(
             text.Append("<b>").Append(MessageHtml.Escape(outcome)).Append("</b>\n\n");
         }
 
-        text.Append("<b>").Append(Field(Title)).Append("</b>\n");
+        text.Append("<b>").Append(AppliesYourself ? "Apply yourself: " : "").Append(Field(Title)).Append("</b>\n");
         text.Append(Field(Company));
         if (!string.IsNullOrWhiteSpace(Location))
         {
@@ -47,6 +50,7 @@ public sealed record JobAlert(
         if (ApplyLabel.Describe(Source, ApplyType) is { } howToApply)
         {
             text.Append('\n').Append(MessageHtml.Escape(howToApply));
+            text.Append(AppliesYourself ? ". Get resume tailors one for you to send there." : "");
         }
 
         text.Append("\nSalary: ").Append(string.IsNullOrWhiteSpace(SalaryText) ? "not shown" : Field(SalaryText));

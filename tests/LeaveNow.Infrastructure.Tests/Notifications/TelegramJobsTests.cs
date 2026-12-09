@@ -85,6 +85,20 @@ public sealed class TelegramJobsTests : IDisposable
         Assert.Equal([TelegramJobs.SendGap], _delay.Waits);
     }
 
+    [Theory]
+    [InlineData(ApplyType.External, "Get resume", "Skip", "Later")]
+    [InlineData(ApplyType.InSite, "GO", "NO GO", "Later")]
+    [InlineData(ApplyType.Unknown, "GO", "NO GO", "Later")]
+    public void A_company_site_alert_offers_a_resume_instead_of_go(ApplyType applyType, string go, string noGo, string later)
+    {
+        var alert = new JobAlert(5, "Backend Developer", "Acme", null, null, "https://example.test/5", 80, null, [], [], JobSource.JobStreet, applyType);
+
+        var buttons = TelegramNotifier.Buttons(alert).InlineKeyboard.Single().ToArray();
+
+        Assert.Equal([go, noGo, later], buttons.Select(b => b.Text));
+        Assert.Equal(["go:5", "nogo:5", "later:5"], buttons.Select(b => b.CallbackData));
+    }
+
     [Fact]
     public async Task A_failed_send_leaves_the_job_scored_and_the_next_flush_sends_it()
     {
