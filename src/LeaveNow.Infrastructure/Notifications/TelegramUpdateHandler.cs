@@ -244,7 +244,7 @@ public sealed class TelegramUpdateHandler(
                 alert.ToHtml(outcome),
                 ParseMode.Html,
                 linkPreviewOptions: TelegramNotifier.NoPreview,
-                replyMarkup: job.Status == JobStatus.Notified ? TelegramNotifier.Buttons(job.Id) : null,
+                replyMarkup: job.Status == JobStatus.Notified ? TelegramNotifier.Buttons(alert) : null,
                 cancellationToken: cancellationToken));
         }
     }

@@ -22,7 +22,7 @@ public sealed class TelegramNotifier(IOptions<TelegramOptions> options, ITelegra
             options.Value.ChatId,
             alert.ToHtml(),
             ParseMode.Html,
-            replyMarkup: Buttons(alert.JobId),
+            replyMarkup: Buttons(alert),
             linkPreviewOptions: NoPreview,
             cancellationToken: cancellationToken);
 
@@ -128,12 +128,13 @@ public sealed class TelegramNotifier(IOptions<TelegramOptions> options, ITelegra
     private static InlineKeyboardButton ButtonFor(CallbackData button) => InlineKeyboardButton.WithCallbackData(
         button.Choice == JobChoice.Applied ? "I applied" : button.Choice.ToString(), button.ToString());
 
-    public static InlineKeyboardMarkup Buttons(int jobId) => new(
+    /// <summary>A company-site job says what GO really does there, so it never looks like LeaveNow will apply.</summary>
+    public static InlineKeyboardMarkup Buttons(JobAlert alert) => new(
     [
         [
-            InlineKeyboardButton.WithCallbackData("GO", new CallbackData(JobChoice.Go, jobId).ToString()),
-            InlineKeyboardButton.WithCallbackData("NO GO", new CallbackData(JobChoice.NoGo, jobId).ToString()),
-            InlineKeyboardButton.WithCallbackData("Later", new CallbackData(JobChoice.Later, jobId).ToString()),
+            InlineKeyboardButton.WithCallbackData(alert.AppliesYourself ? "Get resume" : "GO", new CallbackData(JobChoice.Go, alert.JobId).ToString()),
+            InlineKeyboardButton.WithCallbackData(alert.AppliesYourself ? "Skip" : "NO GO", new CallbackData(JobChoice.NoGo, alert.JobId).ToString()),
+            InlineKeyboardButton.WithCallbackData("Later", new CallbackData(JobChoice.Later, alert.JobId).ToString()),
         ],
     ]);
 
