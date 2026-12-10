@@ -1,4 +1,5 @@
 using System.Text.Json;
+using System.Text.RegularExpressions;
 using LeaveNow.Core.Applying;
 using Microsoft.Playwright;
 
@@ -9,7 +10,7 @@ namespace LeaveNow.Infrastructure.Sites;
 /// checkbox's state live in the DOM, not the HTML, so values are read here. Radios and checkboxes are set by clicking
 /// their labels, as a user would, because both sites render them as custom controls.
 /// </summary>
-public static class PageFields
+public static partial class PageFields
 {
     private const string ReadControls = """
         ids => ids.map(id => {
@@ -45,14 +46,17 @@ public static class PageFields
               label: label || text(role) || text(own(input)) || (input.getAttribute('aria-label') ?? '').trim(),
               checked: input.checked,
               custom: !!role,
-              labelled: label.length > 0,
+              labelled: !!document.querySelector('label[for="' + CSS.escape(input.id) + '"]'),
             };
           });
         }
         """;
 
     /// <param name="Custom">Inside a <c>[role=radio]</c> or <c>[role=checkbox]</c> element, which takes the click.</param>
-    /// <param name="Labelled">Its <c>label[for]</c> has text, so the label takes the click; otherwise the input does.</param>
+    /// <param name="Labelled">
+    /// It has a <c>label[for]</c>, which takes the click even when empty: since about 2026-12-10 LinkedIn draws the
+    /// circle with an empty label and hides the input, so a click on the input's spot misses.
+    /// </param>
     private sealed record GroupInput(string Id, string Label, bool Checked, bool Custom, bool Labelled);
 
     /// <summary>The step's fields with the values the page holds now. The resume field keeps what the parser read.</summary>
@@ -88,7 +92,7 @@ public static class PageFields
         switch (field.Kind)
         {
             case FieldKind.Text or FieldKind.LongText or FieldKind.Number:
-                await page.Locator($"[id='{field.Id}']").FillAsync(answer);
+                await page.Locator($"[id='{field.Id}']").FillAsync(ForTextBox(field, answer));
                 break;
             case FieldKind.Select:
                 await page.Locator($"[id='{field.Id}']").SelectOptionAsync(new SelectOptionValue { Label = answer });
@@ -96,7 +100,11 @@ public static class PageFields
             case FieldKind.Radio:
                 var radio = (await GroupAsync(page, field.Id)).FirstOrDefault(input => input.Label == answer)
                     ?? throw new ApplyFormException($"\"{field.Label}\" has no option \"{answer}\" on the page.");
-                await ClickLabelAsync(page, radio);
+                if (!radio.Checked)
+                {
+                    await ClickLabelAsync(page, radio);
+                }
+
                 break;
             case FieldKind.MultiSelect:
                 var wanted = field.Ticked(answer);
@@ -114,6 +122,18 @@ public static class PageFields
         }
     }
 
+    /// <summary>
+    /// LinkedIn's "How many years…" boxes are plain text boxes that only take a number, and say "Invalid input" to
+    /// "3 years". Answers saved for dropdowns keep their words, so the number is taken out only when typing.
+    /// </summary>
+    public static string ForTextBox(FormField field, string answer) =>
+        field.Label.StartsWith("How many years", StringComparison.OrdinalIgnoreCase) && YearsAnswer().Match(answer.Trim()) is { Success: true } years
+            ? years.Groups["number"].Value
+            : answer;
+
+    [GeneratedRegex(@"^(?<number>\d+(\.\d+)?)\s*\+?\s*(years?|yrs?)$", RegexOptions.IgnoreCase)]
+    private static partial Regex YearsAnswer();
+
     private static bool IsControl(FormField field) => field.Kind is FieldKind.Text or FieldKind.LongText or FieldKind.Number or FieldKind.Select;
 
     private static async Task<List<GroupInput>> GroupAsync(IPage page, string name)
@@ -129,8 +149,36 @@ public static class PageFields
             .ToList();
     }
 
-    private static Task ClickLabelAsync(IPage page, GroupInput input) =>
-        input.Custom ? page.Locator($"[role='radio']:has([id='{input.Id}']), [role='checkbox']:has([id='{input.Id}'])").First.ClickAsync()
-        : input.Labelled ? page.Locator($"label[for='{input.Id}']").First.ClickAsync()
-        : page.Locator($"[id='{input.Id}']").ClickAsync(new() { Force = true });
+    public static readonly TimeSpan ClickTimeout = TimeSpan.FromSeconds(5);
+
+    /// <summary>
+    /// Clicks where a user would. If the box didn't change, as when the clicked element is hidden or covered, the input
+    /// is clicked from script, which fires the same events; if it still didn't change, the field can't be filled.
+    /// </summary>
+    private static async Task ClickLabelAsync(IPage page, GroupInput input)
+    {
+        var timeout = new LocatorClickOptions { Timeout = (float)ClickTimeout.TotalMilliseconds };
+        var target = input.Custom ? page.Locator($"[role='radio']:has([id='{input.Id}']), [role='checkbox']:has([id='{input.Id}'])").First
+            : input.Labelled ? page.Locator($"label[for='{input.Id}']").First
+            : page.Locator($"[id='{input.Id}']");
+        try
+        {
+            await target.ClickAsync(input.Custom || input.Labelled ? timeout : new() { Timeout = timeout.Timeout, Force = true });
+        }
+        catch (Exception exception) when (exception is PlaywrightException or System.TimeoutException)
+        {
+            // Hidden, covered or off-screen; the check below clicks the input from script instead.
+        }
+
+        var control = page.Locator($"[id='{input.Id}']");
+        if (await control.IsCheckedAsync() == input.Checked)
+        {
+            await control.EvaluateAsync("el => el.click()");
+        }
+
+        if (await control.IsCheckedAsync() == input.Checked)
+        {
+            throw new ApplyFormException($"Clicking \"{input.Label}\" didn't {(input.Checked ? "untick" : "tick")} it.");
+        }
+    }
 }
