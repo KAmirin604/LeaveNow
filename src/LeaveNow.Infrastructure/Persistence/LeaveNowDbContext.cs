@@ -93,6 +93,8 @@ public class LeaveNowDbContext(DbContextOptions<LeaveNowDbContext> options) : Db
         {
             notice.HasIndex(n => n.DedupeKey).IsUnique();
             notice.HasIndex(n => n.SentAt);
+            notice.Property(n => n.CaptchaSite).HasConversion<string>();
+            notice.Ignore(n => n.Button);
         });
 
         modelBuilder.Entity<ApplicationAttempt>(attempt =>

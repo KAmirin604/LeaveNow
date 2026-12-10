@@ -145,8 +145,30 @@ public sealed class TelegramJobsTests : IDisposable
         var sent = Assert.Single(_telegram.Sent);
         Assert.Equal(ParseMode.None, sent.ParseMode);
         Assert.StartsWith("LinkedIn is paused. It showed its login page.", sent.Text);
+        Assert.Null(sent.ReplyMarkup);
         await using var fresh = _db.Create();
         Assert.Equal(_clock.Now, (await fresh.Notices.SingleAsync()).SentAt);
+    }
+
+    [Fact]
+    public async Task A_captcha_pause_notice_comes_with_a_solve_it_now_button()
+    {
+        await using (var db = _db.Create())
+        {
+            var jobStreet = await db.SiteStates.SingleAsync(s => s.Site == JobSource.JobStreet);
+            jobStreet.RecordProblem(SiteProblem.Captcha, "CAPTCHA", _clock.Now, new Core.Discovery.DiscoveryPolicy());
+            db.Notices.Add(Notice.SitePaused(jobStreet, _clock.Now));
+            await db.SaveChangesAsync();
+        }
+
+        await FlushAsync();
+
+        var sent = Assert.Single(_telegram.Sent);
+        Assert.StartsWith("JobStreet is paused. It showed a CAPTCHA", sent.Text);
+        Assert.Contains("never solves itself", sent.Text);
+        var button = Assert.IsType<InlineKeyboardMarkup>(sent.ReplyMarkup).InlineKeyboard.Single().Single();
+        Assert.Equal("Solve it now", button.Text);
+        Assert.Equal("cap:JobStreet", button.CallbackData);
     }
 
     [Fact]

@@ -178,12 +178,16 @@ public static partial class LinkedInApplyPages
             Id = name,
             Label = question,
             Kind = FieldKind.Radio,
-            Required = HtmlText.Line(wrapper).Contains(question + "*", StringComparison.Ordinal)
-                || HtmlText.Line(wrapper.ParentElement).Contains(question + "*", StringComparison.Ordinal),
+            Required = MarkedRequired(wrapper, question) || MarkedRequired(wrapper.ParentElement, question),
             Options = options.Select(option => option.Text).ToList(),
             Value = chosen.Input is null ? null : chosen.Text,
         };
     }
+
+    /// <summary>The question followed by "*", with or without a space between: "Notice Period*" and "Willing to work onsite opportunity *" both occur.</summary>
+    private static bool MarkedRequired(IElement? around, string question) =>
+        around is not null && string.Concat(HtmlText.Line(around).Where(c => !char.IsWhiteSpace(c)))
+            .Contains(string.Concat(question.Where(c => !char.IsWhiteSpace(c))) + "*", StringComparison.Ordinal);
 
     /// <summary>The nearest text before the group that isn't inside it, such as <c>&lt;p&gt;Notice Period*&lt;/p&gt;</c>.</summary>
     private static string? QuestionAbove(IElement fieldset)

@@ -15,6 +15,32 @@ public static class SitePages
         CaptchaElements.Any(selector => document.QuerySelector(selector) is not null)
         || CaptchaTitles.Any(title => document.Title?.Contains(title, StringComparison.OrdinalIgnoreCase) == true);
 
+    /// <summary>The CAPTCHA or login page the site's own pages would stop on, or null for any other page.</summary>
+    public static SiteProblem? BlockedBy(JobSource site, string html, Uri url)
+    {
+        var document = HtmlText.Parse(html);
+        try
+        {
+            switch (site)
+            {
+                case JobSource.LinkedIn:
+                    LinkedInPages.ThrowIfBlocked(document, url);
+                    break;
+                case JobSource.JobStreet:
+                    JobStreetPages.ThrowIfBlocked(document, url);
+                    break;
+                default:
+                    throw new ArgumentOutOfRangeException(nameof(site), site, "No pages for this site.");
+            }
+
+            return null;
+        }
+        catch (SiteProblemException blocked)
+        {
+            return blocked.Problem;
+        }
+    }
+
     public static SiteProblemException Captcha(string site, Uri url) =>
         new(SiteProblem.Captcha, $"{site} showed a CAPTCHA or security check at {url}.");
 

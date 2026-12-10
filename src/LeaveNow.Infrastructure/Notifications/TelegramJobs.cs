@@ -137,7 +137,7 @@ public sealed class TelegramJobs(LeaveNowDbContext db, INotifier notifier, IDela
         var notices = await db.Notices.Where(notice => notice.SentAt == null).OrderBy(notice => notice.Id).ToListAsync(cancellationToken);
         foreach (var notice in notices)
         {
-            if (!await TrySendAsync(() => notifier.SendNoticeAsync(notice.Text, cancellationToken), $"notice {notice.Id}", cancellationToken))
+            if (!await TrySendAsync(() => notifier.SendNoticeAsync(notice.Text, notice.Button, cancellationToken), $"notice {notice.Id}", cancellationToken))
             {
                 return;
             }
@@ -206,7 +206,7 @@ public sealed class TelegramJobs(LeaveNowDbContext db, INotifier notifier, IDela
             return true;
         }
 
-        if (!await TrySendAsync(() => notifier.SendNoticeAsync(ResendText(stale.Count), cancellationToken), "question reminder", cancellationToken))
+        if (!await TrySendAsync(() => notifier.SendNoticeAsync(ResendText(stale.Count), null, cancellationToken), "question reminder", cancellationToken))
         {
             return false;
         }

@@ -26,6 +26,19 @@ public sealed class FakeBrowserSession : IBrowserSession
         return Task.FromResult<string?>($"debug/{label}");
     }
 
+    /// <summary>What each call to <see cref="CurrentPageAsync"/> sees, in turn: a page, null for a closed window, or an exception.</summary>
+    public Queue<object?> CurrentPages { get; } = [];
+
+    public bool WindowShown { get; private set; }
+
+    public Task<LoadedPage?> CurrentPageAsync() => CurrentPages.Count == 0
+        ? Task.FromResult<LoadedPage?>(null)
+        : CurrentPages.Dequeue() switch
+        {
+            Exception exception => Task.FromException<LoadedPage?>(exception),
+            var page => Task.FromResult((LoadedPage?)page),
+        };
+
     public byte[]? Screenshot { get; set; }
 
     public Task<byte[]?> ScreenshotAsync(CancellationToken cancellationToken) => Task.FromResult(Screenshot);
@@ -36,7 +49,11 @@ public sealed class FakeBrowserSession : IBrowserSession
         return Task.CompletedTask;
     }
 
-    public Task ShowWindowAsync() => Task.CompletedTask;
+    public Task ShowWindowAsync()
+    {
+        WindowShown = true;
+        return Task.CompletedTask;
+    }
 
     public ValueTask DisposeAsync() => ValueTask.CompletedTask;
 }

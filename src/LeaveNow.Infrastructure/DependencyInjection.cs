@@ -81,6 +81,7 @@ public static class DependencyInjection
         services.AddScoped<TailoringJobs>();
         services.AddScoped<ApplyJobs>();
         services.AddScoped<BrowserJobs>();
+        services.AddScoped<CaptchaJobs>();
         services.AddSingleton<CaptureStore>();
         services.AddSingleton<FormWalk>();
         services.AddScoped<CaptureJobs>();

@@ -271,6 +271,20 @@ public class LinkedInApplyPagesTests
     }
 
     [Fact]
+    public void A_radio_question_is_required_with_a_space_before_its_star()
+    {
+        // Seen on 2026-12-10: "Willing to work onsite opportunity *". Read as optional, such radios were left blank.
+        var html = SiteFixtures.Read("linkedin-apply", Job1Questions).Replace("location?*<", "location? *<").Replace("onsite setting?*<", "onsite setting?  *<");
+
+        var radios = LinkedInApplyPages.Parse(html, JobPage).Step.Fields.Where(field => field.Kind == FieldKind.Radio).ToList();
+
+        Assert.Equal(
+            ["Are you comfortable commuting to this job's location?", "Are you comfortable working in an onsite setting?"],
+            radios.Select(field => field.Label));
+        Assert.All(radios, field => Assert.True(field.Required));
+    }
+
+    [Fact]
     public void Steps_have_different_signatures_so_an_unchanged_step_shows()
     {
         var signatures = new[] { Job1Contact, Job1Resume, Job1Questions, Job1Review }.Select(fixture => Read(fixture).Signature);
