@@ -98,4 +98,27 @@ public sealed class PageFieldsTests : IDisposable
     {
         Assert.Equal("No", await FillAndReadAsync(Radios("display: none;"), "No"));
     }
+
+    /// <summary>Seen on 2026-12-10: LinkedIn swaps a ticked option for a copy with a new id, and its label follows.</summary>
+    private const string RedrawsTickedOption = """
+        <script>
+          document.addEventListener('change', event => {
+            const old = event.target;
+            const fresh = old.cloneNode();
+            fresh.id = old.id + 'redrawn';
+            const label = document.querySelector('label[for="' + old.id + '"]');
+            old.replaceWith(fresh);
+            fresh.checked = true;
+            if (label) label.htmlFor = fresh.id;
+          });
+        </script>
+        """;
+
+    [Theory]
+    [InlineData("")]
+    [InlineData("display: none;")]
+    public async Task A_radio_redrawn_with_a_new_id_once_ticked_still_counts_as_ticked(string labelStyle)
+    {
+        Assert.Equal("Yes", await FillAndReadAsync(Radios(labelStyle) + RedrawsTickedOption, "Yes"));
+    }
 }

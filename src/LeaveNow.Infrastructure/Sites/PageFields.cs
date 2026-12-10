@@ -102,17 +102,19 @@ public static partial class PageFields
                     ?? throw new ApplyFormException($"\"{field.Label}\" has no option \"{answer}\" on the page.");
                 if (!radio.Checked)
                 {
-                    await ClickLabelAsync(page, radio);
+                    await ClickLabelAsync(page, field.Id, radio);
                 }
 
                 break;
             case FieldKind.MultiSelect:
                 var wanted = field.Ticked(answer);
-                foreach (var box in await GroupAsync(page, field.Id))
+                foreach (var label in (await GroupAsync(page, field.Id)).Select(box => box.Label).ToList())
                 {
-                    if (box.Checked != wanted.Contains(box.Label))
+                    // Read again each time: a click can redraw the other boxes with new ids.
+                    var box = await OptionAsync(page, field.Id, label);
+                    if (box.Checked != wanted.Contains(label))
                     {
-                        await ClickLabelAsync(page, box);
+                        await ClickLabelAsync(page, field.Id, box);
                     }
                 }
 
@@ -151,11 +153,16 @@ public static partial class PageFields
 
     public static readonly TimeSpan ClickTimeout = TimeSpan.FromSeconds(5);
 
+    /// <summary>How often, and how many times, a click's result is looked for before it counts as not taken.</summary>
+    private static readonly TimeSpan SettleCheckEvery = TimeSpan.FromMilliseconds(200);
+    private const int SettleChecks = 5;
+
     /// <summary>
     /// Clicks where a user would. If the box didn't change, as when the clicked element is hidden or covered, the input
     /// is clicked from script, which fires the same events; if it still didn't change, the field can't be filled.
+    /// The result is read by the group's name and the option's text, because LinkedIn redraws a ticked option with a new id.
     /// </summary>
-    private static async Task ClickLabelAsync(IPage page, GroupInput input)
+    private static async Task ClickLabelAsync(IPage page, string group, GroupInput input)
     {
         var timeout = new LocatorClickOptions { Timeout = (float)ClickTimeout.TotalMilliseconds };
         var target = input.Custom ? page.Locator($"[role='radio']:has([id='{input.Id}']), [role='checkbox']:has([id='{input.Id}'])").First
@@ -170,15 +177,35 @@ public static partial class PageFields
             // Hidden, covered or off-screen; the check below clicks the input from script instead.
         }
 
-        var control = page.Locator($"[id='{input.Id}']");
-        if (await control.IsCheckedAsync() == input.Checked)
+        if (await ChangedAsync(page, group, input))
         {
-            await control.EvaluateAsync("el => el.click()");
+            return;
         }
 
-        if (await control.IsCheckedAsync() == input.Checked)
+        var fresh = await OptionAsync(page, group, input.Label);
+        await page.Locator($"[id='{fresh.Id}']").EvaluateAsync("el => el.click()");
+        if (!await ChangedAsync(page, group, input))
         {
             throw new ApplyFormException($"Clicking \"{input.Label}\" didn't {(input.Checked ? "untick" : "tick")} it.");
         }
     }
+
+    private static async Task<bool> ChangedAsync(IPage page, string group, GroupInput before)
+    {
+        for (var check = 0; check < SettleChecks; check++)
+        {
+            if ((await GroupAsync(page, group)).FirstOrDefault(input => input.Label == before.Label) is { } now && now.Checked != before.Checked)
+            {
+                return true;
+            }
+
+            await Task.Delay(SettleCheckEvery);
+        }
+
+        return false;
+    }
+
+    private static async Task<GroupInput> OptionAsync(IPage page, string group, string label) =>
+        (await GroupAsync(page, group)).FirstOrDefault(input => input.Label == label)
+        ?? throw new ApplyFormException($"The option \"{label}\" is no longer on the page.");
 }
