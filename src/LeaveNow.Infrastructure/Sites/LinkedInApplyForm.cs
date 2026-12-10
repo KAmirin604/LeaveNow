@@ -39,7 +39,7 @@ public sealed class LinkedInApplyForm(IBrowserSession browser, IPage page) : IAp
         try
         {
             var form = page.Locator(LinkedInApplyPages.Form).First;
-            var safetyTips = page.Locator(LinkedInApplyPages.SafetyTipsContinue).First;
+            var safetyTips = page.GetByRole(AriaRole.Button, new() { Name = LinkedInApplyPages.SafetyTipsContinueText }).First;
             await form.Or(safetyTips).First.WaitForAsync(new() { Timeout = DialogWaitMs });
             if (await safetyTips.IsVisibleAsync())
             {
@@ -72,10 +72,11 @@ public sealed class LinkedInApplyForm(IBrowserSession browser, IPage page) : IAp
     /// <summary>LinkedIn has no file input, so the file goes through the chooser its upload button opens (decision 5).</summary>
     public async Task UploadResumeAsync(ResumeFile resume, CancellationToken cancellationToken)
     {
-        var chooser = await page.RunAndWaitForFileChooserAsync(() => page.Locator(LinkedInApplyPages.UploadButton).First.ClickAsync());
+        var chooser = await page.RunAndWaitForFileChooserAsync(() => FormButtonNamed(LinkedInApplyPages.UploadButtonText).ClickAsync());
         await chooser.SetFilesAsync(new FilePayload { Name = resume.UploadName, MimeType = "application/pdf", Buffer = await File.ReadAllBytesAsync(resume.Path, cancellationToken) });
-        await page.Locator($"{LinkedInApplyPages.ResumeGroup} [role='radio'][aria-checked='true'][aria-label='{resume.UploadName}']").First
-            .WaitForAsync(new() { Timeout = UploadWaitMs });
+        var group = LinkedInApplyPages.ResumeGroup;
+        await page.Locator($"{group} input[type='radio'][aria-label='{resume.UploadName}']:checked, {group} [role='radio'][aria-label='{resume.UploadName}'] input:checked").First
+            .WaitForAsync(new() { State = WaitForSelectorState.Attached, Timeout = UploadWaitMs });
     }
 
     public Task WriteCoverLetterAsync(string text, CancellationToken cancellationToken) =>
@@ -89,10 +90,17 @@ public sealed class LinkedInApplyForm(IBrowserSession browser, IPage page) : IAp
             return;
         }
 
-        var viewName = LinkedInApplyPages.ButtonViewNames.TryGetValue(button, out var name)
+        if (button == FormButton.FollowCompany)
+        {
+            await page.Locator(LinkedInApplyPages.Form).Locator(LinkedInApplyPages.FollowCompany).Filter(new() { Has = page.Locator("input[type='checkbox']") }).First.ClickAsync();
+            await page.WaitForTimeoutAsync(StepWaitMs);
+            return;
+        }
+
+        var text = LinkedInApplyPages.ButtonTexts.TryGetValue(button, out var name)
             ? name
             : throw new ApplyFormException($"LinkedIn has no {button} button.");
-        await page.Locator($"[data-view-name='{viewName}']").First.ClickAsync();
+        await FormButtonNamed(text).ClickAsync();
         if (button == FormButton.Submit)
         {
             await TryWaitForDialogToCloseAsync();
@@ -104,6 +112,9 @@ public sealed class LinkedInApplyForm(IBrowserSession browser, IPage page) : IAp
     }
 
     public Task<byte[]?> ScreenshotAsync(CancellationToken cancellationToken) => browser.ScreenshotAsync(cancellationToken);
+
+    private ILocator FormButtonNamed(string text) =>
+        page.Locator(LinkedInApplyPages.Form).GetByRole(AriaRole.Button, new() { Name = text, Exact = true }).First;
 
     /// <summary>
     /// Closing may ask whether to save or discard the application; that prompt hasn't been captured yet, so Discard is
