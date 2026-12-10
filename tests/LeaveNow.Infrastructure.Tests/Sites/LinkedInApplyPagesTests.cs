@@ -1,3 +1,4 @@
+using System.Text.RegularExpressions;
 using LeaveNow.Core.Applying;
 using LeaveNow.Core.Sites;
 using LeaveNow.Infrastructure.Sites;
@@ -21,10 +22,35 @@ public class LinkedInApplyPagesTests
     public const string Job2Questions = "linkedin-apply-form-20261204-094823";
     public const string Job2Review = "linkedin-apply-form-20261204-094828";
 
+    // Captured on 2026-12-10, after LinkedIn removed every data-view-name.
+    public const string Job3Contact = "linkedin-apply-form-20261210-022540";
+    public const string Job3Resume = "linkedin-apply-form-20261210-022601";
+    public const string Job3Questions = "linkedin-apply-form-20261210-022628";
+    public const string Job3Review = "linkedin-apply-form-20261210-022644";
+
+    public static readonly TheoryData<string> CapturedUntil20261208 =
+    [
+        Job1Contact, Job1Resume, Job1ResumeAgain, Job1Questions, Job1Review, Job1Submitted,
+        Job2Contact, Job2Resume, Job2WorkExperience, Job2Education, Job2Questions, Job2Review,
+    ];
+
     public static ApplyPage Read(string fixture) => LinkedInApplyPages.Parse(SiteFixtures.Read("linkedin-apply", fixture), JobPage);
 
     public static string OnePageForm() =>
-        SiteFixtures.Read("linkedin-apply", Job1Resume).Replace("data-view-name=\"continue-unify", "data-view-name=\"submit-unify", StringComparison.Ordinal);
+        SiteFixtures.Read("linkedin-apply", Job1Resume).Replace(">Next</span>", ">Submit application</span>", StringComparison.Ordinal);
+
+    private static string WithoutViewNames(string html) => Regex.Replace(html, "\\sdata-view-name=\"[^\"]*\"", "");
+
+    private static object Facts(ApplyPage page) => new
+    {
+        page.Kind,
+        page.Signature,
+        Buttons = string.Join(",", page.Buttons.Order()),
+        Corrections = string.Join(",", page.Corrections),
+        page.Review,
+        page.Problem,
+        Fields = string.Join("\n", page.Step.Fields.Select(f => $"{f.Id}|{f.Label}|{f.Kind}|{f.Required}|{f.Value}|{string.Join(";", f.Options)}")),
+    };
 
     [Fact]
     public void A_one_page_form_with_the_resume_and_submit_reads_as_review_and_keeps_its_resume_field()
@@ -51,6 +77,10 @@ public class LinkedInApplyPagesTests
     [InlineData(Job2Education, ApplyStepKind.Questions)]
     [InlineData(Job2Questions, ApplyStepKind.Questions)]
     [InlineData(Job2Review, ApplyStepKind.Review)]
+    [InlineData(Job3Contact, ApplyStepKind.Questions)]
+    [InlineData(Job3Resume, ApplyStepKind.Questions)]
+    [InlineData(Job3Questions, ApplyStepKind.Questions)]
+    [InlineData(Job3Review, ApplyStepKind.Review)]
     public void Each_captured_step_reads_as_its_kind(string fixture, ApplyStepKind kind)
     {
         var page = Read(fixture);
@@ -138,7 +168,7 @@ public class LinkedInApplyPagesTests
     public void A_review_resume_card_without_a_preview_link_still_names_the_file()
     {
         // As seen on 2026-12-05: the card shows the file name with no preview link after it.
-        var html = SiteFixtures.Read("linkedin-apply", Job1Review).Replace("data-view-name=\"preview-document\"", "", StringComparison.Ordinal);
+        var html = Regex.Replace(SiteFixtures.Read("linkedin-apply", Job1Review), "<a [^>]*/ambry/[^>]*>.*?</a>", "");
 
         var page = LinkedInApplyPages.Parse(html, JobPage);
 
@@ -168,6 +198,76 @@ public class LinkedInApplyPagesTests
         var html = "<main><button type=\"button\" aria-label=\"Easy Apply to this job\">Easy Apply</button><p>Application submitted</p></main>";
 
         Assert.NotEqual(ApplyStepKind.Success, LinkedInApplyPages.Parse(html, JobPage).Kind);
+    }
+
+    [Fact]
+    public void The_2026_12_10_contact_step_gives_the_two_selects_and_the_mobile_number_and_next()
+    {
+        var page = Read(Job3Contact);
+
+        Assert.Equal(
+            [("Email address", FieldKind.Select, true), ("Phone country code", FieldKind.Select, true), ("Mobile phone number", FieldKind.Text, true)],
+            page.Step.Fields.Select(field => (field.Label, field.Kind, field.Required)));
+        Assert.Contains("Malaysia (+60)", page.Step.Fields[1].Options);
+        Assert.Equal([FormButton.Next], page.Buttons);
+        Assert.StartsWith("1/4 pages|", page.Signature);
+    }
+
+    [Fact]
+    public void The_2026_12_10_resume_step_is_one_upload_field_holding_the_ticked_file()
+    {
+        var page = Read(Job3Resume);
+
+        var field = Assert.Single(page.Step.Fields);
+        Assert.Equal((LinkedInApplyPages.ResumeFieldId, FieldKind.File, true, "[removed]_[removed]_Resume.pdf"), (field.Id, field.Kind, field.Required, field.Value));
+        Assert.Equal([FormButton.Next], page.Buttons);
+    }
+
+    [Fact]
+    public void The_2026_12_10_questions_step_gives_six_required_text_questions_and_review()
+    {
+        var page = Read(Job3Questions);
+
+        Assert.Equal(6, page.Step.Fields.Count);
+        Assert.All(page.Step.Fields, field => Assert.Equal((FieldKind.Text, true), (field.Kind, field.Required)));
+        Assert.Equal("How many years of work experience do you have with Microsoft SQL Server?", page.Step.Fields[0].Label);
+        Assert.Equal("2", page.Step.Fields[0].Value);
+        Assert.Equal([FormButton.Review], page.Buttons);
+    }
+
+    [Fact]
+    public void The_2026_12_10_review_step_has_submit_and_the_attached_resume_and_nothing_to_untick()
+    {
+        var page = Read(Job3Review);
+
+        Assert.Equal([FormButton.Submit], page.Buttons);
+        Assert.Empty(page.Corrections);
+        Assert.Equal(new ReviewFacts("[removed]_[removed]_Resume.pdf"), page.Review);
+        Assert.Empty(page.Step.Fields);
+    }
+
+    [Theory]
+    [MemberData(nameof(CapturedUntil20261208))]
+    public void Older_steps_read_the_same_without_their_view_names(string fixture)
+    {
+        var html = SiteFixtures.Read("linkedin-apply", fixture);
+        var stripped = WithoutViewNames(html);
+        Assert.DoesNotContain("data-view-name=", stripped);
+
+        Assert.Equal(Facts(LinkedInApplyPages.Parse(html, JobPage)), Facts(LinkedInApplyPages.Parse(stripped, JobPage)));
+    }
+
+    [Theory]
+    [InlineData(Job1Questions)]
+    [InlineData(Job2Questions)]
+    [InlineData(Job1Review)]
+    public void Radios_and_the_follow_checkbox_read_the_same_without_their_roles(string fixture)
+    {
+        // Resume radios lost role="radio" and aria-checked on 2026-12-08; question radios may have too.
+        var html = SiteFixtures.Read("linkedin-apply", fixture);
+        var bare = Regex.Replace(WithoutViewNames(html), "\\s(role=\"(radio|checkbox)\"|aria-checked=\"[^\"]*\")", "");
+
+        Assert.Equal(Facts(LinkedInApplyPages.Parse(html, JobPage)), Facts(LinkedInApplyPages.Parse(bare, JobPage)));
     }
 
     [Fact]

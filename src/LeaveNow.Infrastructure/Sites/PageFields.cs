@@ -23,18 +23,37 @@ public static class PageFields
         })
         """;
 
+    /// <summary>
+    /// An option's text is its label's, else its <c>[role=radio]</c>'s, else that of the largest element around it
+    /// holding no other option: LinkedIn's labels are empty, and it dropped those roles on 2026-12-08.
+    /// </summary>
     private const string ReadGroup = """
-        name => [...document.querySelectorAll('input')].filter(input => input.name === name).map(input => ({
-          id: input.id,
-          label: ((document.querySelector('label[for="' + CSS.escape(input.id) + '"]')?.textContent ?? '').trim()
-            || (input.closest('[role="radio"], [role="checkbox"]')?.textContent ?? '')).replace(/\s+/g, ' ').trim(),
-          checked: input.checked,
-          custom: !!input.closest('[role="radio"], [role="checkbox"]'),
-        }))
+        name => {
+          const group = [...document.querySelectorAll('input')].filter(input => input.name === name);
+          const text = el => (el?.textContent ?? '').replace(/\s+/g, ' ').trim();
+          const own = input => {
+            let el = input;
+            while (el.parentElement && el.parentElement.tagName !== 'FIELDSET'
+              && group.filter(other => el.parentElement.contains(other)).length === 1) el = el.parentElement;
+            return el;
+          };
+          return group.map(input => {
+            const label = text(document.querySelector('label[for="' + CSS.escape(input.id) + '"]'));
+            const role = input.closest('[role="radio"], [role="checkbox"]');
+            return {
+              id: input.id,
+              label: label || text(role) || text(own(input)) || (input.getAttribute('aria-label') ?? '').trim(),
+              checked: input.checked,
+              custom: !!role,
+              labelled: label.length > 0,
+            };
+          });
+        }
         """;
 
-    /// <param name="Custom">Inside a <c>[role=radio]</c> or <c>[role=checkbox]</c> element, which takes the click: LinkedIn's labels are empty.</param>
-    private sealed record GroupInput(string Id, string Label, bool Checked, bool Custom);
+    /// <param name="Custom">Inside a <c>[role=radio]</c> or <c>[role=checkbox]</c> element, which takes the click.</param>
+    /// <param name="Labelled">Its <c>label[for]</c> has text, so the label takes the click; otherwise the input does.</param>
+    private sealed record GroupInput(string Id, string Label, bool Checked, bool Custom, bool Labelled);
 
     /// <summary>The step's fields with the values the page holds now. The resume field keeps what the parser read.</summary>
     public static async Task<FormStep> WithLiveValuesAsync(IPage page, FormStep step)
@@ -101,12 +120,17 @@ public static class PageFields
     {
         var inputs = await page.EvaluateAsync<JsonElement>(ReadGroup, name);
         return inputs.EnumerateArray()
-            .Select(input => new GroupInput(input.GetProperty("id").GetString()!, input.GetProperty("label").GetString()!, input.GetProperty("checked").GetBoolean(), input.GetProperty("custom").GetBoolean()))
+            .Select(input => new GroupInput(
+                input.GetProperty("id").GetString()!,
+                input.GetProperty("label").GetString()!,
+                input.GetProperty("checked").GetBoolean(),
+                input.GetProperty("custom").GetBoolean(),
+                input.GetProperty("labelled").GetBoolean()))
             .ToList();
     }
 
     private static Task ClickLabelAsync(IPage page, GroupInput input) =>
-        page.Locator(input.Custom
-            ? $"[role='radio']:has([id='{input.Id}']), [role='checkbox']:has([id='{input.Id}'])"
-            : $"label[for='{input.Id}']").First.ClickAsync();
+        input.Custom ? page.Locator($"[role='radio']:has([id='{input.Id}']), [role='checkbox']:has([id='{input.Id}'])").First.ClickAsync()
+        : input.Labelled ? page.Locator($"label[for='{input.Id}']").First.ClickAsync()
+        : page.Locator($"[id='{input.Id}']").ClickAsync(new() { Force = true });
 }
