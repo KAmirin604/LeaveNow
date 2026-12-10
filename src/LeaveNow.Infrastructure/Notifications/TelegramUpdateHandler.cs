@@ -39,6 +39,7 @@ public sealed class TelegramUpdateHandler(
         /pending  re-send jobs LeaveNow can apply to itself, waiting for GO
         /manual  re-send jobs you apply to yourself, with their resumes
         /questions  re-send form questions waiting for your answer
+        /coverletter 123  send job 123's cover letter
         /scan  scan now
         /pause  stop automatic scans
         /resume  start automatic scans again
@@ -73,7 +74,10 @@ public sealed class TelegramUpdateHandler(
         }
         else if (CommandOf(update.Message) is { } command)
         {
-            await ReplyAsync(chatId, await RunAsync(command, cancellationToken), cancellationToken);
+            if (await RunAsync(command, ArgumentOf(update.Message), cancellationToken) is { } reply)
+            {
+                await ReplyAsync(chatId, reply, cancellationToken);
+            }
         }
         else if (update.Message is { ReplyToMessage: { } repliedTo, Text: { } text })
         {
@@ -164,6 +168,10 @@ public sealed class TelegramUpdateHandler(
         var word = text.Split(' ', 2)[0];
         return word.Split('@', 2)[0].ToLowerInvariant();
     }
+
+    /// <summary>"/coverletter 123" gives "123".</summary>
+    private static string ArgumentOf(Message? message) =>
+        message?.Text?.Trim().Split(' ', 2, StringSplitOptions.TrimEntries) is [_, var argument] ? argument : "";
 
     private static string SetupText(long chatId) => $"""
         This chat's ID is {chatId}. Set it on the PC that runs LeaveNow:
@@ -274,18 +282,49 @@ public sealed class TelegramUpdateHandler(
         }
     }
 
-    private Task<string> RunAsync(string command, CancellationToken cancellationToken) => command switch
+    /// <returns>The reply, or null when the command already sent what was asked for.</returns>
+    private async Task<string?> RunAsync(string command, string argument, CancellationToken cancellationToken) => command switch
     {
-        "/start" => Task.FromResult($"LeaveNow is connected. Good jobs arrive here as they're scored.\n\n{Commands}"),
-        "/status" => StatusAsync(cancellationToken),
-        "/pending" => PendingAsync(cancellationToken),
-        "/questions" => ResendQuestionsAsync(cancellationToken),
-        "/manual" => ManualAsync(cancellationToken),
-        "/scan" => ScanAsync(),
-        "/pause" => SetPausedAsync(true, cancellationToken),
-        "/resume" => SetPausedAsync(false, cancellationToken),
-        _ => Task.FromResult($"Commands:\n{Commands}"),
+        "/start" => $"LeaveNow is connected. Good jobs arrive here as they're scored.\n\n{Commands}",
+        "/status" => await StatusAsync(cancellationToken),
+        "/pending" => await PendingAsync(cancellationToken),
+        "/questions" => await ResendQuestionsAsync(cancellationToken),
+        "/manual" => await ManualAsync(cancellationToken),
+        "/coverletter" => await CoverLetterAsync(argument, cancellationToken),
+        "/scan" => await ScanAsync(),
+        "/pause" => await SetPausedAsync(true, cancellationToken),
+        "/resume" => await SetPausedAsync(false, cancellationToken),
+        _ => $"Commands:\n{Commands}",
     };
+
+    /// <summary>Every tailored resume comes with a cover letter; only company-site jobs get it sent unasked.</summary>
+    private async Task<string?> CoverLetterAsync(string argument, CancellationToken cancellationToken)
+    {
+        if (!int.TryParse(argument.TrimStart('#'), NumberStyles.None, CultureInfo.InvariantCulture, out var jobId))
+        {
+            return "Which job? Send /coverletter with its number, like /coverletter 123.";
+        }
+
+        if (await db.Jobs.AsNoTracking().SingleOrDefaultAsync(j => j.Id == jobId, cancellationToken) is not { } job)
+        {
+            return $"There's no job {jobId}.";
+        }
+
+        var resume = await db.TailoredResumes.AsNoTracking().SingleOrDefaultAsync(r => r.JobPostingId == jobId, cancellationToken);
+        if (resume is null)
+        {
+            return $"Job {jobId} has no tailored resume yet, and its cover letter is written with it. Tap GO or Get resume on the job first.";
+        }
+
+        if (resume.CoverLetterPdfPath is not { } path || !File.Exists(path))
+        {
+            return $"Job {jobId}'s resume was tailored without a cover letter. Tap Retry on it to tailor both again.";
+        }
+
+        var message = await TailoredResumeMessages.LoadAsync(db, job, resume, cancellationToken);
+        await notifier.SendCoverLetterAsync(message, await File.ReadAllBytesAsync(path, cancellationToken), cancellationToken);
+        return null;
+    }
 
     private async Task<string> StatusAsync(CancellationToken cancellationToken)
     {
