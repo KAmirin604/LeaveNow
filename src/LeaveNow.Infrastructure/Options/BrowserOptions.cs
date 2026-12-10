@@ -15,6 +15,8 @@ public class BrowserOptions
     public bool OffScreen { get; set; } = true;
     /// <summary>How long the login window stays open if the user never closes it.</summary>
     public TimeSpan LoginWindowTimeout { get; set; } = TimeSpan.FromMinutes(15);
+    /// <summary>How long a CAPTCHA page stays open for the user to solve. The browser queue waits meanwhile, so keep it short.</summary>
+    public TimeSpan CaptchaWindowTimeout { get; set; } = TimeSpan.FromMinutes(10);
     /// <summary>How long a job page opened for walking its apply form stays open if the user never closes it.</summary>
     public TimeSpan FormWalkTimeout { get; set; } = TimeSpan.FromMinutes(60);
     /// <summary>How long a page gets to fill in after its DOM loads, before it is read.</summary>

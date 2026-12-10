@@ -111,8 +111,12 @@ public sealed class TelegramNotifier(IOptions<TelegramOptions> options, ITelegra
             cancellationToken: cancellationToken);
     }
 
-    public Task SendNoticeAsync(string text, CancellationToken cancellationToken) =>
-        Bot.SendMessage(options.Value.ChatId, text, cancellationToken: cancellationToken);
+    public Task SendNoticeAsync(string text, SolveCaptchaCallback? button, CancellationToken cancellationToken) =>
+        Bot.SendMessage(
+            options.Value.ChatId,
+            text,
+            replyMarkup: button is null ? null : new InlineKeyboardMarkup(InlineKeyboardButton.WithCallbackData(SolveCaptchaCallback.Label, button.ToString())),
+            cancellationToken: cancellationToken);
 
     /// <summary>One row per option, then Drop on its own row.</summary>
     public static InlineKeyboardMarkup QuestionButtons(QuestionMessage message) => new(

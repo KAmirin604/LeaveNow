@@ -395,6 +395,42 @@ public sealed class TelegramUpdateHandlerTests : IDisposable
         return jobId;
     }
 
+    private async Task PauseOnCaptchaAsync(JobSource site)
+    {
+        await using var db = _db.Create();
+        var state = await db.SiteStates.SingleAsync(s => s.Site == site);
+        state.RecordProblem(SiteProblem.Captcha, "CAPTCHA", _clock.Now, new Core.Discovery.DiscoveryPolicy());
+        await db.SaveChangesAsync();
+    }
+
+    [Fact]
+    public async Task Solve_it_now_opens_the_captcha_window_and_takes_the_button_away()
+    {
+        await PauseOnCaptchaAsync(JobSource.LinkedIn);
+
+        await HandleAsync(Tap("cap:LinkedIn"));
+
+        var job = Assert.Single(_jobs.Created);
+        Assert.Equal(typeof(LeaveNow.Infrastructure.Browser.CaptchaJobs), job.Type);
+        Assert.Equal(nameof(LeaveNow.Infrastructure.Browser.CaptchaJobs.SolveAsync), job.Method.Name);
+        Assert.Equal(JobSource.LinkedIn, job.Args[0]);
+        var answer = Assert.Single(_telegram.Answers);
+        Assert.StartsWith("Opening LinkedIn in the LeaveNow window", answer.Text);
+        Assert.True(answer.ShowAlert);
+        Assert.Null(Assert.Single(_telegram.MarkupEdits).ReplyMarkup);
+    }
+
+    [Theory]
+    [InlineData("cap:LinkedIn")]
+    [InlineData("cap:JobStreet")]
+    public async Task Solve_it_now_on_a_site_not_paused_on_a_captcha_opens_nothing(string data)
+    {
+        await HandleAsync(Tap(data));
+
+        Assert.Empty(_jobs.Created);
+        Assert.EndsWith("isn't paused on a CAPTCHA any more.", Assert.Single(_telegram.Answers).Text);
+    }
+
     [Fact]
     public async Task Coverletter_sends_the_jobs_cover_letter_pdf_and_nothing_else()
     {

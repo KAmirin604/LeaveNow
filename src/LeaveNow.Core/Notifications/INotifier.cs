@@ -27,6 +27,6 @@ public interface INotifier
     /// <summary>Sends Apply yourself: the link and the tailored PDF with its I applied button.</summary>
     Task SendApplyYourselfAsync(ApplyResultMessage message, byte[] pdf, CancellationToken cancellationToken);
 
-    /// <summary>Sends plain text, such as a paused site or failing Claude calls.</summary>
-    Task SendNoticeAsync(string text, CancellationToken cancellationToken);
+    /// <summary>Sends plain text, such as a paused site or failing Claude calls, with a Solve it now button when there is one.</summary>
+    Task SendNoticeAsync(string text, SolveCaptchaCallback? button, CancellationToken cancellationToken);
 }

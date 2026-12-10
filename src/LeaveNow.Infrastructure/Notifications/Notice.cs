@@ -1,3 +1,4 @@
+using LeaveNow.Core.Jobs;
 using LeaveNow.Core.Notifications;
 using LeaveNow.Core.Sites;
 
@@ -11,9 +12,40 @@ public class Notice
     public DateTimeOffset? SentAt { get; set; }
     public string? DedupeKey { get; set; }
 
+    /// <summary>The site whose CAPTCHA the notice's Solve it now button opens, or null for a notice without a button.</summary>
+    public JobSource? CaptchaSite { get; set; }
+
+    public SolveCaptchaCallback? Button => CaptchaSite is { } site ? new SolveCaptchaCallback(site) : null;
+
     public static Notice SitePaused(SiteState site, DateTimeOffset now) => new()
     {
         Text = $"{JobSites.All[site.Site].DisplayName} is paused. {Explain(site.PauseReason)}",
+        CreatedAt = now,
+        CaptchaSite = site.PauseReason == SitePauseReason.Captcha ? site.Site : null,
+    };
+
+    public static Notice CaptchaGone(JobSource site, DateTimeOffset now) => new()
+    {
+        Text = $"The CAPTCHA is gone, so {JobSites.All[site].DisplayName} is running again.",
+        CreatedAt = now,
+    };
+
+    public static Notice CaptchaStillThere(JobSource site, DateTimeOffset now) => new()
+    {
+        Text = $"{JobSites.All[site].DisplayName} still shows a CAPTCHA, so it stays paused and starts again on its own when the pause ends. Tap {SolveCaptchaCallback.Label} to try again.",
+        CreatedAt = now,
+        CaptchaSite = site,
+    };
+
+    public static Notice CaptchaLoggedOut(JobSource site, DateTimeOffset now) => new()
+    {
+        Text = $"{JobSites.All[site].DisplayName} showed its login page instead, so it stays paused. Log in with Open login window in Settings, then click Resume.",
+        CreatedAt = now,
+    };
+
+    public static Notice CaptchaNotWaiting(JobSource site, DateTimeOffset now) => new()
+    {
+        Text = $"{JobSites.All[site].DisplayName} isn't paused on a CAPTCHA any more, so there's nothing to solve.",
         CreatedAt = now,
     };
 
@@ -39,7 +71,7 @@ public class Notice
     private static string Explain(SitePauseReason? reason) => reason switch
     {
         SitePauseReason.LoggedOut => "It showed its login page. Log in with Open login window in Settings, then click Resume.",
-        SitePauseReason.Captcha => "It showed a CAPTCHA or unusual-activity check, which LeaveNow never bypasses. Scanning it starts again on its own when the pause ends.",
+        SitePauseReason.Captcha => $"It showed a CAPTCHA or unusual-activity check, which LeaveNow never solves itself. At your PC? Tap {SolveCaptchaCallback.Label}, solve it in the LeaveNow window, and it starts again as soon as the CAPTCHA is gone. Otherwise it starts again on its own when the pause ends.",
         SitePauseReason.RepeatedFailures => "Its pages kept failing, so its layout may have changed. Check the captures in data/debug, then click Resume in Settings.",
         _ => "",
     };

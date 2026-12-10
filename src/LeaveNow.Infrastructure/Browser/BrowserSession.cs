@@ -82,6 +82,23 @@ public sealed partial class BrowserSession(
         }
     }
 
+    public async Task<LoadedPage?> CurrentPageAsync()
+    {
+        if (_contextClosed || _page is not { IsClosed: false } page)
+        {
+            return null;
+        }
+
+        try
+        {
+            return new LoadedPage(await page.ContentAsync(), new Uri(page.Url));
+        }
+        catch (PlaywrightException) when (_contextClosed || page.IsClosed)
+        {
+            return null;
+        }
+    }
+
     public async Task<byte[]?> ScreenshotAsync(CancellationToken cancellationToken)
     {
         if (_page is not { IsClosed: false } page)

@@ -7,6 +7,7 @@ using LeaveNow.Core.Notifications;
 using LeaveNow.Core.Settings;
 using LeaveNow.Core.Sites;
 using LeaveNow.Infrastructure.Applying;
+using LeaveNow.Infrastructure.Browser;
 using LeaveNow.Infrastructure.Discovery;
 using LeaveNow.Infrastructure.Options;
 using LeaveNow.Infrastructure.Persistence;
@@ -192,6 +193,12 @@ public sealed class TelegramUpdateHandler(
             return;
         }
 
+        if (SolveCaptchaCallback.Parse(tap.Data) is { } solve)
+        {
+            await HandleSolveCaptchaTapAsync(tap, solve.Site, cancellationToken);
+            return;
+        }
+
         var data = CallbackData.Parse(tap.Data);
         var job = data is null ? null : await db.Jobs.SingleOrDefaultAsync(j => j.Id == data.JobId, cancellationToken);
         if (data is null || job is null)
@@ -254,6 +261,30 @@ public sealed class TelegramUpdateHandler(
                 linkPreviewOptions: TelegramNotifier.NoPreview,
                 replyMarkup: job.Status == JobStatus.Notified ? TelegramNotifier.Buttons(alert) : null,
                 cancellationToken: cancellationToken));
+        }
+    }
+
+    /// <summary>The button goes either way: a later notice brings a fresh one if the CAPTCHA is still there.</summary>
+    private async Task HandleSolveCaptchaTapAsync(CallbackQuery tap, JobSource site, CancellationToken cancellationToken)
+    {
+        var state = await db.SiteStates.AsNoTracking().SingleAsync(s => s.Site == site, cancellationToken);
+        var name = JobSites.All[site].DisplayName;
+        var waiting = CaptchaJobs.IsWaiting(state, clock.GetUtcNow());
+        if (waiting)
+        {
+            CaptchaJobs.Enqueue(backgroundJobs, site);
+        }
+
+        await bot.AnswerCallbackQuery(
+            tap.Id,
+            waiting
+                ? $"Opening {name} in the LeaveNow window on your PC. Solve the CAPTCHA there; LeaveNow notices when it's gone."
+                : $"{name} isn't paused on a CAPTCHA any more.",
+            showAlert: true,
+            cancellationToken: cancellationToken);
+        if (tap.Message is { } message)
+        {
+            await IgnoreUnchangedAsync(bot.EditMessageReplyMarkup(message.Chat.Id, message.Id, replyMarkup: null, cancellationToken: cancellationToken));
         }
     }
 
