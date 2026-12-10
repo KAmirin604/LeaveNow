@@ -396,6 +396,62 @@ public sealed class TelegramUpdateHandlerTests : IDisposable
     }
 
     [Fact]
+    public async Task Coverletter_sends_the_jobs_cover_letter_pdf_and_nothing_else()
+    {
+        var jobId = await AddTailoredJobAsync(failed: false);
+        var path = Path.Combine(Path.GetTempPath(), $"leavenow-cover-letter-{Guid.NewGuid():N}.pdf");
+        await System.IO.File.WriteAllBytesAsync(path, [1, 2, 3]);
+        try
+        {
+            await using (var db = _db.Create())
+            {
+                (await db.TailoredResumes.SingleAsync(r => r.JobPostingId == jobId)).CoverLetterPdfPath = path;
+                await db.SaveChangesAsync();
+            }
+
+            await HandleAsync(Command($"/coverletter {jobId}"));
+        }
+        finally
+        {
+            System.IO.File.Delete(path);
+        }
+
+        var document = Assert.Single(_telegram.Documents);
+        Assert.Equal((OwnChat, "Cover letter for Backend Developer at Acme"), (document.ChatId!.Identifier, document.Caption));
+        Assert.Empty(_telegram.Sent);
+    }
+
+    [Theory]
+    [InlineData("/coverletter", "Which job? Send /coverletter with its number, like /coverletter 123.")]
+    [InlineData("/coverletter abc", "Which job? Send /coverletter with its number, like /coverletter 123.")]
+    [InlineData("/coverletter 999", "There's no job 999.")]
+    public async Task Coverletter_without_a_known_job_number_says_what_is_wrong(string command, string reply)
+    {
+        await HandleAsync(Command(command));
+
+        Assert.Equal(reply, Assert.Single(_telegram.Sent).Text);
+        Assert.Empty(_telegram.Documents);
+    }
+
+    [Fact]
+    public async Task Coverletter_for_a_job_not_tailored_yet_or_without_a_letter_says_so()
+    {
+        var untailored = await AddJobAsync(JobStatus.Notified, score: 70);
+        var withoutLetter = await AddTailoredJobAsync(failed: false);
+
+        await HandleAsync(Command($"/coverletter {untailored}"));
+        await HandleAsync(Command($"/coverletter #{withoutLetter}"));
+
+        Assert.Equal(
+            [
+                $"Job {untailored} has no tailored resume yet, and its cover letter is written with it. Tap GO or Get resume on the job first.",
+                $"Job {withoutLetter}'s resume was tailored without a cover letter. Tap Retry on it to tailor both again.",
+            ],
+            _telegram.Sent.Select(message => message.Text));
+        Assert.Empty(_telegram.Documents);
+    }
+
+    [Fact]
     public async Task Go_queues_tailoring_for_the_approved_job()
     {
         var jobId = await AddJobAsync(JobStatus.Notified);

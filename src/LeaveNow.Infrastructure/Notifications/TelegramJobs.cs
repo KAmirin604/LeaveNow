@@ -79,7 +79,8 @@ public sealed class TelegramJobs(LeaveNowDbContext db, INotifier notifier, IDela
 
             resume.TelegramMessageId = messageId;
 
-            if (resume.CoverLetterPdfPath is { } coverLetterPath)
+            // LeaveNow types the letter into forms it fills itself, so only a job you apply to yourself needs the PDF; /coverletter sends any other.
+            if (message.AppliesOnCompanySite && resume.CoverLetterPdfPath is { } coverLetterPath)
             {
                 var coverLetter = await File.ReadAllBytesAsync(coverLetterPath, cancellationToken);
                 if (!await TrySendAsync(() => notifier.SendCoverLetterAsync(message, coverLetter, cancellationToken), $"cover letter for job {job.Id}", cancellationToken))

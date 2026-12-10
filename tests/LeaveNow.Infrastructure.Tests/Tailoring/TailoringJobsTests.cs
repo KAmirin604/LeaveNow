@@ -44,11 +44,11 @@ public sealed class TailoringJobsTests : IDisposable
         }
     }
 
-    private async Task<int> AddApprovedJobAsync()
+    private async Task<int> AddApprovedJobAsync(ApplyType applyType = ApplyType.InSite)
     {
         await using var db = _db.Create();
         db.Profiles.Add(new UserProfile { Data = ClaudeResumeTailorTests.Profile });
-        var job = new JobPosting { ExternalId = "li-1", Title = "Backend Developer", Company = "Acme", Url = "https://jobs.example/1", Description = "Build APIs in C#." };
+        var job = new JobPosting { ExternalId = "li-1", Title = "Backend Developer", Company = "Acme", Url = "https://jobs.example/1", Description = "Build APIs in C#.", ApplyType = applyType };
         job.MoveTo(JobStatus.Screened);
         job.ApplyScoring(new ScoringDecision(JobStatus.Scored, 80));
         job.MoveTo(JobStatus.Notified);
@@ -88,7 +88,7 @@ public sealed class TailoringJobsTests : IDisposable
     private const string CoverLetterCaption = "Cover letter for Backend Developer at Acme";
 
     [Fact]
-    public async Task Clean_content_ends_tailored_with_a_resume_and_a_cover_letter_sent_as_two_telegram_documents()
+    public async Task Clean_content_ends_tailored_with_a_resume_and_a_cover_letter_and_only_the_resume_is_sent()
     {
         var jobId = await AddApprovedJobAsync();
 
@@ -113,19 +113,30 @@ public sealed class TailoringJobsTests : IDisposable
         await FlushAsync();
         await FlushAsync();
 
-        Assert.Equal(2, _telegram.Documents.Count);
-        var document = _telegram.Documents[0];
+        var document = Assert.Single(_telegram.Documents);
         Assert.Equal(ChatId, document.ChatId!.Identifier);
         Assert.Contains("Kubernetes", document.Caption);
         Assert.Equal([$"cancel:{jobId}"], ButtonData(document.ReplyMarkup));
-        Assert.Equal((ChatId, CoverLetterCaption), (_telegram.Documents[1].ChatId!.Identifier, _telegram.Documents[1].Caption));
         Assert.NotNull((await LoadAsync(jobId)).Resume!.SentAt);
+    }
+
+    [Fact]
+    public async Task A_company_site_job_gets_its_cover_letter_sent_after_the_resume()
+    {
+        var jobId = await AddApprovedJobAsync(ApplyType.External);
+        await TailorAsync(jobId, new FakeClaudeJsonClient(ClaudeResumeTailorTests.TailorReply, NoClaims));
+
+        await FlushAsync();
+
+        Assert.Equal(2, _telegram.Documents.Count);
+        Assert.Contains("Apply there yourself", _telegram.Documents[0].Caption);
+        Assert.Equal((ChatId, CoverLetterCaption), (_telegram.Documents[1].ChatId!.Identifier, _telegram.Documents[1].Caption));
     }
 
     [Fact]
     public async Task A_failed_cover_letter_send_leaves_the_resume_unsent_and_the_next_flush_sends_both()
     {
-        var jobId = await AddApprovedJobAsync();
+        var jobId = await AddApprovedJobAsync(ApplyType.External);
         await TailorAsync(jobId, new FakeClaudeJsonClient(ClaudeResumeTailorTests.TailorReply, NoClaims));
         _telegram.Refuses = request => request is SendDocumentRequest { Caption: CoverLetterCaption };
 
@@ -192,11 +203,9 @@ public sealed class TailoringJobsTests : IDisposable
 
         await FlushAsync();
 
-        Assert.Equal(2, _telegram.Documents.Count);
-        var document = _telegram.Documents[0];
+        var document = Assert.Single(_telegram.Documents);
         Assert.Contains("led its team of four", document.Caption);
         Assert.Equal([$"retry:{jobId}"], ButtonData(document.ReplyMarkup));
-        Assert.Equal(CoverLetterCaption, _telegram.Documents[1].Caption);
     }
 
     [Fact]
