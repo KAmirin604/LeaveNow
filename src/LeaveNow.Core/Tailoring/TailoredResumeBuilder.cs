@@ -57,6 +57,10 @@ public static class TailoredResumeBuilder
             .Select(project => new ResumeProject(project.Name, project.Description.Trim(), project.Technologies, project.Url));
         var projects = reworded.Concat(leftOut).ToList();
 
+        // Achievements are few and short, and the user wants each one on every resume, such as a scholarship that
+        // matches no particular job; Claude's pick is only checked, not followed.
+        Pick(profile.Achievements, content.Achievements, "achievement");
+
         return new ResumeDocument(
             profile.Contact,
             content.Summary.Trim(),
@@ -65,8 +69,9 @@ public static class TailoredResumeBuilder
             projects,
             profile.Education,
             Pick(profile.Certifications, content.Certifications, "certification"),
-            Pick(profile.Achievements, content.Achievements, "achievement")
-                .Where(achievement => !projects.Any(project => Repeats(achievement, project)))
+            profile.Achievements
+                .Where(achievement => !string.IsNullOrWhiteSpace(achievement) && !projects.Any(project => Repeats(achievement, project)))
+                .Select(achievement => achievement.Trim())
                 .ToList(),
             profile.Languages);
     }

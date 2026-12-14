@@ -91,19 +91,34 @@ public sealed class QuestPdfResumeRenderer : IResumeRenderer
                 Section(column, "WORK EXPERIENCE", resume.Roles, (item, role) =>
                     Entry(item, role.Company, role.Title, Range(role.StartDate, role.EndDate), role.Bullets));
 
-                Section(column, "PROJECTS", resume.Projects.Where(p => !p.IsHackathon).ToList(), ProjectEntry);
-                Section(column, "HACKATHONS", resume.Projects.Where(p => p.IsHackathon).ToList(), ProjectEntry);
-
                 Section(column, "EDUCATION", resume.Education, (item, entry) =>
                     Entry(item, entry.Institution, entry.Qualification, ClassOf(entry.EndDate), DetailBullets(entry.Details)));
 
+                Section(column, "PROJECTS", resume.Projects.Where(p => !p.IsHackathon).ToList(), ProjectEntry);
+
+                // Dated hackathon results first, each with its project, then the one-line achievements as one bullet list.
+                var achievements = resume.Projects.Where(p => p.IsHackathon)
+                    .Select(project => (Action<ColumnDescriptor>)(item => ProjectEntry(item, project)))
+                    .ToList();
+                if (resume.Achievements.Count > 0)
+                {
+                    achievements.Add(item =>
+                    {
+                        foreach (var line in resume.Achievements)
+                        {
+                            Bullet(item.Item(), text => text.Span(line));
+                        }
+                    });
+                }
+
+                Section(column, "ACHIEVEMENTS", achievements, (item, entry) => entry(item));
+
                 Skills(column, resume.Skills, resume.Languages);
 
-                var other = resume.Certifications.Concat(resume.Achievements).ToList();
-                if (other.Count > 0)
+                if (resume.Certifications.Count > 0)
                 {
-                    Heading(column, "OTHER");
-                    foreach (var line in other)
+                    Heading(column, "CERTIFICATIONS");
+                    foreach (var line in resume.Certifications)
                     {
                         Bullet(column.Item(), text => text.Span(line));
                     }

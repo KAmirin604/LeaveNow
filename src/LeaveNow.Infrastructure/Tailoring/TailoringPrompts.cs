@@ -17,8 +17,8 @@ public static class TailoringPrompts
           A bullet may merge or shorten its sources, but must not claim more than they say.
         - projects: every profile project, by projectIndex, each with a description reworded from the profile's for
           this job. All of them appear on the resume.
-        - certifications and achievements: the indices of the ones to show. Never pick an achievement that repeats a
-          project you chose, such as the same hackathon result.
+        - certifications: the indices of the ones to show.
+        - achievements: every profile achievement appears on the resume, so list all their indices.
         - coverLetter: the body of a cover letter for this job, 150 to 200 words, in three short paragraphs separated
           by a blank line. First, why this role at this company, naming the job title and company as the job ad gives
           them. Second, two or three of the candidate's strongest profile facts that match the job. Third, a short

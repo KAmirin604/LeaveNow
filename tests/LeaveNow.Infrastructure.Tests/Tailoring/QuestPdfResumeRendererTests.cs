@@ -11,7 +11,7 @@ namespace LeaveNow.Infrastructure.Tests.Tailoring;
 public partial class QuestPdfResumeRendererTests
 {
     private static readonly string[] SectionHeadings =
-        ["SUMMARY", "WORK EXPERIENCE", "PROJECTS", "HACKATHONS", "EDUCATION", "SKILLS", "OTHER"];
+        ["SUMMARY", "WORK EXPERIENCE", "EDUCATION", "PROJECTS", "ACHIEVEMENTS", "SKILLS", "CERTIFICATIONS"];
 
     private readonly QuestPdfResumeRenderer renderer = new();
 
@@ -69,24 +69,34 @@ public partial class QuestPdfResumeRendererTests
     }
 
     [Fact]
-    public void Shows_a_project_as_title_then_placement_and_year_and_never_repeats_it_under_other()
+    public void Achievements_shows_each_hackathon_once_then_every_other_achievement_even_one_claude_left_out()
     {
         var profile = new ProfileData
         {
             Contact = new ContactInfo { FullName = "Aisha Rahman" },
-            Projects = [new ProjectEntry { Name = "Impact Hack (Top 10 Finalist, 2023)", Description = "Built a prepaid card prototype." }],
-            Achievements = ["Impact Hack: Top 10 Finalist 2023", "Speaker at .NET Conf Malaysia 2023"],
+            Projects =
+            [
+                new ProjectEntry { Name = "LedgerLite", Description = "A small ledger library." },
+                new ProjectEntry { Name = "Impact Hack (Top 10 Finalist, 2023)", Description = "Built a prepaid card prototype." },
+            ],
+            Achievements = ["Impact Hack: Top 10 Finalist 2023", "Speaker at .NET Conf Malaysia 2023", "Yayasan Example scholarship recipient"],
         };
-        var content = new TailoredContent("", [], [], [new TailoredProject(0, "Built a prepaid card prototype.")], [], [0, 1]);
+        var content = new TailoredContent("", [], [], [new TailoredProject(1, "Built a prepaid card prototype.")], [], [1]);
 
         var text = Text(renderer.Render(TailoredResumeBuilder.Build(content, profile)));
         var flat = Flat(text);
 
         Assert.Single(Regex.Matches(flat, "Impact Hack"));
-        Assert.Contains("Impact Hack Top 10 Finalist 2023", flat);
         Assert.DoesNotContain("(", flat);
-        Assert.True(HeadingIndex(text, "OTHER") > HeadingIndex(text, "HACKATHONS"));
-        Assert.Contains("Speaker at .NET Conf Malaysia 2023", flat);
+        Assert.Equal(-1, HeadingIndex(text, "HACKATHONS"));
+        var projects = HeadingIndex(text, "PROJECTS");
+        var achievements = HeadingIndex(text, "ACHIEVEMENTS");
+        Assert.True(projects >= 0 && achievements > projects);
+        Assert.True(text.IndexOf("LedgerLite", StringComparison.Ordinal) is var ledger && ledger > projects && ledger < achievements);
+        var hack = flat.IndexOf("Impact Hack Top 10 Finalist 2023", StringComparison.Ordinal);
+        var speaker = flat.IndexOf("Speaker at .NET Conf Malaysia 2023", StringComparison.Ordinal);
+        var scholarship = flat.IndexOf("Yayasan Example scholarship recipient", StringComparison.Ordinal);
+        Assert.True(hack >= 0 && speaker > hack && scholarship > speaker, flat);
     }
 
     [Fact]
@@ -136,8 +146,8 @@ public partial class QuestPdfResumeRendererTests
 
         Assert.True(HeadingIndex(text, "WORK EXPERIENCE") >= 0);
         Assert.Equal(-1, HeadingIndex(text, "PROJECTS"));
-        Assert.Equal(-1, HeadingIndex(text, "HACKATHONS"));
-        Assert.Equal(-1, HeadingIndex(text, "OTHER"));
+        Assert.Equal(-1, HeadingIndex(text, "ACHIEVEMENTS"));
+        Assert.Equal(-1, HeadingIndex(text, "CERTIFICATIONS"));
     }
 
     [Fact]

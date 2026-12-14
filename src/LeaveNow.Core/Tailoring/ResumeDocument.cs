@@ -5,7 +5,7 @@ namespace LeaveNow.Core.Tailoring;
 
 /// <summary>The finished resume for one job: what the renderer lays out, section by section.</summary>
 /// <param name="Skills">In the profile's group order, with the ungrouped skills last.</param>
-/// <param name="Achievements">Without any that only repeat a project shown on the resume.</param>
+/// <param name="Achievements">Every one in the profile, without any that only repeat a project shown on the resume.</param>
 public sealed record ResumeDocument(
     ContactInfo Contact,
     string Summary,
@@ -83,7 +83,7 @@ public sealed record ResumeProject(string Name, string Description, IReadOnlyLis
 
     public string Year => Split().Year;
 
-    /// <summary>A dated result such as "Impact Hack (Top 10 Finalist, 2023)", shown under Hackathons rather than Projects.</summary>
+    /// <summary>A dated result such as "Impact Hack (Top 10 Finalist, 2023)", shown under Achievements rather than Projects.</summary>
     public bool IsHackathon => Year.Length > 0;
 
     private (string Title, string Subtitle, string Year) Split()
