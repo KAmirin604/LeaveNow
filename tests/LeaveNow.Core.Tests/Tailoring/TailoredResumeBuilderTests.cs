@@ -55,7 +55,7 @@ public class TailoredResumeBuilderTests
         Assert.Equal(Profile.Education, resume.Education);
         Assert.Equal(Profile.Languages, resume.Languages);
         Assert.Equal(["CKA"], resume.Certifications);
-        Assert.Empty(resume.Achievements);
+        Assert.Equal(["Asian Games esports"], resume.Achievements);
         var project = Assert.Single(resume.Projects);
         Assert.Equal(("LeaveNow", "https://example.com/leavenow"), (project.Name, project.Url));
         Assert.Equal("A job hunting app that tailors resumes", project.Description);
@@ -94,7 +94,7 @@ public class TailoredResumeBuilderTests
             ],
             Achievements = ["Impact Hack: Top 10 Finalist 2023", "Can You Hack It: 1st Place 2022", "Asian Games esports"],
         };
-        var content = Content() with { Projects = [new TailoredProject(0, "A prepaid card prototype")], Achievements = [0, 1, 2] };
+        var content = Content() with { Projects = [new TailoredProject(0, "A prepaid card prototype")], Achievements = [] };
 
         var resume = TailoredResumeBuilder.Build(content, profile);
 
