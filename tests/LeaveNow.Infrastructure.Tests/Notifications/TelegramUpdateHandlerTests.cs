@@ -487,6 +487,90 @@ public sealed class TelegramUpdateHandlerTests : IDisposable
         Assert.Empty(_telegram.Documents);
     }
 
+    private Update Reply(string text, int replyTo) => new()
+    {
+        Id = ++_updateId,
+        Message = new Message
+        {
+            Id = 1000 + _updateId,
+            Chat = new Chat { Id = OwnChat },
+            Text = text,
+            ReplyToMessage = new Message { Id = replyTo, Chat = new Chat { Id = OwnChat } },
+        },
+    };
+
+    private async Task SetResumeMessageAsync(int jobId, int messageId)
+    {
+        await using var db = _db.Create();
+        (await db.TailoredResumes.SingleAsync(r => r.JobPostingId == jobId)).TelegramMessageId = messageId;
+        await db.SaveChangesAsync();
+    }
+
+    [Fact]
+    public async Task A_reply_to_a_resume_queues_its_enhance_with_the_note()
+    {
+        var jobId = await AddTailoredJobAsync(failed: false);
+        await SetResumeMessageAsync(jobId, 555);
+
+        await HandleAsync(Reply("Put the SAP work first", 555));
+
+        var created = Assert.Single(_jobs.Created);
+        Assert.Equal((typeof(TailoringJobs), nameof(TailoringJobs.EnhanceAsync)), (created.Type, created.Method.Name));
+        Assert.Equal(new object[] { jobId, "Put the SAP work first" }, created.Args.Take(2));
+        Assert.StartsWith($"Changing job {jobId}'s resume as you asked.", Assert.Single(_telegram.Sent).Text);
+    }
+
+    [Fact]
+    public async Task Enhance_with_a_number_and_a_note_queues_the_same_enhance()
+    {
+        var jobId = await AddTailoredJobAsync(failed: true);
+
+        await HandleAsync(Command($"/enhance #{jobId} Shorten the summary to two lines"));
+
+        var created = Assert.Single(_jobs.Created);
+        Assert.Equal(new object[] { jobId, "Shorten the summary to two lines" }, created.Args.Take(2));
+    }
+
+    [Theory]
+    [InlineData("/enhance", "Which job, and what to change?")]
+    [InlineData("/enhance abc", "Which job, and what to change?")]
+    [InlineData("/enhance 999 put SAP first", "There's no job 999.")]
+    [InlineData("/enhance 999", "What should change in job 999's resume?")]
+    public async Task Enhance_without_a_known_job_or_a_note_says_what_is_wrong(string command, string reply)
+    {
+        await HandleAsync(Command(command));
+
+        Assert.StartsWith(reply, Assert.Single(_telegram.Sent).Text);
+        Assert.Empty(_jobs.Created);
+    }
+
+    [Fact]
+    public async Task Enhance_on_a_job_without_a_resume_or_mid_tailoring_queues_nothing()
+    {
+        var notified = await AddJobAsync(JobStatus.Notified);
+        var approved = await AddJobAsync(JobStatus.Approved, score: 70, title: "Platform Engineer");
+
+        await HandleAsync(Command($"/enhance {notified} put SAP first"));
+        await HandleAsync(Command($"/enhance {approved} put SAP first"));
+
+        Assert.Empty(_jobs.Created);
+        Assert.Equal(
+            [
+                $"Job {notified} has no tailored resume yet. Tap GO or Get resume on the job first.",
+                $"Job {approved}'s resume is being tailored right now. Try again once it arrives.",
+            ],
+            _telegram.Sent.Select(message => message.Text));
+    }
+
+    [Fact]
+    public async Task A_reply_to_any_other_message_says_what_replies_do()
+    {
+        await HandleAsync(Reply("Put the SAP work first", 4040));
+
+        Assert.Empty(_jobs.Created);
+        Assert.StartsWith("Reply to a resume to change it, or to a question to answer it.", Assert.Single(_telegram.Sent).Text);
+    }
+
     [Fact]
     public async Task Go_queues_tailoring_for_the_approved_job()
     {

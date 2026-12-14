@@ -23,7 +23,12 @@ public sealed class ClaudeResumeTailor(IClaudeJsonClient claude, IOptions<Claude
     private static readonly JsonSerializerOptions PromptJson = new(JsonSerializerDefaults.Web) { WriteIndented = true };
 
     public async Task<TailoredContent> TailorAsync(
-        JobPosting job, ProfileData profile, FullScore? score, IReadOnlyList<string> unsupportedClaims, CancellationToken cancellationToken)
+        JobPosting job,
+        ProfileData profile,
+        FullScore? score,
+        IReadOnlyList<string> unsupportedClaims,
+        IReadOnlyList<string> notes,
+        CancellationToken cancellationToken)
     {
         var message = new StringBuilder();
         AppendNumberedProfileWithoutContact(message, profile);
@@ -50,6 +55,17 @@ public sealed class ClaudeResumeTailor(IClaudeJsonClient claude, IOptions<Claude
             }
 
             message.AppendLine("</rejected_claims>");
+        }
+
+        if (notes.Count > 0)
+        {
+            message.AppendLine("<candidate_notes>");
+            foreach (var note in notes)
+            {
+                message.AppendLine($"- {note}");
+            }
+
+            message.AppendLine("</candidate_notes>");
         }
 
         var request = new ClaudeJsonRequest(options.Value.WritingModel, TailoringPrompts.TailorSystem, message.ToString(), TailoringPrompts.TailorSchema);

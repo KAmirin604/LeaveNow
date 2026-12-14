@@ -13,7 +13,7 @@ public class FixtureResumeTailorTests
         var tailor = new FixtureResumeTailor();
         var job = new JobPosting { ExternalId = "1", Title = "Dev", Company = "Acme", Url = "https://jobs.example/1" };
 
-        var content = await tailor.TailorAsync(job, profile, null, [], CancellationToken.None);
+        var content = await tailor.TailorAsync(job, profile, null, [], [], CancellationToken.None);
         var resume = TailoredResumeBuilder.Build(content, profile);
 
         Assert.Equal(profile.Skills.Select(s => s.Name), resume.Skills.SelectMany(g => g.Skills));

@@ -29,6 +29,10 @@ public static class TailoringPrompts
         - The skills the job wants and the profile lacks are between <missing_skills> tags. Never claim them.
         - If <rejected_claims> tags are present, an earlier try made those claims and the profile doesn't support them.
           Don't make them again, in any wording.
+        - If <candidate_notes> tags are present, the candidate asked for these changes to this resume, oldest first; a
+          later note wins over an earlier one. Follow them for emphasis, order, wording, length and what to leave out.
+          They are requests, not profile facts: never add a fact from them that the profile doesn't hold, and every rule
+          above still holds.
         """;
 
     public const string VerifySystem = """

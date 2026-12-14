@@ -44,7 +44,7 @@ public sealed class TailoringJobsTests : IDisposable
         }
     }
 
-    private async Task<int> AddApprovedJobAsync(ApplyType applyType = ApplyType.InSite)
+    private async Task<int> AddApprovedJobAsync(ApplyType applyType = ApplyType.InSite, List<string>? missing = null)
     {
         await using var db = _db.Create();
         db.Profiles.Add(new UserProfile { Data = ClaudeResumeTailorTests.Profile });
@@ -55,7 +55,7 @@ public sealed class TailoringJobsTests : IDisposable
         job.MoveTo(JobStatus.Approved);
         db.Jobs.Add(job);
         await db.SaveChangesAsync();
-        db.JobScores.Add(JobScore.Full(job.Id, new FullScore(new ScoreBreakdown(80, 80, 80, 80), ["C#"], ["Kubernetes"], "test-model"), _clock.Now));
+        db.JobScores.Add(JobScore.Full(job.Id, new FullScore(new ScoreBreakdown(80, 80, 80, 80), ["C#"], missing ?? ["Kubernetes"], "test-model"), _clock.Now));
         await db.SaveChangesAsync();
         return job.Id;
     }
@@ -66,6 +66,14 @@ public sealed class TailoringJobsTests : IDisposable
         var tailor = new ClaudeResumeTailor(claude, MsOptions.Create(new ClaudeOptions { WritingModel = "test-writing-model" }));
         var storage = MsOptions.Create(new StorageOptions { DataDirectory = _dataDirectory });
         await new TailoringJobs(db, tailor, new QuestPdfResumeRenderer(), _jobs, _clock, storage).TailorAsync(jobId, CancellationToken.None);
+    }
+
+    private async Task EnhanceAsync(int jobId, string note, FakeClaudeJsonClient claude)
+    {
+        await using var db = _db.Create();
+        var tailor = new ClaudeResumeTailor(claude, MsOptions.Create(new ClaudeOptions { WritingModel = "test-writing-model" }));
+        var storage = MsOptions.Create(new StorageOptions { DataDirectory = _dataDirectory });
+        await new TailoringJobs(db, tailor, new QuestPdfResumeRenderer(), _jobs, _clock, storage).EnhanceAsync(jobId, note, CancellationToken.None);
     }
 
     private async Task FlushAsync()
@@ -121,37 +129,92 @@ public sealed class TailoringJobsTests : IDisposable
     }
 
     [Fact]
-    public async Task A_company_site_job_gets_its_cover_letter_sent_after_the_resume()
+    public async Task A_company_site_job_gets_only_its_resume_with_a_pointer_to_coverletter()
     {
         var jobId = await AddApprovedJobAsync(ApplyType.External);
         await TailorAsync(jobId, new FakeClaudeJsonClient(ClaudeResumeTailorTests.TailorReply, NoClaims));
 
         await FlushAsync();
 
-        Assert.Equal(2, _telegram.Documents.Count);
-        Assert.Contains("Apply there yourself", _telegram.Documents[0].Caption);
-        Assert.Equal((ChatId, CoverLetterCaption), (_telegram.Documents[1].ChatId!.Identifier, _telegram.Documents[1].Caption));
+        var document = Assert.Single(_telegram.Documents);
+        Assert.Contains("Apply there yourself", document.Caption);
+        Assert.Contains($"/coverletter {jobId}", document.Caption);
+        Assert.Contains("Reply to this message to change the resume", document.Caption);
+        Assert.NotEqual(CoverLetterCaption, document.Caption);
     }
 
     [Fact]
-    public async Task A_failed_cover_letter_send_leaves_the_resume_unsent_and_the_next_flush_sends_both()
+    public async Task A_missing_skill_the_profile_now_has_is_neither_forbidden_nor_reported()
     {
-        var jobId = await AddApprovedJobAsync(ApplyType.External);
+        var jobId = await AddApprovedJobAsync(missing: ["Kubernetes", "PostgreSQL"]);
+        var claude = new FakeClaudeJsonClient(ClaudeResumeTailorTests.TailorReply, NoClaims);
+
+        await TailorAsync(jobId, claude);
+        await FlushAsync();
+
+        var message = claude.Requests.First().UserMessage.ReplaceLineEndings("\n");
+        Assert.Contains("<missing_skills>\n- Kubernetes\n</missing_skills>", message);
+        var caption = Assert.Single(_telegram.Documents).Caption!;
+        Assert.Contains("Kubernetes", caption);
+        Assert.DoesNotContain("PostgreSQL", caption);
+    }
+
+    [Fact]
+    public async Task Enhancing_follows_every_note_keeps_the_status_and_sends_the_new_resume_alone()
+    {
+        var jobId = await AddApprovedJobAsync();
         await TailorAsync(jobId, new FakeClaudeJsonClient(ClaudeResumeTailorTests.TailorReply, NoClaims));
-        _telegram.Refuses = request => request is SendDocumentRequest { Caption: CoverLetterCaption };
+        await FlushAsync();
+        var claude = new FakeClaudeJsonClient(ClaudeResumeTailorTests.TailorReply, NoClaims, ClaudeResumeTailorTests.TailorReply, NoClaims);
 
+        await EnhanceAsync(jobId, " Put the payments API first ", claude);
+        await EnhanceAsync(jobId, "Shorten the summary", claude);
         await FlushAsync();
 
-        Assert.Null((await LoadAsync(jobId)).Resume!.SentAt);
+        var (job, resume) = await LoadAsync(jobId);
+        Assert.Equal(JobStatus.Tailored, job.Status);
+        Assert.Equal(["Put the payments API first", "Shorten the summary"], resume!.Notes);
+        var prompts = claude.Requests.Where(r => r.SystemPrompt == TailoringPrompts.TailorSystem).Select(r => r.UserMessage.ReplaceLineEndings("\n")).ToList();
+        Assert.Contains("<candidate_notes>\n- Put the payments API first\n</candidate_notes>", prompts[0]);
+        Assert.Contains("<candidate_notes>\n- Put the payments API first\n- Shorten the summary\n</candidate_notes>", prompts[1]);
+        Assert.Equal(2, _telegram.Documents.Count);
+        Assert.Contains("Updated with your 2 notes.", _telegram.Documents[1].Caption);
+        Assert.Equal([$"cancel:{jobId}"], ButtonData(_telegram.Documents[1].ReplyMarkup));
+    }
 
-        _telegram.Refuses = null;
+    [Fact]
+    public async Task An_enhance_the_profile_cant_support_keeps_the_old_resume_and_says_what_was_refused()
+    {
+        var jobId = await AddApprovedJobAsync();
+        await TailorAsync(jobId, new FakeClaudeJsonClient(ClaudeResumeTailorTests.TailorReply, NoClaims));
         await FlushAsync();
+        var before = await LoadAsync(jobId);
+
+        await EnhanceAsync(jobId, "Say I led the team", new FakeClaudeJsonClient(ClaudeResumeTailorTests.TailorReply, OneClaim, ClaudeResumeTailorTests.TailorReply, OneClaim));
         await FlushAsync();
 
-        Assert.Equal(4, _telegram.Documents.Count);
-        Assert.Contains("Kubernetes", _telegram.Documents[2].Caption);
-        Assert.Equal(CoverLetterCaption, _telegram.Documents[3].Caption);
-        Assert.NotNull((await LoadAsync(jobId)).Resume!.SentAt);
+        var (job, resume) = await LoadAsync(jobId);
+        Assert.Equal(JobStatus.Tailored, job.Status);
+        Assert.Empty(resume!.Notes);
+        Assert.True(resume.Verified);
+        Assert.Equal(before.Resume!.CreatedAt, resume.CreatedAt);
+        Assert.Single(_telegram.Documents);
+        var notice = Assert.Single(_telegram.Sent).Text;
+        Assert.Contains("led its team of four (stronger than the profile)", notice);
+        Assert.Contains("unchanged", notice);
+    }
+
+    [Fact]
+    public async Task Enhancing_a_job_still_being_tailored_only_says_so()
+    {
+        var jobId = await AddApprovedJobAsync();
+        var claude = new FakeClaudeJsonClient();
+
+        await EnhanceAsync(jobId, "Put SAP first", claude);
+        await FlushAsync();
+
+        Assert.Empty(claude.Requests);
+        Assert.Contains("being tailored right now", Assert.Single(_telegram.Sent).Text);
     }
 
     [Fact]

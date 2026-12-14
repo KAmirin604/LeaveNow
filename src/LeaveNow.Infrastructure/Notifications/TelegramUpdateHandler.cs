@@ -41,6 +41,7 @@ public sealed class TelegramUpdateHandler(
         /manual  re-send jobs you apply to yourself, with their resumes
         /questions  re-send form questions waiting for your answer
         /coverletter 123  send job 123's cover letter
+        /enhance 123 note  change job 123's resume as the note says (or reply to the resume)
         /scan  scan now
         /pause  stop automatic scans
         /resume  start automatic scans again
@@ -91,6 +92,13 @@ public sealed class TelegramUpdateHandler(
         var question = await db.PendingQuestions.SingleOrDefaultAsync(q => q.TelegramMessageId == repliedToId, cancellationToken);
         if (question is null)
         {
+            var resume = await db.TailoredResumes.AsNoTracking().FirstOrDefaultAsync(r => r.TelegramMessageId == repliedToId, cancellationToken);
+            await ReplyAsync(
+                chatId,
+                resume is null
+                    ? "Reply to a resume to change it, or to a question to answer it. /enhance 123 your note changes job 123's resume."
+                    : await EnhanceAsync(resume.JobPostingId, text, cancellationToken),
+                cancellationToken);
             return;
         }
 
@@ -322,13 +330,50 @@ public sealed class TelegramUpdateHandler(
         "/questions" => await ResendQuestionsAsync(cancellationToken),
         "/manual" => await ManualAsync(cancellationToken),
         "/coverletter" => await CoverLetterAsync(argument, cancellationToken),
+        "/enhance" => await EnhanceCommandAsync(argument, cancellationToken),
         "/scan" => await ScanAsync(),
         "/pause" => await SetPausedAsync(true, cancellationToken),
         "/resume" => await SetPausedAsync(false, cancellationToken),
         _ => $"Commands:\n{Commands}",
     };
 
-    /// <summary>Every tailored resume comes with a cover letter; only company-site jobs get it sent unasked.</summary>
+    /// <summary>"/enhance 123 put SAP first" changes job 123's resume.</summary>
+    private async Task<string> EnhanceCommandAsync(string argument, CancellationToken cancellationToken)
+    {
+        var parts = argument.Split(' ', 2, StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries);
+        if (parts.Length == 0 || !int.TryParse(parts[0].TrimStart('#'), NumberStyles.None, CultureInfo.InvariantCulture, out var jobId))
+        {
+            return "Which job, and what to change? Send /enhance with its number and your note, like /enhance 123 put the SAP work first. Or reply to the resume with your note.";
+        }
+
+        return parts.Length < 2
+            ? $"What should change in job {jobId}'s resume? Send /enhance {jobId} and your note, like /enhance {jobId} put the SAP work first."
+            : await EnhanceAsync(jobId, parts[1], cancellationToken);
+    }
+
+    private async Task<string> EnhanceAsync(int jobId, string note, CancellationToken cancellationToken)
+    {
+        if (await db.Jobs.AsNoTracking().SingleOrDefaultAsync(j => j.Id == jobId, cancellationToken) is not { } job)
+        {
+            return $"There's no job {jobId}.";
+        }
+
+        if (string.IsNullOrWhiteSpace(note))
+        {
+            return $"What should change in job {jobId}'s resume? Reply with your note.";
+        }
+
+        var resume = await db.TailoredResumes.AsNoTracking().SingleOrDefaultAsync(r => r.JobPostingId == jobId, cancellationToken);
+        if (TailoringJobs.WhyNotEnhance(job, resume) is { } why)
+        {
+            return why;
+        }
+
+        TailoringJobs.EnqueueEnhance(backgroundJobs, jobId, note);
+        return $"Changing job {jobId}'s resume as you asked. The new one arrives here in a minute or two. It still uses only facts from your profile.";
+    }
+
+    /// <summary>Every tailored resume comes with a cover letter, sent only when this asks for it.</summary>
     private async Task<string?> CoverLetterAsync(string argument, CancellationToken cancellationToken)
     {
         if (!int.TryParse(argument.TrimStart('#'), NumberStyles.None, CultureInfo.InvariantCulture, out var jobId))

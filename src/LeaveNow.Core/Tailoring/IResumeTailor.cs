@@ -9,8 +9,14 @@ public interface IResumeTailor
 {
     /// <param name="score">The job's full score, whose missing skills are named so they are never added.</param>
     /// <param name="unsupportedClaims">Claims the verifier caught in an earlier try, so this try avoids them.</param>
+    /// <param name="notes">What the user asked for this job's resume, oldest first: emphasis and wording, never new facts.</param>
     Task<TailoredContent> TailorAsync(
-        JobPosting job, ProfileData profile, FullScore? score, IReadOnlyList<string> unsupportedClaims, CancellationToken cancellationToken);
+        JobPosting job,
+        ProfileData profile,
+        FullScore? score,
+        IReadOnlyList<string> unsupportedClaims,
+        IReadOnlyList<string> notes,
+        CancellationToken cancellationToken);
 
     /// <summary>The claims in <paramref name="content"/> that the profile doesn't support; empty when all are supported.</summary>
     Task<IReadOnlyList<string>> VerifyAsync(TailoredContent content, ProfileData profile, CancellationToken cancellationToken);

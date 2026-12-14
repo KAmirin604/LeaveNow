@@ -14,8 +14,10 @@ public class TailoredResume
     /// <summary>True when the verifier found no unsupported claim.</summary>
     public bool Verified { get; set; }
     public List<string> UnsupportedClaims { get; set; } = [];
+    /// <summary>What the user asked to change in this resume from Telegram, oldest first; every later tailoring follows them.</summary>
+    public List<string> Notes { get; set; } = [];
     public DateTimeOffset CreatedAt { get; set; }
-    /// <summary>When the PDF, and the cover letter when there is one, went to Telegram; null until both did.</summary>
+    /// <summary>When the PDF went to Telegram; null until it did. The cover letter goes only when /coverletter asks for it.</summary>
     public DateTimeOffset? SentAt { get; set; }
     /// <summary>The resume message's Telegram ID, so its Cancel button can come off once the job finishes.</summary>
     public int? TelegramMessageId { get; set; }

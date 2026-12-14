@@ -8,7 +8,12 @@ namespace LeaveNow.Infrastructure.Tailoring;
 public sealed class FixtureResumeTailor : IResumeTailor
 {
     public Task<TailoredContent> TailorAsync(
-        JobPosting job, ProfileData profile, FullScore? score, IReadOnlyList<string> unsupportedClaims, CancellationToken cancellationToken) =>
+        JobPosting job,
+        ProfileData profile,
+        FullScore? score,
+        IReadOnlyList<string> unsupportedClaims,
+        IReadOnlyList<string> notes,
+        CancellationToken cancellationToken) =>
         Task.FromResult(new TailoredContent(
             profile.Summary,
             profile.Skills.Select(skill => skill.Name).ToList(),
