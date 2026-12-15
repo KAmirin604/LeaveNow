@@ -515,6 +515,10 @@ namespace LeaveNow.Infrastructure.Persistence.Migrations
                     b.Property<int>("JobPostingId")
                         .HasColumnType("integer");
 
+                    b.PrimitiveCollection<List<string>>("Notes")
+                        .IsRequired()
+                        .HasColumnType("text[]");
+
                     b.Property<string>("PdfPath")
                         .IsRequired()
                         .HasColumnType("text");

@@ -64,7 +64,7 @@ public sealed class TelegramJobs(LeaveNowDbContext db, INotifier notifier, IDela
 
         var unsent = await db.TailoredResumes
             .Where(r => r.SentAt == null)
-            .Join(db.Jobs.Where(j => j.Status == JobStatus.Tailored || j.Status == JobStatus.Failed), r => r.JobPostingId, j => j.Id, (r, j) => new { Resume = r, Job = j })
+            .Join(db.Jobs.Where(j => j.Status != JobStatus.Approved), r => r.JobPostingId, j => j.Id, (r, j) => new { Resume = r, Job = j })
             .OrderBy(pair => pair.Resume.Id)
             .ToListAsync(cancellationToken);
         foreach (var (resume, job) in unsent.Select(pair => (pair.Resume, pair.Job)))
@@ -78,17 +78,6 @@ public sealed class TelegramJobs(LeaveNowDbContext db, INotifier notifier, IDela
             }
 
             resume.TelegramMessageId = messageId;
-
-            // LeaveNow types the letter into forms it fills itself, so only a job you apply to yourself needs the PDF; /coverletter sends any other.
-            if (message.AppliesOnCompanySite && resume.CoverLetterPdfPath is { } coverLetterPath)
-            {
-                var coverLetter = await File.ReadAllBytesAsync(coverLetterPath, cancellationToken);
-                if (!await TrySendAsync(() => notifier.SendCoverLetterAsync(message, coverLetter, cancellationToken), $"cover letter for job {job.Id}", cancellationToken))
-                {
-                    return;
-                }
-            }
-
             resume.SentAt = clock.GetUtcNow();
             await db.SaveChangesAsync(cancellationToken);
         }

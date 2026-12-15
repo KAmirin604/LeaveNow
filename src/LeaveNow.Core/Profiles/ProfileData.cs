@@ -98,6 +98,8 @@ public sealed record EducationEntry
 public sealed record ProjectEntry
 {
     public string Name { get; init; } = "";
+    /// <summary>The employer it was delivered for, such as "KLK OLEO"; empty for a personal project.</summary>
+    public string Organization { get; init; } = "";
     public string Description { get; init; } = "";
     public List<string> Technologies { get; init; } = [];
     public string Url { get; init; } = "";

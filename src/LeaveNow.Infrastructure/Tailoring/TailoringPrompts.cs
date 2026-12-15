@@ -16,7 +16,11 @@ public static class TailoringPrompts
           this job. Each bullet lists in sources the indices of that role's own profile bullets it rests on, at least one.
           A bullet may merge or shorten its sources, but must not claim more than they say.
         - projects: every profile project, by projectIndex, each with a description reworded from the profile's for
-          this job. All of them appear on the resume.
+          this job. All of them appear on the resume. A project with an organization was delivered at work for that
+          employer; one without is personal.
+        - Role bullets and project descriptions do different jobs. Role bullets say what the candidate does in the
+          role: responsibilities, scope and scale. Project descriptions say what each project is and what it
+          delivered. When a project already describes a piece of work, don't repeat that detail in a role bullet.
         - certifications: the indices of the ones to show.
         - achievements: every profile achievement appears on the resume, so list all their indices.
         - coverLetter: the body of a cover letter for this job, 150 to 200 words, in three short paragraphs separated
@@ -29,6 +33,10 @@ public static class TailoringPrompts
         - The skills the job wants and the profile lacks are between <missing_skills> tags. Never claim them.
         - If <rejected_claims> tags are present, an earlier try made those claims and the profile doesn't support them.
           Don't make them again, in any wording.
+        - If <candidate_notes> tags are present, the candidate asked for these changes to this resume, oldest first; a
+          later note wins over an earlier one. Follow them for emphasis, order, wording, length and what to leave out.
+          They are requests, not profile facts: never add a fact from them that the profile doesn't hold, and every rule
+          above still holds.
         """;
 
     public const string VerifySystem = """

@@ -14,7 +14,8 @@ public sealed record TailoredResumeMessage(
     JobStatus Status,
     IReadOnlyList<string> MissingSkills,
     IReadOnlyList<string> UnsupportedClaims,
-    bool AppliesOnCompanySite = false)
+    bool AppliesOnCompanySite = false,
+    int NoteCount = 0)
 {
     /// <summary>Telegram's limit for a document caption.</summary>
     public const int MaxLength = 1024;
@@ -51,7 +52,12 @@ public sealed record TailoredResumeMessage(
 
         var failed = UnsupportedClaims.Count > 0;
         text.Append(failed ? "<b>Resume not verified: " : "<b>Resume for ").Append(Field(Title)).Append("</b>\n").Append(Field(Company));
-        var tail = outcome is not null ? "" : failed ? FailedTail : AppliesOnCompanySite ? CompanySiteTail : TailoredTail;
+        if (NoteCount > 0)
+        {
+            text.Append("\nUpdated with your ").Append(NoteCount == 1 ? "note" : $"{NoteCount} notes").Append('.');
+        }
+
+        var tail = outcome is not null ? "" : (failed ? FailedTail : AppliesOnCompanySite ? CompanySiteTail : TailoredTail) + ReplyHint;
         var room = MaxLength - tail.Length;
         if (failed)
         {
@@ -61,6 +67,8 @@ public sealed record TailoredResumeMessage(
         MessageHtml.AppendList(text, "Missing skills (reported, not added)", MissingSkills, room);
         return text.Append(tail).ToString();
     }
+
+    private string ReplyHint => $"\nReply to this message to change the resume. /coverletter {JobId} sends its cover letter.";
 
     private static string Field(string value) => MessageHtml.Escape(MessageHtml.Cut(value, FieldLength));
 }

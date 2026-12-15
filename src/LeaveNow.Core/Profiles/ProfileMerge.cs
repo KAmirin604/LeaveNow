@@ -45,6 +45,7 @@ public static class ProfileMerge
             }, e => $"Education: {e.Qualification}, {e.Institution}", added),
             Projects = Union(current.Projects, parsed.Projects, p => p.Name, (mine, theirs) => mine with
             {
+                Organization = Fill(mine.Organization, theirs.Organization),
                 Description = Fill(mine.Description, theirs.Description),
                 Url = Fill(mine.Url, theirs.Url),
                 Technologies = Union(mine.Technologies, theirs.Technologies, t => t, (m, _) => m, _ => "", []),

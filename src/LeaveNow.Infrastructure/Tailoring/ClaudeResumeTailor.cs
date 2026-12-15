@@ -23,7 +23,12 @@ public sealed class ClaudeResumeTailor(IClaudeJsonClient claude, IOptions<Claude
     private static readonly JsonSerializerOptions PromptJson = new(JsonSerializerDefaults.Web) { WriteIndented = true };
 
     public async Task<TailoredContent> TailorAsync(
-        JobPosting job, ProfileData profile, FullScore? score, IReadOnlyList<string> unsupportedClaims, CancellationToken cancellationToken)
+        JobPosting job,
+        ProfileData profile,
+        FullScore? score,
+        IReadOnlyList<string> unsupportedClaims,
+        IReadOnlyList<string> notes,
+        CancellationToken cancellationToken)
     {
         var message = new StringBuilder();
         AppendNumberedProfileWithoutContact(message, profile);
@@ -50,6 +55,17 @@ public sealed class ClaudeResumeTailor(IClaudeJsonClient claude, IOptions<Claude
             }
 
             message.AppendLine("</rejected_claims>");
+        }
+
+        if (notes.Count > 0)
+        {
+            message.AppendLine("<candidate_notes>");
+            foreach (var note in notes)
+            {
+                message.AppendLine($"- {note}");
+            }
+
+            message.AppendLine("</candidate_notes>");
         }
 
         var request = new ClaudeJsonRequest(options.Value.WritingModel, TailoringPrompts.TailorSystem, message.ToString(), TailoringPrompts.TailorSchema);
@@ -119,7 +135,7 @@ public sealed class ClaudeResumeTailor(IClaudeJsonClient claude, IOptions<Claude
                 role.EndDate,
                 Bullets = role.Bullets.Select((text, i) => new { Index = i, Text = text }),
             }),
-            Projects = profile.Projects.Select((project, index) => new { Index = index, project.Name, project.Description, project.Technologies }),
+            Projects = profile.Projects.Select((project, index) => new { Index = index, project.Name, project.Organization, project.Description, project.Technologies }),
             Certifications = profile.Certifications.Select((text, index) => new { Index = index, Text = text }),
             Achievements = profile.Achievements.Select((text, index) => new { Index = index, Text = text }),
             profile.Education,

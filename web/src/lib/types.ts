@@ -17,7 +17,7 @@ export type EducationEntry = {
   details: string
 }
 
-export type ProjectEntry = { name: string; description: string; technologies: string[]; url: string }
+export type ProjectEntry = { name: string; organization: string; description: string; technologies: string[]; url: string }
 
 export const skillLevels = ['Familiar', 'Working', 'Strong', 'Expert'] as const
 

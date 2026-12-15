@@ -64,8 +64,23 @@ public class ClaudeResumeTailorTests
     private static ClaudeResumeTailor Tailor(FakeClaudeJsonClient claude) =>
         new(claude, MsOptions.Create(new ClaudeOptions { ScreeningModel = "test-screening-model", WritingModel = "test-writing-model" }));
 
-    private static Task<TailoredContent> TailorAsync(FakeClaudeJsonClient claude, IReadOnlyList<string>? rejected = null) =>
-        Tailor(claude).TailorAsync(Job, Profile, Score, rejected ?? [], CancellationToken.None);
+    private static Task<TailoredContent> TailorAsync(FakeClaudeJsonClient claude, IReadOnlyList<string>? rejected = null, IReadOnlyList<string>? notes = null) =>
+        Tailor(claude).TailorAsync(Job, Profile, Score, rejected ?? [], notes ?? [], CancellationToken.None);
+
+    [Fact]
+    public async Task Notes_from_the_user_go_in_their_own_tags_oldest_first_and_only_when_there_are_some()
+    {
+        var withNotes = new FakeClaudeJsonClient(TailorReply);
+        var without = new FakeClaudeJsonClient(TailorReply);
+
+        await TailorAsync(withNotes, notes: ["Put the payments API first", "Shorten the summary"]);
+        await TailorAsync(without);
+
+        Assert.Contains("<candidate_notes>\n- Put the payments API first\n- Shorten the summary\n</candidate_notes>",
+            withNotes.Requests.Single().UserMessage.ReplaceLineEndings("\n"));
+        Assert.Contains("never add a fact from them", TailoringPrompts.TailorSystem);
+        Assert.DoesNotContain("<candidate_notes>", without.Requests.Single().UserMessage);
+    }
 
     [Fact]
     public async Task The_tailoring_request_uses_the_writing_model_with_the_ad_in_tags_and_the_missing_skills()

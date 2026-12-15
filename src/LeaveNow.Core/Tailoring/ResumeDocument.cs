@@ -70,8 +70,11 @@ public sealed record ResumeRole(string Title, string Company, string Location, s
 /// <param name="Name">The profile's group label, or empty for skills without one.</param>
 public sealed record SkillGroup(string Name, IReadOnlyList<string> Skills);
 
-public sealed record ResumeProject(string Name, string Description, IReadOnlyList<string> Technologies, string Url)
+/// <param name="Organization">The employer it was delivered for; empty for a personal project.</param>
+public sealed record ResumeProject(string Name, string Organization, string Description, IReadOnlyList<string> Technologies, string Url)
 {
+    public bool IsWork => Organization.Trim().Length > 0;
+
     /// <summary>
     /// The name without a trailing "(placement, year)", which is how resumes write hackathon results:
     /// "Impact Hack (Top 10 Finalist, 2023)" has the title "Impact Hack".
