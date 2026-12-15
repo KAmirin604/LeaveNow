@@ -100,6 +100,27 @@ public partial class QuestPdfResumeRendererTests
     }
 
     [Fact]
+    public void Projects_list_work_ones_first_under_their_company_then_personal_ones()
+    {
+        var profile = new ProfileData
+        {
+            Contact = new ContactInfo { FullName = "Aisha Rahman" },
+            Projects =
+            [
+                new ProjectEntry { Name = "LedgerLite", Description = "A small ledger library." },
+                new ProjectEntry { Name = "Logistic Portal", Organization = "Acme Sdn Bhd", Description = "A freight booking portal." },
+            ],
+        };
+        var content = new TailoredContent("", [], [], [new TailoredProject(0, "A small ledger library.")], [], []);
+
+        var flat = Flat(Text(renderer.Render(TailoredResumeBuilder.Build(content, profile))));
+
+        var portal = flat.IndexOf("Logistic Portal Acme Sdn Bhd • A freight booking portal.", StringComparison.Ordinal);
+        var ledger = flat.IndexOf("LedgerLite Personal project • A small ledger library.", StringComparison.Ordinal);
+        Assert.True(portal >= 0 && ledger > portal, flat);
+    }
+
+    [Fact]
     public void A_typical_resume_is_one_page()
     {
         Assert.Equal(1, PageCount(renderer.Render(Typical())));
@@ -208,8 +229,8 @@ public partial class QuestPdfResumeRendererTests
                 ["Maintained the internal reporting site and its SQL Server reports."]),
         ],
         [
-            new ResumeProject("Impact Hack (Top 10 Finalist, 2023)", "Built a React prototype for a prepaid card that simplifies expense claims.", ["React"], ""),
-            new ResumeProject("LedgerLite", "A small double-entry ledger library for .NET.", ["C#", "PostgreSQL"], "github.com/aisha/ledgerlite"),
+            new ResumeProject("Impact Hack (Top 10 Finalist, 2023)", "", "Built a React prototype for a prepaid card that simplifies expense claims.", ["React"], ""),
+            new ResumeProject("LedgerLite", "", "A small double-entry ledger library for .NET.", ["C#", "PostgreSQL"], "github.com/aisha/ledgerlite"),
         ],
         [
             new EducationEntry

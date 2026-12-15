@@ -50,12 +50,12 @@ public static class TailoredResumeBuilder
             .Select(chosen =>
             {
                 var project = At(profile.Projects, chosen.ProjectIndex, "project");
-                return new ResumeProject(project.Name, chosen.Description.Trim(), project.Technologies, project.Url);
+                return new ResumeProject(project.Name, project.Organization.Trim(), chosen.Description.Trim(), project.Technologies, project.Url);
             });
         var leftOut = profile.Projects
             .Where((_, index) => content.Projects.All(chosen => chosen.ProjectIndex != index))
-            .Select(project => new ResumeProject(project.Name, project.Description.Trim(), project.Technologies, project.Url));
-        var projects = reworded.Concat(leftOut).ToList();
+            .Select(project => new ResumeProject(project.Name, project.Organization.Trim(), project.Description.Trim(), project.Technologies, project.Url));
+        var projects = reworded.Concat(leftOut).OrderBy(project => project.IsWork ? 0 : 1).ToList();
 
         // Achievements are few and short, and the user wants each one on every resume, such as a scholarship that
         // matches no particular job; Claude's pick is only checked, not followed.
@@ -131,7 +131,12 @@ public static class TailoredResumeBuilder
             var project = profile.Projects[chosen.ProjectIndex];
             claims.Add(new ClaimToCheck(
                 chosen.Description.Trim(),
-                [$"Project: {project.Name}", project.Description, $"Technologies: {string.Join(", ", project.Technologies)}"]));
+                [
+                    $"Project: {project.Name}",
+                    project.Organization.Trim().Length > 0 ? $"Delivered at work for {project.Organization.Trim()}" : "Personal project",
+                    project.Description,
+                    $"Technologies: {string.Join(", ", project.Technologies)}",
+                ]));
         }
 
         claims.AddRange(CoverLetter.ParagraphsOf(content.CoverLetter)

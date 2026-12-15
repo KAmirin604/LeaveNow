@@ -119,7 +119,6 @@ public sealed class AnswerResolver(ApplicantFacts facts)
             _usedBankEntries.Add(entry.Id);
             return new FieldAnswer(stored, entry.Id);
         }
-
         return null;
     }
 

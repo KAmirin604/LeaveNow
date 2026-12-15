@@ -122,6 +122,47 @@ public class TailoredResumeBuilderTests
             resume.Projects.Select(p => (p.Title, p.Description, p.IsHackathon)));
     }
 
+    [Fact]
+    public void Work_projects_come_before_personal_ones_and_keep_their_company()
+    {
+        var profile = Profile with
+        {
+            Projects =
+            [
+                new ProjectEntry { Name = "LeaveNow", Description = "A job hunting app" },
+                new ProjectEntry { Name = "Logistic Portal", Organization = " Acme Sdn Bhd ", Description = "A booking portal" },
+                new ProjectEntry { Name = "LedgerLite", Description = "A ledger library" },
+                new ProjectEntry { Name = "HR Requisition", Organization = "Acme Sdn Bhd", Description = "An onboarding workflow" },
+            ],
+        };
+        var content = Content() with { Projects = [new TailoredProject(2, "A small ledger library"), new TailoredProject(1, "A freight booking portal")] };
+
+        var resume = TailoredResumeBuilder.Build(content, profile);
+
+        Assert.Equal(
+            [("Logistic Portal", "Acme Sdn Bhd"), ("HR Requisition", "Acme Sdn Bhd"), ("LedgerLite", ""), ("LeaveNow", "")],
+            resume.Projects.Select(p => (p.Name, p.Organization)));
+    }
+
+    [Fact]
+    public void A_project_claim_says_whether_it_was_work_or_personal()
+    {
+        var profile = Profile with
+        {
+            Projects =
+            [
+                new ProjectEntry { Name = "LeaveNow", Description = "A job hunting app" },
+                new ProjectEntry { Name = "Logistic Portal", Organization = "Acme Sdn Bhd", Description = "A booking portal" },
+            ],
+        };
+        var content = Content() with { Projects = [new TailoredProject(0, "A job app"), new TailoredProject(1, "A freight portal")] };
+
+        var claims = TailoredResumeBuilder.Claims(content, profile);
+
+        Assert.Contains("Personal project", Assert.Single(claims, c => c.Text == "A job app").Facts);
+        Assert.Contains("Delivered at work for Acme Sdn Bhd", Assert.Single(claims, c => c.Text == "A freight portal").Facts);
+    }
+
     [Theory]
     [InlineData("LeaveNow", "LeaveNow", "", "")]
     [InlineData("Hackathon (2022)", "Hackathon", "", "2022")]
@@ -129,7 +170,7 @@ public class TailoredResumeBuilderTests
     [InlineData("Hack (Best Design, Finalist, 2021)", "Hack", "Best Design, Finalist", "2021")]
     public void A_project_name_splits_into_title_subtitle_and_year(string name, string title, string subtitle, string year)
     {
-        var project = new ResumeProject(name, "", [], "");
+        var project = new ResumeProject(name, "", "", [], "");
 
         Assert.Equal((title, subtitle, year), (project.Title, project.Subtitle, project.Year));
     }

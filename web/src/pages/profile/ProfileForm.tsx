@@ -106,10 +106,15 @@ export function ProfileForm({
         title="Projects"
         items={profile.projects}
         onChange={(projects) => setProfile({ ...profile, projects })}
-        createItem={() => ({ name: '', description: '', technologies: [], url: '' })}
+        createItem={() => ({ name: '', organization: '', description: '', technologies: [], url: '' })}
         renderItem={(project, update) => (
           <>
             <TextInput label="Name" value={project.name} onChange={(name) => update({ ...project, name })} />
+            <TextInput
+              label="Company (leave empty for a personal project)"
+              value={project.organization ?? ''}
+              onChange={(organization) => update({ ...project, organization })}
+            />
             <TextInput label="Link (optional)" value={project.url} onChange={(url) => update({ ...project, url })} />
             <TextArea
               label="Description"

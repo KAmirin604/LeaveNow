@@ -15,6 +15,7 @@ public sealed class QuestPdfResumeRenderer : IResumeRenderer
     private const string FontFamily = "Liberation Serif";
     private const float BodySize = 10.5f;
     private const string RangeDash = "–";
+    private const string PersonalProject = "Personal project";
 
     private static readonly Lazy<bool> FontsRegistered = new(() =>
     {
@@ -238,7 +239,12 @@ public sealed class QuestPdfResumeRenderer : IResumeRenderer
         });
 
     private static void ProjectEntry(ColumnDescriptor item, ResumeProject project) =>
-        Entry(item, project.Title, project.Subtitle, project.Year, ProjectBullets(project));
+        Entry(item, project.Title, ProjectSubtitle(project), project.Year, ProjectBullets(project));
+
+    private static string ProjectSubtitle(ResumeProject project) =>
+        project.IsHackathon ? project.Subtitle
+        : project.IsWork ? project.Organization.Trim()
+        : PersonalProject;
 
     private static IEnumerable<string> ProjectBullets(ResumeProject project)
     {
