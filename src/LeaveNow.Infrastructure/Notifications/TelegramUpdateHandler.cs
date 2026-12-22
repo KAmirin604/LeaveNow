@@ -31,7 +31,7 @@ public sealed class TelegramUpdateHandler(
     IOptions<TelegramOptions> telegramOptions,
     IOptions<DiscoveryOptions> discoveryOptions)
 {
-    public const int PendingLimit = 10;
+    public const int PendingLimit = 5;
 
     public const string Dropped = "Dropped: LeaveNow won't try this job again.";
 
