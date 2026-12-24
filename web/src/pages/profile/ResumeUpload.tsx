@@ -11,7 +11,7 @@ export function ResumeUpload({
   hasProfile: boolean
   onUploaded: (profile: ProfileResponse) => void
 }) {
-  const upload = useMutation({ mutationFn: uploadResume, onSuccess: onUploaded })
+  const upload = useMutation({ mutationKey: ['profile', 'upload'], mutationFn: uploadResume, onSuccess: onUploaded })
 
   return (
     <section className={card}>
@@ -24,7 +24,11 @@ export function ResumeUpload({
         type="file"
         accept="application/pdf,.pdf"
         disabled={upload.isPending}
-        className="mt-3 block text-sm"
+        className="mt-3 block max-w-full rounded-md text-sm text-slate-600
+          file:mr-3 file:cursor-pointer file:rounded-md file:bg-slate-900 file:px-4 file:py-2
+          file:font-semibold file:text-white enabled:hover:file:bg-slate-700
+          focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-slate-900
+          disabled:opacity-50 disabled:file:cursor-wait"
         onChange={(e) => {
           const file = e.target.files?.[0]
           e.target.value = ''

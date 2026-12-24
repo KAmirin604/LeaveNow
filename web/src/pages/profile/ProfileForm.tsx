@@ -1,5 +1,4 @@
 import { useMutation } from '@tanstack/react-query'
-import { useState } from 'react'
 import { ErrorText, ListTextArea, TextArea, TextInput } from '@/components/form'
 import { Repeatable } from '@/components/Repeatable'
 import { card, primaryButton } from '@/components/styles'
@@ -8,14 +7,15 @@ import { SkillsEditor } from './SkillsEditor'
 import type { ContactInfo, ProfileData, ProfileResponse } from '@/lib/types'
 
 export function ProfileForm({
-  initial,
+  profile,
+  setProfile,
   onSaved,
 }: {
-  initial: ProfileData
+  profile: ProfileData
+  setProfile: (data: ProfileData) => void
   onSaved: (profile: ProfileResponse) => void
 }) {
-  const [profile, setProfile] = useState(initial)
-  const save = useMutation({ mutationFn: saveProfile, onSuccess: onSaved })
+  const save = useMutation({ mutationKey: ['profile', 'save'], mutationFn: saveProfile, onSuccess: onSaved })
   const setContact = (field: keyof ContactInfo, value: string) =>
     setProfile({ ...profile, contact: { ...profile.contact, [field]: value } })
 

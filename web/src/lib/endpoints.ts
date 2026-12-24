@@ -28,6 +28,7 @@ export async function getProfile(): Promise<ProfileResponse | null> {
     throw error
   }
 }
+export const clearProfile = () => api.send<void>('DELETE', '/api/profile')
 export const saveProfile = (data: ProfileData) => api.send<ProfileResponse>('PUT', '/api/profile', data)
 export const uploadResume = (file: File) => api.upload<ProfileResponse>('/api/profile/resume', file)
 
