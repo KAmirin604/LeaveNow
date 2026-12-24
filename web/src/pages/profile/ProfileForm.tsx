@@ -1,9 +1,12 @@
 import { useMutation } from '@tanstack/react-query'
 import { ErrorText, ListTextArea, TextArea, TextInput } from '@/components/form'
-import { inputClass } from '@/components/styles'
 import { Repeatable } from '@/components/Repeatable'
 import { saveProfile } from '@/lib/endpoints'
 import { SkillsEditor } from './SkillsEditor'
+import { SummaryEditor } from './RichText'
+import { plain } from './richTextDom'
+import { BulletEditor } from './BulletEditor'
+import { cleanDescription, bulletGroups } from './projectPoints'
 import type { ContactInfo, ProfileData, ProfileResponse } from '@/lib/types'
 
 function hasContent(row: object) {
@@ -14,37 +17,10 @@ function hasContent(row: object) {
   })
 }
 
-function ProfileEntries({
-  title,
-  items,
-  onChange,
-}: {
-  title: string
-  items: string[]
-  onChange: (items: string[]) => void
-}) {
-  return (
-    <div className="space-y-2">
-      <h3 className="text-sm font-medium text-slate-700">{title}</h3>
-      <Repeatable<string>
-        inline
-        title={title}
-        items={items}
-        onChange={onChange}
-        createItem={() => ''}
-        rowClassName="grid grid-cols-[minmax(0,1fr)_2.5rem] items-end gap-2"
-        renderItem={(value, update, index) => (
-          <textarea
-            aria-label={`${title} ${index + 1}`}
-            rows={1}
-            className={`${inputClass} field-sizing-content min-h-10`}
-            value={value}
-            onChange={(e) => update(e.target.value)}
-          />
-        )}
-      />
-    </div>
-  )
+function cleanGroups(groups: string[]) {
+  return groups
+    .map((group) => group.split('\n').map((line) => line.trim()).filter(Boolean).join('\n'))
+    .filter(Boolean)
 }
 
 export function ProfileForm({
@@ -65,19 +41,32 @@ export function ProfileForm({
       className="profile-form space-y-6"
       onSubmit={(e) => {
         e.preventDefault()
+        const missingTitle = profile.certifications.findIndex((entry) =>
+          !plain(entry.split('\n')[0]).trim() && plain(entry).trim())
+        if (missingTitle >= 0) {
+          const index = profile.certifications.slice(0, missingTitle).join('\n').split('\n').length
+          const number = missingTitle === 0 ? 1 : index + 1
+          e.currentTarget.querySelector<HTMLElement>(`[aria-label="Certifications ${number}"]`)?.focus()
+          window.alert('Enter a certificate name above its courses before saving.')
+          return
+        }
         save.mutate({
           ...profile,
           skills: profile.skills.filter(hasContent),
-          roles: profile.roles.filter(hasContent),
+          roles: profile.roles
+            .map((role) => ({ ...role, bullets: cleanGroups(role.bullets) }))
+            .filter(hasContent),
           education: profile.education.filter(hasContent),
-          projects: profile.projects.filter(hasContent),
-          achievements: profile.achievements.map((value) => value.trim()).filter(Boolean),
-          certifications: profile.certifications.map((value) => value.trim()).filter(Boolean),
+          projects: profile.projects
+            .map((project) => ({ ...project, description: cleanDescription(project.description) }))
+            .filter(hasContent),
+          achievements: cleanGroups(profile.achievements).filter((line) => plain(line).trim() !== '##'),
+          certifications: cleanGroups(profile.certifications),
           languages: profile.languages.filter(hasContent),
         })
       }}
     >
-      <fieldset id="contact" tabIndex={-1} className="profile-section grid gap-5 sm:grid-cols-2 sm:gap-x-6 sm:[&>label:nth-last-child(-n+2)]:col-span-2">
+      <fieldset id="contact" tabIndex={-1} className="profile-section grid gap-5 sm:grid-cols-2 sm:gap-x-6">
         <legend>Contact</legend>
         <TextInput label="Full name" value={profile.contact.fullName} onChange={(v) => setContact('fullName', v)} />
         <TextInput label="Email" type="email" value={profile.contact.email} onChange={(v) => setContact('email', v)} />
@@ -93,7 +82,7 @@ export function ProfileForm({
           value={profile.contact.gitHubUrl ?? ''}
           onChange={(v) => setContact('gitHubUrl', v)}
         />
-        <TextArea label="Summary" value={profile.summary} onChange={(summary) => setProfile({ ...profile, summary })} />
+        <SummaryEditor value={profile.summary} onChange={(summary) => setProfile({ ...profile, summary })} />
       </fieldset>
 
       <SkillsEditor skills={profile.skills} onChange={(skills) => setProfile({ ...profile, skills })} />
@@ -122,11 +111,10 @@ export function ProfileForm({
                 />
               </div>
             </div>
-            <ListTextArea
-              label="Bullets (one per line)"
-              rows={5}
-              initialValue={role.bullets}
-              onChange={(bullets) => update({ ...role, bullets })}
+            <BulletEditor
+              label="Bullets"
+              value={role.bullets.join('\n• ')}
+              onChange={(value) => update({ ...role, bullets: bulletGroups(value) })}
             />
           </>
         )}
@@ -164,6 +152,7 @@ export function ProfileForm({
         createItem={() => ({ name: '', organization: '', description: '', technologies: [], url: '' })}
         renderItem={(project, update) => (
           <>
+            <TextInput label="Subheading (optional)" value={project.subheading ?? ''} onChange={(subheading) => update({ ...project, subheading })} />
             <TextInput label="Name" value={project.name} onChange={(name) => update({ ...project, name })} />
             <TextInput
               label="Company (leave empty for a personal project)"
@@ -171,9 +160,8 @@ export function ProfileForm({
               onChange={(organization) => update({ ...project, organization })}
             />
             <TextInput label="Link (optional)" value={project.url} onChange={(url) => update({ ...project, url })} />
-            <TextArea
+            <BulletEditor
               label="Description"
-              rows={3}
               value={project.description}
               onChange={(description) => update({ ...project, description })}
             />
@@ -190,15 +178,17 @@ export function ProfileForm({
 
       <fieldset id="achievements" tabIndex={-1} className="profile-section space-y-5">
         <legend>Achievements and certifications</legend>
-        <ProfileEntries
-          title="Achievements"
-          items={profile.achievements}
-          onChange={(achievements) => setProfile({ ...profile, achievements })}
+        <BulletEditor
+          label="Achievements"
+          allowHeadings
+          value={profile.achievements.join('\n• ')}
+          onChange={(value) => setProfile({ ...profile, achievements: bulletGroups(value) })}
         />
-        <ProfileEntries
-          title="Certifications"
-          items={profile.certifications}
-          onChange={(certifications) => setProfile({ ...profile, certifications })}
+        <BulletEditor
+          label="Certifications"
+          certificateMode
+          value={profile.certifications.join('\n• ')}
+          onChange={(value) => setProfile({ ...profile, certifications: bulletGroups(value) })}
         />
       </fieldset>
 

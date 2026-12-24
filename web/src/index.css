@@ -86,3 +86,8 @@
 .settings-section .settings-action {
   @apply rounded-lg px-4 py-2.5 text-sm font-semibold;
 }
+
+.rich-line:empty::before {
+  content: attr(data-placeholder);
+  @apply pointer-events-none text-slate-400;
+}
