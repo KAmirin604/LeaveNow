@@ -1,5 +1,6 @@
 import { useMutation } from '@tanstack/react-query'
 import { ErrorText, ListTextArea, TextArea, TextInput } from '@/components/form'
+import { inputClass } from '@/components/styles'
 import { Repeatable } from '@/components/Repeatable'
 import { saveProfile } from '@/lib/endpoints'
 import { SkillsEditor } from './SkillsEditor'
@@ -11,6 +12,39 @@ function hasContent(row: object) {
     if (typeof value === 'string') return value.trim() !== ''
     return value != null
   })
+}
+
+function ProfileEntries({
+  title,
+  items,
+  onChange,
+}: {
+  title: string
+  items: string[]
+  onChange: (items: string[]) => void
+}) {
+  return (
+    <div className="space-y-2">
+      <h3 className="text-sm font-medium text-slate-700">{title}</h3>
+      <Repeatable<string>
+        inline
+        title={title}
+        items={items}
+        onChange={onChange}
+        createItem={() => ''}
+        rowClassName="grid grid-cols-[minmax(0,1fr)_2.5rem] items-end gap-2"
+        renderItem={(value, update, index) => (
+          <textarea
+            aria-label={`${title} ${index + 1}`}
+            rows={1}
+            className={`${inputClass} field-sizing-content min-h-10`}
+            value={value}
+            onChange={(e) => update(e.target.value)}
+          />
+        )}
+      />
+    </div>
+  )
 }
 
 export function ProfileForm({
@@ -37,6 +71,8 @@ export function ProfileForm({
           roles: profile.roles.filter(hasContent),
           education: profile.education.filter(hasContent),
           projects: profile.projects.filter(hasContent),
+          achievements: profile.achievements.map((value) => value.trim()).filter(Boolean),
+          certifications: profile.certifications.map((value) => value.trim()).filter(Boolean),
           languages: profile.languages.filter(hasContent),
         })
       }}
@@ -148,15 +184,14 @@ export function ProfileForm({
 
       <fieldset id="achievements" tabIndex={-1} className="profile-section space-y-5">
         <legend>Achievements and certifications</legend>
-        <ListTextArea
-          label="Achievements (one per line, including awards, talks or open source)"
-          initialValue={profile.achievements}
+        <ProfileEntries
+          title="Achievements"
+          items={profile.achievements}
           onChange={(achievements) => setProfile({ ...profile, achievements })}
         />
-
-        <ListTextArea
-          label="Certifications (one per line)"
-          initialValue={profile.certifications}
+        <ProfileEntries
+          title="Certifications"
+          items={profile.certifications}
           onChange={(certifications) => setProfile({ ...profile, certifications })}
         />
       </fieldset>

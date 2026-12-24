@@ -1,6 +1,6 @@
 import { useState, type ReactNode } from 'react'
 
-export function Repeatable<T extends object>({
+export function Repeatable<T>({
   title,
   description,
   inline = false,
@@ -16,7 +16,7 @@ export function Repeatable<T extends object>({
   items: T[]
   onChange: (items: T[]) => void
   createItem: () => T
-  renderItem: (item: T, update: (item: T) => void) => ReactNode
+  renderItem: (item: T, update: (item: T) => void, index: number) => ReactNode
   rowClassName?: string
 }) {
   // Keep placeholder rows local so focus alone never edits the form.
@@ -45,7 +45,7 @@ export function Repeatable<T extends object>({
             }
           }}
         >
-          {renderItem(item, (next) => update(index, next))}
+          {renderItem(item, (next) => update(index, next), index)}
           {index < items.length && (
             <button
               type="button"
