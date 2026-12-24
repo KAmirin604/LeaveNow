@@ -133,5 +133,5 @@ public static class ProfileMerge
         return result;
     }
 
-    private static string Key(string text) => WordText.Normalize(text);
+    private static string Key(string text) => WordText.Normalize(ResumeFormatting.Plain(text));
 }

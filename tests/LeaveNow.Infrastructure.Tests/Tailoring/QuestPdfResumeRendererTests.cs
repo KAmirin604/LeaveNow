@@ -13,6 +13,27 @@ public partial class QuestPdfResumeRendererTests
     private static readonly string[] SectionHeadings =
         ["SUMMARY", "WORK EXPERIENCE", "EDUCATION", "PROJECTS", "ACHIEVEMENTS", "SKILLS", "CERTIFICATIONS"];
 
+    [Fact]
+    public void Renders_group_titles_once_and_styles_selected_words_without_printing_tags()
+    {
+        var project = new ResumeProject("App", "", "Built [u]tools[/u]", [], "") { Subheading = "Academic Projects" };
+        var pdf = renderer.Render(Typical() with
+        {
+            Summary = "Built [b]Zebra[/b] with [i]Quartz[/i]",
+            Projects = [project, project with { Name = "Demo" }],
+            Achievements = ["## Honours", "Gold medal"],
+        });
+        var text = Flat(Text(pdf));
+        Assert.Single(Regex.Matches(text, "Academic Projects"));
+        Assert.Contains("Honours", text);
+        Assert.DoesNotContain("##", text);
+        Assert.DoesNotContain("[/", text);
+        using var doc = PdfDocument.Open(pdf);
+        var letters = doc.GetPage(1).Letters;
+        Assert.Contains(letters, l => l.Value == "Z" && l.FontName.Contains("Bold"));
+        Assert.Contains(letters, l => l.Value == "Q" && l.FontName.Contains("Italic"));
+    }
+
     private readonly QuestPdfResumeRenderer renderer = new();
 
     public QuestPdfResumeRendererTests() => QuestPDF.Settings.License = LicenseType.Community;

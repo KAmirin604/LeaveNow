@@ -10,6 +10,12 @@ public static class TailoringPrompts
 
         Choose and reword. Never add a fact.
         - Aim for a full two-page resume. Lead with what fits this job best; leave out only what has nothing to do with it.
+        - Formatting: preserve all [b]bold[/b], [i]italic[/i] and [u]underlined[/u] phrases verbatim, including
+          nested tags. Keep formatted bullets separate and in their original roles. Keep formatted certificates.
+          In the summary, role bullets and project descriptions, selectively wrap a short job-relevant technology
+          or measurable result in [b]...[/b] when useful. Never bold whole paragraphs. Close tags on the same line.
+          Project subheadings and achievement lines starting with ## are fixed group labels, not claims.
+          Never put formatting tags in skills, cover letters or other fields.
         - summary: two to four sentences about the candidate, using only profile facts, aimed at this job.
         - skills: names copied exactly from the profile's skills, most relevant to the job first.
         - roles: the profile roles to show, by roleIndex. Show every recent role. For each, write bullets reworded for

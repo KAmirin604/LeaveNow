@@ -22,7 +22,11 @@ public static class TailoredResumeBuilder
         var skills = SkillGroups(content.Skills, profile.Skills);
 
         RequireDistinct(content.Roles.Select(r => r.RoleIndex), "role");
-        var roles = content.Roles
+        var omitted = profile.Roles.Select((role, index) => (role, index))
+            .Where(entry => entry.role.Bullets.Any(ResumeFormatting.HasStyle)
+                && content.Roles.All(r => r.RoleIndex != entry.index))
+            .Select(entry => new TailoredRole(entry.index, []));
+        var roles = content.Roles.Concat(omitted)
             .Select(chosen =>
             {
                 var role = At(profile.Roles, chosen.RoleIndex, "role");
@@ -39,8 +43,13 @@ public static class TailoredResumeBuilder
                     }
                 }
 
+                var bullets = RoleBullets(role, chosen).ToList();
                 return new ResumeRole(role.Title, role.Company, role.Location, role.StartDate, role.EndDate,
-                    chosen.Bullets.Select(b => b.Text.Trim()).Where(t => t.Length > 0).ToList());
+                    bullets.Select(b => b.Text).ToList())
+                {
+                    Emphasized = bullets.Where(b => b.Sources.Any(i => ResumeFormatting.HasStyle(role.Bullets[i])))
+                        .Select(b => b.Text).ToHashSet(),
+                };
             })
             .OrderByDescending(role => role.SortKey)
             .ToList();
@@ -50,12 +59,16 @@ public static class TailoredResumeBuilder
             .Select(chosen =>
             {
                 var project = At(profile.Projects, chosen.ProjectIndex, "project");
-                return new ResumeProject(project.Name, project.Organization.Trim(), chosen.Description.Trim(), project.Technologies, project.Url);
+                return Project(project, RewritePoints(project.Description, chosen.Description));
             });
         var leftOut = profile.Projects
             .Where((_, index) => content.Projects.All(chosen => chosen.ProjectIndex != index))
-            .Select(project => new ResumeProject(project.Name, project.Organization.Trim(), project.Description.Trim(), project.Technologies, project.Url));
+            .Select(project => Project(project, project.Description.Trim()));
         var projects = reworded.Concat(leftOut).OrderBy(project => project.IsWork ? 0 : 1).ToList();
+
+        // Keep projects in the same named group together even when Claude ranks them apart.
+        if (projects.Any(p => p.Subheading.Length > 0))
+            projects = projects.GroupBy(p => p.Subheading, StringComparer.OrdinalIgnoreCase).SelectMany(g => g).ToList();
 
         // Achievements are few and short, and the user wants each one on every resume, such as a scholarship that
         // matches no particular job; Claude's pick is only checked, not followed.
@@ -63,17 +76,66 @@ public static class TailoredResumeBuilder
 
         return new ResumeDocument(
             profile.Contact,
-            content.Summary.Trim(),
+            ResumeFormatting.Preserve(profile.Summary, content.Summary),
             skills,
             roles,
             projects,
             profile.Education,
-            Pick(profile.Certifications, content.Certifications, "certification"),
+            Pick(profile.Certifications, content.Certifications, "certification")
+                .Concat(profile.Certifications.Where(ResumeFormatting.HasStyle)).Distinct().ToList(),
             profile.Achievements
-                .Where(achievement => !string.IsNullOrWhiteSpace(achievement) && !projects.Any(project => Repeats(achievement, project)))
+                .Where(achievement => !string.IsNullOrWhiteSpace(achievement))
+                .Where(achievement => ResumeFormatting.HasStyle(achievement)
+                    || achievement.StartsWith("## ", StringComparison.Ordinal)
+                    || !projects.Any(project => Repeats(achievement, project)))
                 .Select(achievement => achievement.Trim())
                 .ToList(),
             profile.Languages);
+    }
+
+    private static ResumeProject Project(ProjectEntry project, string description) =>
+        new(project.Name, project.Organization.Trim(), description, project.Technologies, project.Url)
+        {
+            Subheading = project.Subheading.Trim(),
+        };
+
+    private static IEnumerable<TailoredBullet> RoleBullets(WorkRole role, TailoredRole chosen)
+    {
+        var shown = new HashSet<int>();
+        foreach (var bullet in chosen.Bullets)
+        {
+            var sources = bullet.Sources.Select(i => role.Bullets[i]).ToList();
+            if (sources.Any(ResumeFormatting.HasStyle))
+            {
+                // A merged rewrite cannot safely place emphasis from multiple sources.
+                foreach (var index in bullet.Sources.Where(shown.Add))
+                {
+                    var text = sources.Count == 1 ? RewritePoints(role.Bullets[index], bullet.Text) : role.Bullets[index];
+                    yield return new TailoredBullet(text, [index]);
+                }
+            }
+            else if (!string.IsNullOrWhiteSpace(bullet.Text)) yield return bullet with { Text = bullet.Text.Trim() };
+        }
+        for (var i = 0; i < role.Bullets.Count; i++)
+            if (!shown.Contains(i) && ResumeFormatting.HasStyle(role.Bullets[i])) yield return new TailoredBullet(role.Bullets[i], [i]);
+    }
+
+    private static string RewritePoints(string original, string tailored)
+    {
+        var source = original.Split('\n', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries);
+        if (source.Length <= 1) return ResumeFormatting.Preserve(original, tailored);
+
+        // Don't guess which point a rewritten detail belongs to if the model collapsed rows.
+        var lines = tailored.Split('\n', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries);
+        if (lines.Length != source.Length) return original.Trim();
+        for (var i = 0; i < lines.Length; i++)
+        {
+            var text = lines[i].TrimStart('•', '○').TrimStart();
+            if (text.Length == 0) return original.Trim();
+            text = ResumeFormatting.Preserve(source[i].TrimStart('•', '○').TrimStart(), text);
+            lines[i] = i == 0 ? text : (source[i].StartsWith('•') ? "• " : "○ ") + text;
+        }
+        return string.Join('\n', lines);
     }
 
     private static List<SkillGroup> SkillGroups(List<string> chosen, List<Skill> profileSkills)
@@ -97,7 +159,7 @@ public static class TailoredResumeBuilder
     private static bool Repeats(string achievement, ResumeProject project)
     {
         var title = WordText.Normalize(project.Title);
-        var text = WordText.Normalize(achievement);
+        var text = WordText.Normalize(ResumeFormatting.Plain(achievement));
         return title.Length > 0 && (text == title || text.StartsWith(title + " ", StringComparison.Ordinal));
     }
 
@@ -112,13 +174,13 @@ public static class TailoredResumeBuilder
         var claims = new List<ClaimToCheck>();
         if (!string.IsNullOrWhiteSpace(content.Summary))
         {
-            claims.Add(new ClaimToCheck(content.Summary.Trim(), ["The whole profile, given separately."]));
+            claims.Add(new ClaimToCheck(ResumeFormatting.Preserve(profile.Summary, content.Summary), ["The whole profile, given separately."]));
         }
 
         foreach (var chosen in content.Roles)
         {
             var role = profile.Roles[chosen.RoleIndex];
-            foreach (var bullet in chosen.Bullets)
+            foreach (var bullet in RoleBullets(role, chosen))
             {
                 claims.Add(new ClaimToCheck(
                     bullet.Text.Trim(),
@@ -130,7 +192,7 @@ public static class TailoredResumeBuilder
         {
             var project = profile.Projects[chosen.ProjectIndex];
             claims.Add(new ClaimToCheck(
-                chosen.Description.Trim(),
+                RewritePoints(project.Description, chosen.Description),
                 [
                     $"Project: {project.Name}",
                     project.Organization.Trim().Length > 0 ? $"Delivered at work for {project.Organization.Trim()}" : "Personal project",
@@ -141,7 +203,8 @@ public static class TailoredResumeBuilder
 
         claims.AddRange(CoverLetter.ParagraphsOf(content.CoverLetter)
             .Select(paragraph => new ClaimToCheck(paragraph, ["Cover letter paragraph, check against the whole profile."])));
-        return claims;
+        return claims.Select(c => new ClaimToCheck(ResumeFormatting.Plain(c.Text),
+            c.Facts.Select(ResumeFormatting.Plain).ToList())).ToList();
     }
 
     private static T At<T>(IReadOnlyList<T> items, int index, string what) =>

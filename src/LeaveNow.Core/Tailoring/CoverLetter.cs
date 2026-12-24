@@ -12,7 +12,7 @@ public sealed partial record CoverLetter(ContactInfo Contact, IReadOnlyList<stri
     /// <summary>The letter for <paramref name="content"/>, or null when it has no cover letter.</summary>
     public static CoverLetter? From(TailoredContent content, ContactInfo contact)
     {
-        var paragraphs = ParagraphsOf(content.CoverLetter);
+        var paragraphs = ParagraphsOf(ResumeFormatting.Plain(content.CoverLetter));
         return paragraphs.Count == 0 ? null : new CoverLetter(contact, paragraphs);
     }
 

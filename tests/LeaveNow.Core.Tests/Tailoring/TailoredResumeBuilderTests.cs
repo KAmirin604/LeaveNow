@@ -5,6 +5,44 @@ namespace LeaveNow.Core.Tests.Tailoring;
 
 public class TailoredResumeBuilderTests
 {
+    [Fact]
+    public void Project_points_retain_their_levels_even_if_the_rewrite_drops_markers_or_lines()
+    {
+        const string original = "First\nLegacy detail\n• Second\n○ Detail";
+        var profile = Profile with { Projects = [Profile.Projects[0] with { Description = original }] };
+        var content = Content() with { Projects = [new TailoredProject(0, "A\nB\nC\nD")] };
+        Assert.Equal("A\n○ B\n• C\n○ D", TailoredResumeBuilder.Build(content, profile).Projects.Single().Description);
+        var collapsed = content with { Projects = [new TailoredProject(0, "One line")] };
+        Assert.Equal(original, TailoredResumeBuilder.Build(collapsed, profile).Projects.Single().Description);
+    }
+
+    [Fact]
+    public void Keeps_user_formats_and_headings_when_the_model_forgets_and_accepts_new_emphasis()
+    {
+        var profile = Profile with
+        {
+            Summary = "Engineer using [b]C#[/b]",
+            Roles = [Profile.Roles[0] with { Bullets = ["Used [u]SQL[/u]", "[i]Led team[/i]"] }],
+            Projects = [Profile.Projects[0] with { Subheading = "Academic", Description = "Built [b]app[/b]\n○ Used SQL" }],
+            Achievements = ["## Awards", "[i]Winner[/i]"],
+        };
+        var content = Content() with
+        {
+            Roles = [new TailoredRole(0, [new TailoredBullet("Used SQL", [0])])],
+            Projects = [new TailoredProject(0, "Built app\nUsed [b]SQL[/b]")],
+        };
+        var resume = TailoredResumeBuilder.Build(content, profile);
+        Assert.Equal(profile.Summary, resume.Summary);
+        Assert.Equal(profile.Roles[0].Bullets, resume.Roles.Single().Bullets);
+        var omitted = TailoredResumeBuilder.Build(content with { Roles = [] }, profile);
+        Assert.Equal(profile.Roles[0].Bullets, omitted.Roles.Single().Bullets);
+        Assert.Empty(omitted.Shortened());
+        Assert.Equal("Academic", resume.Projects.Single().Subheading);
+        Assert.Equal("Built [b]app[/b]\n○ Used [b]SQL[/b]", resume.Projects.Single().Description);
+        Assert.Equal(profile.Achievements, resume.Achievements);
+        Assert.All(TailoredResumeBuilder.Claims(content, profile), c => Assert.DoesNotContain("[b]", c.Text));
+    }
+
     private static readonly ProfileData Profile = new()
     {
         Contact = new ContactInfo { FullName = "Aisha Rahman", Email = "aisha@example.com", Phone = "+60 12-345 6789" },

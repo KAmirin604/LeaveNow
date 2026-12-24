@@ -27,6 +27,8 @@ public static class ResumePrompts
           Spoken languages listed among the skills go in languages, not skills.
         - summary: the resume's own summary or objective section, word for word; empty if there is none.
         - achievements: awards, competitions, honours, representations, talks, open source work and similar achievements that are not part of a role, one per item, as written in the resume.
+        - Copy an explicit project group heading such as ACADEMIC PROJECTS into each member's subheading,
+          otherwise use an empty string. Keep explicit achievement group titles as separate items prefixed by ## and a space.
         - projects: url only when the resume gives the project's link, otherwise an empty string. organization: the
           employer a project was delivered for, when the resume says so, otherwise an empty string.
         - languages: spoken languages the resume lists, each with its level as written (empty string if none is given).
@@ -105,9 +107,10 @@ public static class ResumePrompts
               "items": {
                 "type": "object",
                 "additionalProperties": false,
-                "required": ["name", "organization", "description", "technologies", "url"],
+                "required": ["name", "subheading", "organization", "description", "technologies", "url"],
                 "properties": {
                   "name": { "type": "string" },
+                  "subheading": { "type": "string" },
                   "organization": { "type": "string" },
                   "description": { "type": "string" },
                   "technologies": { "type": "array", "items": { "type": "string" } },

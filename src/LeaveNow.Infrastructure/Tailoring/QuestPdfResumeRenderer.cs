@@ -86,7 +86,7 @@ public sealed class QuestPdfResumeRenderer : IResumeRenderer
                 if (!string.IsNullOrWhiteSpace(resume.Summary))
                 {
                     Heading(column, "SUMMARY");
-                    column.Item().Text(resume.Summary);
+                    column.Item().Text(text => Inline(text, resume.Summary));
                 }
 
                 Section(column, "WORK EXPERIENCE", resume.Roles, (item, role) =>
@@ -94,19 +94,42 @@ public sealed class QuestPdfResumeRenderer : IResumeRenderer
 
                 Section(column, "EDUCATION", resume.Education, Education);
 
-                Section(column, "PROJECTS", resume.Projects.Where(p => !p.IsHackathon).ToList(), ProjectEntry);
+                var projects = resume.Projects.Where(p => !p.IsHackathon || p.Subheading.Length > 0).ToList();
+                Section(column, "PROJECTS", projects.Select((project, index) => (project, index)).ToList(), (item, entry) =>
+                {
+                    var heading = entry.project.Subheading;
+                    if (heading.Length > 0 && (entry.index == 0 ||
+                        !heading.Equals(projects[entry.index - 1].Subheading, StringComparison.OrdinalIgnoreCase)))
+                        Subheading(item, heading);
+                    ProjectEntry(item, entry.project);
+                });
 
                 // Dated hackathon results first, each with its project, then the one-line achievements as one bullet list.
-                var achievements = resume.Projects.Where(p => p.IsHackathon)
+                var achievements = resume.Projects.Where(p => p.IsHackathon && p.Subheading.Length == 0)
                     .Select(project => (Action<ColumnDescriptor>)(item => ProjectEntry(item, project)))
                     .ToList();
                 if (resume.Achievements.Count > 0)
                 {
                     achievements.Add(item =>
                     {
+                        string? heading = null;
                         foreach (var line in resume.Achievements)
                         {
-                            BulletGroup(item, line);
+                            if (line.StartsWith("## ", StringComparison.Ordinal))
+                            {
+                                heading = line[3..].Trim();
+                                continue;
+                            }
+                            if (!string.IsNullOrEmpty(heading))
+                            {
+                                item.Item().PreventPageBreak().Column(group =>
+                                {
+                                    Subheading(group, heading);
+                                    BulletGroup(group, line);
+                                });
+                                heading = null;
+                            }
+                            else BulletGroup(item, line);
                         }
                     });
                 }
@@ -262,6 +285,20 @@ public sealed class QuestPdfResumeRenderer : IResumeRenderer
         });
     }
 
+    private static void Subheading(ColumnDescriptor item, string title) =>
+        item.Item().PaddingTop(3).PaddingBottom(1).Text(ResumeFormatting.Plain(title)).FontSize(11).Bold();
+
+    private static void Inline(TextDescriptor text, string value, bool bold = false)
+    {
+        foreach (var run in ResumeFormatting.Runs(value))
+        {
+            var span = text.Span(run.Text);
+            if (bold || run.Bold) span.Bold();
+            if (run.Italic) span.Italic();
+            if (run.Underline) span.Underline();
+        }
+    }
+
     private static void BulletGroup(ColumnDescriptor column, string entry, bool bold = false)
     {
         var lines = entry.Split('\n', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries);
@@ -275,8 +312,7 @@ public sealed class QuestPdfResumeRenderer : IResumeRenderer
                 if (value.StartsWith("https://", StringComparison.OrdinalIgnoreCase)
                     || value.StartsWith("http://", StringComparison.OrdinalIgnoreCase))
                     WebLink(text, value);
-                else if (bold && !nested) text.Span(value).Bold();
-                else text.Span(value);
+                else Inline(text, value, bold && !nested);
             }, nested);
         }
     }
@@ -298,7 +334,7 @@ public sealed class QuestPdfResumeRenderer : IResumeRenderer
     private static string ProjectSubtitle(ResumeProject project) =>
         project.IsHackathon ? project.Subtitle
         : project.IsWork ? project.Organization.Trim()
-        : PersonalProject;
+        : project.Subheading.Length > 0 ? "" : PersonalProject;
 
     private static void Education(ColumnDescriptor item, EducationEntry entry)
     {
