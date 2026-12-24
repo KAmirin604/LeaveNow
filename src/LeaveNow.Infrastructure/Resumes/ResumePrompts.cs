@@ -8,6 +8,9 @@ public static class ResumePrompts
         Rules:
         - Copy facts exactly as written. Never invent, infer, embellish or reword.
         - If something is missing, use an empty string or an empty array.
+        - Education: keep the full degree and programme in qualification. For cgpa, copy only the stated
+          cumulative GPA value, including all decimals and any scale (e.g. 3.8027 or 3.90/4.00).
+          Do not repeat it in qualification or details. Never calculate it or use a semester GPA.
         - Dates: use YYYY-MM when month and year are given, YYYY when only the year is given, and "Present" for a current role.
         - Put each bullet point of a role in its own string, without the bullet character.
         - skills: individual skills or technologies, one per item, with the name as written in the resume.
@@ -78,10 +81,11 @@ public static class ResumePrompts
               "items": {
                 "type": "object",
                 "additionalProperties": false,
-                "required": ["institution", "qualification", "startDate", "endDate", "details"],
+                "required": ["institution", "qualification", "cgpa", "startDate", "endDate", "details"],
                 "properties": {
                   "institution": { "type": "string" },
                   "qualification": { "type": "string" },
+                  "cgpa": { "type": "string" },
                   "startDate": { "type": "string" },
                   "endDate": { "type": "string" },
                   "details": { "type": "string" }

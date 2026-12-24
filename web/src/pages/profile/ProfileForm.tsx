@@ -131,7 +131,7 @@ export function ProfileForm({
         title="Education"
         items={profile.education}
         onChange={(education) => setProfile({ ...profile, education })}
-        createItem={() => ({ institution: '', qualification: '', startDate: '', endDate: '', details: '' })}
+        createItem={() => ({ institution: '', qualification: '', cgpa: '', startDate: '', endDate: '', details: '' })}
         renderItem={(entry, update) => (
           <div className="grid items-end gap-4 sm:grid-cols-2 sm:gap-x-6">
             <TextInput
@@ -146,6 +146,7 @@ export function ProfileForm({
             />
             <TextInput label="Start" value={entry.startDate} onChange={(startDate) => update({ ...entry, startDate })} />
             <TextInput label="End" value={entry.endDate} onChange={(endDate) => update({ ...entry, endDate })} />
+            <TextInput label="CGPA (optional)" value={entry.cgpa ?? ''} onChange={(cgpa) => update({ ...entry, cgpa })} />
             <TextInput label="Details" value={entry.details} onChange={(details) => update({ ...entry, details })} />
           </div>
         )}

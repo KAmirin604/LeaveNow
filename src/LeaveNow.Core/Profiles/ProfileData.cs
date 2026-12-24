@@ -90,6 +90,7 @@ public sealed record EducationEntry
 {
     public string Institution { get; init; } = "";
     public string Qualification { get; init; } = "";
+    public string Cgpa { get; init; } = "";
     public string StartDate { get; init; } = "";
     public string EndDate { get; init; } = "";
     public string Details { get; init; } = "";

@@ -44,6 +44,17 @@ public partial class QuestPdfResumeRendererTests
     }
 
     [Fact]
+    public void Prints_optional_cgpa_once_next_to_the_degree_and_preserves_other_details()
+    {
+        var school = new EducationEntry { Qualification = "BSc (Honours)", Cgpa = "3.8027", Details = "CGPA: 3.8027; Dean's List" };
+        var resume = Typical() with { Education = [school, new EducationEntry { Qualification = "Diploma" }] };
+        var text = Flat(Text(renderer.Render(resume)));
+        Assert.Contains("BSc (Honours) | CGPA: 3.8027", text);
+        Assert.Single(Regex.Matches(text, "CGPA"));
+        Assert.Contains("Dean's List", text);
+    }
+
+    [Fact]
     public void Writes_dates_as_month_names_and_years_with_a_dash()
     {
         var flat = Flat(Text(renderer.Render(Typical())));

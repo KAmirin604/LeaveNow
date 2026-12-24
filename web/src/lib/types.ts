@@ -12,6 +12,7 @@ export type WorkRole = {
 export type EducationEntry = {
   institution: string
   qualification: string
+  cgpa?: string
   startDate: string
   endDate: string
   details: string

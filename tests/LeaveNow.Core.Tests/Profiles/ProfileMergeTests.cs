@@ -5,6 +5,16 @@ namespace LeaveNow.Core.Tests.Profiles;
 
 public class ProfileMergeTests
 {
+    [Fact]
+    public void Import_fills_missing_cgpa_and_preserves_the_saved_precision()
+    {
+        var school = new EducationEntry { Institution = "University", Qualification = "Bachelor of Engineering (Honours)" };
+        ProfileData WithGrade(string grade) => new() { Education = [school with { Cgpa = grade }] };
+        var result = ProfileMerge.Merge(WithGrade(""), WithGrade("3.8027"));
+        Assert.Equal("3.8027", result.Profile.Education.Single().Cgpa);
+        Assert.Equal("3.8027", ProfileMerge.Merge(result.Profile, WithGrade("3.80")).Profile.Education.Single().Cgpa);
+    }
+
     private static readonly ProfileData Edited = new()
     {
         Contact = new ContactInfo { FullName = "Aisha Rahman", Email = "aisha@example.com", Phone = "" },

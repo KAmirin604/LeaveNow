@@ -41,6 +41,7 @@ public static class ProfileMerge
             {
                 StartDate = Fill(mine.StartDate, theirs.StartDate),
                 EndDate = Fill(mine.EndDate, theirs.EndDate),
+                Cgpa = Fill(mine.Cgpa, theirs.Cgpa, $"CGPA at {mine.Institution}", added),
                 Details = Fill(mine.Details, theirs.Details),
             }, e => $"Education: {e.Qualification}, {e.Institution}", added),
             Projects = Union(current.Projects, parsed.Projects, p => p.Name, (mine, theirs) => mine with

@@ -92,8 +92,7 @@ public sealed class QuestPdfResumeRenderer : IResumeRenderer
                 Section(column, "WORK EXPERIENCE", resume.Roles, (item, role) =>
                     Entry(item, role.Company, role.Title, Range(role.StartDate, role.EndDate), role.Bullets));
 
-                Section(column, "EDUCATION", resume.Education, (item, entry) =>
-                    Entry(item, entry.Institution, entry.Qualification, ClassOf(entry.EndDate), DetailBullets(entry.Details)));
+                Section(column, "EDUCATION", resume.Education, Education);
 
                 Section(column, "PROJECTS", resume.Projects.Where(p => !p.IsHackathon).ToList(), ProjectEntry);
 
@@ -256,6 +255,20 @@ public sealed class QuestPdfResumeRenderer : IResumeRenderer
         {
             yield return project.Url.Trim();
         }
+    }
+
+    private static void Education(ColumnDescriptor item, EducationEntry entry)
+    {
+        var qualification = entry.Qualification.Trim();
+        var details = DetailBullets(entry.Details);
+        if (!string.IsNullOrWhiteSpace(entry.Cgpa))
+        {
+            var cgpa = $"CGPA: {entry.Cgpa.Trim()}";
+            qualification = Joined(" | ", qualification, cgpa);
+            // Older profiles may already have the same score in Details.
+            details = details.Where(line => !line.Equals(cgpa, StringComparison.OrdinalIgnoreCase));
+        }
+        Entry(item, entry.Institution, qualification, ClassOf(entry.EndDate), details);
     }
 
     private static IEnumerable<string> DetailBullets(string text) =>
