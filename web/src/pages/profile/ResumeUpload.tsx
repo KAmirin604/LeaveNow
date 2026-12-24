@@ -10,7 +10,7 @@ export function ResumeUpload({
   hasProfile: boolean
   onUploaded: (profile: ProfileResponse) => void
 }) {
-  const upload = useMutation({ mutationKey: ['profile', 'upload'], mutationFn: uploadResume, onSuccess: onUploaded })
+  const upload = useMutation({ mutationKey: ['profile', 'upload'], scope: { id: 'profile-write' }, mutationFn: uploadResume, onSuccess: onUploaded })
 
   return (
     <section id="resume" tabIndex={-1} className="profile-section">

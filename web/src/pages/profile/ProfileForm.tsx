@@ -1,4 +1,5 @@
-import { useMutation } from '@tanstack/react-query'
+import { useRef } from 'react'
+import { hashKey, useIsMutating, useMutation } from '@tanstack/react-query'
 import { ErrorText, ListTextArea, TextArea, TextInput } from '@/components/form'
 import { Repeatable } from '@/components/Repeatable'
 import { saveProfile } from '@/lib/endpoints'
@@ -23,26 +24,79 @@ function cleanGroups(groups: string[]) {
     .filter(Boolean)
 }
 
+function prepareProfile(profile: ProfileData) {
+  return {
+    ...profile,
+    skills: profile.skills.filter(hasContent),
+    roles: profile.roles
+      .map((role) => ({ ...role, bullets: cleanGroups(role.bullets) }))
+      .filter(hasContent),
+    education: profile.education.filter(hasContent),
+    projects: profile.projects
+      .map((project) => ({ ...project, description: cleanDescription(project.description) }))
+      .filter(hasContent),
+    achievements: cleanGroups(profile.achievements).filter((line) => plain(line).trim() !== '##'),
+    activities: cleanGroups(profile.activities ?? []),
+    certifications: cleanGroups(profile.certifications),
+    languages: profile.languages.filter(hasContent),
+  }
+}
+
 export function ProfileForm({
   profile,
+  saved,
   setProfile,
   onSaved,
 }: {
   profile: ProfileData
+  saved: ProfileData
   setProfile: (data: ProfileData) => void
   onSaved: (profile: ProfileResponse) => void
 }) {
-  const save = useMutation({ mutationKey: ['profile', 'save'], mutationFn: saveProfile, onSuccess: onSaved })
+  const uploading = useIsMutating({ mutationKey: ['profile', 'upload'] }) > 0
+  const pending = useRef<ProfileData | null>(null)
+  const save = useMutation({
+    mutationKey: ['profile', 'save'],
+    scope: { id: 'profile-write' },
+    mutationFn: saveProfile,
+    onSuccess: onSaved,
+    onSettled: (_, __, submitted) => {
+      if (pending.current === submitted) pending.current = null
+    },
+  })
+  const data = prepareProfile(profile)
+  const signature = hashKey([data])
+  const changed = signature !== hashKey([prepareProfile(saved)])
+  const missingTitle = profile.certifications.findIndex((entry) =>
+    !plain(entry.split('\n')[0]).trim() && plain(entry).trim())
+  const incomplete = !data.contact.fullName.trim() || missingTitle >= 0 ||
+    data.skills.some((skill) => !skill.name.trim()) ||
+    data.roles.some((role) => !role.title.trim() || !role.company.trim()) ||
+    data.languages.some((entry) => !entry.language.trim())
+
+  function persist(form: HTMLFormElement, manual = false) {
+    if (uploading) return
+    if (!manual && (incomplete || !form.checkValidity())) return
+    // Compare with the last queued write too: a user can undo an edit while it is saving.
+    if (pending.current ? hashKey([pending.current]) === signature : !changed && !manual) return
+    pending.current = data
+    save.mutate(data)
+  }
+
   const setContact = (field: keyof ContactInfo, value: string) =>
     setProfile({ ...profile, contact: { ...profile.contact, [field]: value } })
 
   return (
     <form
-      className="profile-form space-y-6"
+      className="profile-form space-y-6 [&_input]:scroll-mb-24 [&_textarea]:scroll-mb-24 [&_select]:scroll-mb-24 [&_.rich-line]:scroll-mb-24"
+      inert={uploading}
+      onBlur={(e) => {
+        if (!e.target.matches('input, textarea, select, [contenteditable]')) return
+        if (e.relatedTarget instanceof Element && e.relatedTarget.closest('[data-profile-action]')) return
+        persist(e.currentTarget)
+      }}
       onSubmit={(e) => {
         e.preventDefault()
-        const missingTitle = profile.certifications.findIndex((entry) =>
-          !plain(entry.split('\n')[0]).trim() && plain(entry).trim())
         if (missingTitle >= 0) {
           const index = profile.certifications.slice(0, missingTitle).join('\n').split('\n').length
           const number = missingTitle === 0 ? 1 : index + 1
@@ -50,21 +104,7 @@ export function ProfileForm({
           window.alert('Enter a certificate name above its courses before saving.')
           return
         }
-        save.mutate({
-          ...profile,
-          skills: profile.skills.filter(hasContent),
-          roles: profile.roles
-            .map((role) => ({ ...role, bullets: cleanGroups(role.bullets) }))
-            .filter(hasContent),
-          education: profile.education.filter(hasContent),
-          projects: profile.projects
-            .map((project) => ({ ...project, description: cleanDescription(project.description) }))
-            .filter(hasContent),
-          achievements: cleanGroups(profile.achievements).filter((line) => plain(line).trim() !== '##'),
-          activities: cleanGroups(profile.activities ?? []),
-          certifications: cleanGroups(profile.certifications),
-          languages: profile.languages.filter(hasContent),
-        })
+        persist(e.currentTarget, true)
       }}
     >
       <fieldset id="contact" tabIndex={-1} className="profile-section grid gap-5 sm:grid-cols-2 sm:gap-x-6">
@@ -229,13 +269,15 @@ export function ProfileForm({
         />
       </fieldset>
 
-      <div className="flex items-center gap-4 pb-6">
-        <button className="cursor-pointer rounded-lg bg-slate-900 px-6 py-2.5 text-sm font-semibold text-white hover:bg-slate-700 disabled:opacity-50" disabled={save.isPending}>
+      <div className="sticky bottom-0 z-10 flex flex-wrap items-center gap-3 border-t border-slate-200 bg-slate-50/95 py-3 backdrop-blur">
+        <button data-profile-action="" className="cursor-pointer rounded-lg bg-slate-900 px-6 py-2.5 text-sm font-semibold text-white hover:bg-slate-700 disabled:opacity-50" disabled={save.isPending}>
           {save.isPending ? 'Saving…' : 'Save profile'}
         </button>
-        {save.isSuccess && <span role="status" className="text-sm font-medium text-emerald-700">Saved</span>}
+        <span role="status" className="text-sm font-medium text-slate-600">
+          {save.isPending ? 'Saving…' : save.isError ? 'Not saved' : changed ? 'Unsaved changes' : save.isSuccess ? 'Saved' : ''}
+        </span>
+        {save.isError && <ErrorText error={save.error} />}
       </div>
-      {save.isError && <ErrorText error={save.error} />}
     </form>
   )
 }

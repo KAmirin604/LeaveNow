@@ -69,6 +69,7 @@ export default function ProfilePage() {
         <button
           type="button"
           className="cursor-pointer rounded-lg border border-slate-200 bg-white px-4 py-2 text-sm font-medium text-slate-600 hover:border-red-200 hover:bg-red-50 hover:text-red-700 disabled:cursor-default disabled:opacity-50"
+          data-profile-action=""
           disabled={busy || (!profile.data && !draft)}
           onClick={() => {
             if (window.confirm('Clear all saved profile fields and unsaved edits? Your original PDF and job history will be kept.')) {
@@ -87,6 +88,7 @@ export default function ProfilePage() {
           <button
             type="button"
             className="cursor-pointer rounded-lg px-3 py-2 font-semibold text-blue-800 hover:bg-blue-100 disabled:opacity-50"
+            data-profile-action=""
             disabled={busy || undo.isPending}
             onClick={() => {
               if (!draft || window.confirm('Replace your new unsaved edits with the previous form?')) {
@@ -115,6 +117,7 @@ export default function ProfilePage() {
       <ProfileForm
         key={`form-${formKey}`}
         profile={draft ?? profile.data?.data ?? emptyProfile}
+        saved={profile.data?.data ?? emptyProfile}
         setProfile={setDraft}
         onSaved={(data) => {
           store(data)
