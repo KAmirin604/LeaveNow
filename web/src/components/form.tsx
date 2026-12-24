@@ -16,15 +16,17 @@ export function TextInput({
   value,
   onChange,
   type = 'text',
+  list,
 }: {
   label: string
   value: string
   onChange: (value: string) => void
   type?: string
+  list?: string
 }) {
   return (
     <Field label={label}>
-      <input type={type} value={value} onChange={(e) => onChange(e.target.value)} className={inputClass} />
+      <input type={type} list={list} value={value} onChange={(e) => onChange(e.target.value)} className={inputClass} />
     </Field>
   )
 }
