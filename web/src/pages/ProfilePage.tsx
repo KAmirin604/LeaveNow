@@ -1,5 +1,6 @@
 import { useIsMutating, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { useEffect, useRef, useState } from 'react'
+import { useState } from 'react'
+import { SectionNavigation } from '@/components/SectionNavigation'
 import { ErrorText } from '@/components/form'
 import { clearProfile, getProfile, saveProfile } from '@/lib/endpoints'
 import type { ProfileData, ProfileResponse } from '@/lib/types'
@@ -77,7 +78,7 @@ export default function ProfilePage() {
           {clear.isPending ? 'Clearing…' : 'Clear all'}
         </button>
       </div>
-      <ProfileNavigation />
+      <SectionNavigation label="Profile sections" sections={sections} />
       {clear.isError && <ErrorText error={clear.error} />}
       {snapshot && !profile.data && (
         <div className="flex items-center justify-between gap-4 rounded-xl border border-blue-100 bg-blue-50 px-5 py-4 text-sm leading-6 text-slate-700">
@@ -134,73 +135,6 @@ const sections = [
   ['languages', 'Languages'],
   ['other', 'Other facts'],
 ] as const
-
-function ProfileNavigation() {
-  const bar = useRef<HTMLElement>(null)
-  const [active, setActive] = useState<string>('resume')
-  const target = useRef<string | null>(null)
-
-  useEffect(() => {
-    function sync() {
-      const bottom = window.scrollY + window.innerHeight >= document.documentElement.scrollHeight - 2
-      const offset = (bar.current?.offsetHeight ?? 0) + 24
-      const current = sections.findLast(([id]) => {
-        const section = document.getElementById(id)
-        return section && section.getBoundingClientRect().top <= offset
-      })
-      // Several short sections can share the same final scroll position.
-      if (bottom) {
-        setActive(target.current ?? 'other')
-      } else {
-        target.current = null
-        setActive(current?.[0] ?? 'resume')
-      }
-    }
-
-    sync()
-    window.addEventListener('scroll', sync, { passive: true })
-    window.addEventListener('resize', sync)
-    const observer = new ResizeObserver(sync)
-    observer.observe(document.body)
-    return () => {
-      window.removeEventListener('scroll', sync)
-      window.removeEventListener('resize', sync)
-      observer.disconnect()
-    }
-  }, [])
-
-  useEffect(() => {
-    const nav = bar.current
-    const button = nav?.querySelector<HTMLElement>('[aria-current]')
-    if (nav && button) nav.scrollLeft = button.offsetLeft - (nav.clientWidth - button.offsetWidth) / 2
-  }, [active])
-
-  return (
-    <nav
-      ref={bar}
-      aria-label="Profile sections"
-      className="sticky top-0 z-10 flex justify-between overflow-x-auto border-b border-slate-200 bg-slate-50 [scrollbar-width:none]"
-    >
-      {sections.map(([id, label]) => (
-        <button
-          key={id}
-          type="button"
-          aria-current={active === id ? 'location' : undefined}
-          className="shrink-0 cursor-pointer border-b-2 border-transparent px-3 py-3 text-sm font-medium text-slate-600 hover:text-slate-950 focus-visible:outline-offset-[-3px] aria-[current]:border-slate-900 aria-[current]:font-semibold aria-[current]:text-slate-950"
-          onClick={() => {
-            const section = document.getElementById(id)
-            target.current = id
-            setActive(id)
-            section?.focus({ preventScroll: true })
-            section?.scrollIntoView({ block: 'start' })
-          }}
-        >
-          {label}
-        </button>
-      ))}
-    </nav>
-  )
-}
 
 function MergeSummary({ added }: { added: string[] }) {
   return (

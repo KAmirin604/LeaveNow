@@ -3,6 +3,7 @@ import { useState, type ReactNode } from 'react'
 export function Repeatable<T extends object>({
   title,
   description,
+  inline = false,
   items,
   onChange,
   createItem,
@@ -11,13 +12,14 @@ export function Repeatable<T extends object>({
 }: {
   title: string
   description?: string
+  inline?: boolean
   items: T[]
   onChange: (items: T[]) => void
   createItem: () => T
   renderItem: (item: T, update: (item: T) => void) => ReactNode
   rowClassName?: string
 }) {
-  // Keep placeholder rows local so focus alone never edits the profile.
+  // Keep placeholder rows local so focus alone never edits the form.
   const [keys, setKeys] = useState(() => Array.from({ length: items.length + 1 }, (_, i) => i))
   const rows = keys.map((_, index) => items[index] ?? createItem())
 
@@ -29,8 +31,8 @@ export function Repeatable<T extends object>({
   }
 
   return (
-    <fieldset id={title.toLowerCase()} tabIndex={-1} className="profile-section">
-      <legend>{title}</legend>
+    <fieldset id={inline ? undefined : title.toLowerCase()} tabIndex={-1} className={inline ? 'min-w-0 space-y-4' : 'profile-section'}>
+      <legend className={inline ? 'sr-only' : undefined}>{title}</legend>
       {description && <p className="mb-5 text-sm leading-6 text-slate-600">{description}</p>}
       {rows.map((item, index) => (
         <div

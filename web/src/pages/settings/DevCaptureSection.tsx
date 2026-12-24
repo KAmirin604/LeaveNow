@@ -1,7 +1,7 @@
 import { useMutation } from '@tanstack/react-query'
 import { useState } from 'react'
 import { ErrorText, Select, TextInput } from '@/components/form'
-import { card, primaryButton, secondaryButton } from '@/components/styles'
+import { primaryButton, secondaryButton } from '@/components/styles'
 import { captureCurrentStep, openJobPageForCapture } from '@/lib/endpoints'
 import type { JobSource } from '@/lib/types'
 
@@ -14,7 +14,7 @@ export function DevCaptureSection() {
   const capture = useMutation({ mutationFn: captureCurrentStep })
 
   return (
-    <section aria-labelledby="capture-heading" className={`${card} space-y-3`}>
+    <section aria-labelledby="capture-heading" className="space-y-5">
       <div>
         <h2 id="capture-heading" className="font-semibold">
           Capture an apply form
@@ -24,14 +24,14 @@ export function DevCaptureSection() {
           step at each one. Close the window without submitting. LeaveNow never clicks anything in the form.
         </p>
       </div>
-      <div className="grid gap-3 sm:grid-cols-[10rem_1fr]">
+      <div className="grid gap-5 sm:grid-cols-[10rem_1fr]">
         <Select label="Site" value={site} options={sites} onChange={setSite} emptyLabel="Choose a site" />
         <TextInput label="Job page address" value={url} onChange={setUrl} />
       </div>
-      <div className="flex gap-2">
+      <div className="flex flex-wrap gap-3">
         <button
           type="button"
-          className={secondaryButton}
+          className={`${secondaryButton} settings-action`}
           disabled={open.isPending || site === null || url.trim() === ''}
           onClick={() => open.mutate()}
         >
@@ -39,7 +39,7 @@ export function DevCaptureSection() {
         </button>
         <button
           type="button"
-          className={primaryButton}
+          className={`${primaryButton} settings-action`}
           disabled={capture.isPending}
           onClick={() => capture.mutate()}
         >
