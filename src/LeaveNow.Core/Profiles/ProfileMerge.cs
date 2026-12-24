@@ -53,8 +53,10 @@ public static class ProfileMerge
                 Technologies = Union(mine.Technologies, theirs.Technologies, t => t, (m, _) => m, _ => "", []),
             }, p => $"Project: {p.Name}", added),
             Certifications = Union(current.Certifications, parsed.Certifications, c => c.Split('\n')[0],
-                (mine, theirs) => MergeCourses(mine, theirs, added), c => $"Certification: {c}", added),
+                (mine, theirs) => MergeDetails(mine, theirs, "Certification", added), c => $"Certification: {c}", added),
             Achievements = Union(current.Achievements, parsed.Achievements, a => a, (m, _) => m, a => $"Achievement: {a}", added),
+            Activities = Union(current.Activities, parsed.Activities, a => a.Split('\n')[0],
+                (mine, theirs) => MergeDetails(mine, theirs, "Activity", added), a => $"Activity: {a}", added),
             Languages = Union(current.Languages, parsed.Languages, l => l.Language, (mine, theirs) => mine with
             {
                 Level = Fill(mine.Level, theirs.Level),
@@ -64,14 +66,14 @@ public static class ProfileMerge
         return new ProfileMergeResult(merged, added);
     }
 
-    private static string MergeCourses(string mine, string theirs, List<string> added)
+    private static string MergeDetails(string mine, string theirs, string label, List<string> added)
     {
         var known = mine.Split('\n').Select(Key).ToHashSet();
         foreach (var detail in theirs.Split('\n').Skip(1).Select(line => line.Trim()))
         {
             if (detail.Length == 0 || !known.Add(Key(detail))) continue;
             mine += "\n" + detail;
-            added.Add($"Certification detail: {detail}");
+            added.Add($"{label} detail: {detail}");
         }
         return mine;
     }

@@ -17,6 +17,8 @@ public sealed record ResumeDocument(
     IReadOnlyList<string> Achievements,
     IReadOnlyList<LanguageEntry> Languages)
 {
+    public IReadOnlyList<string> Activities { get; init; } = [];
+
     /// <summary>
     /// Ever shorter versions of this resume, for when it runs past two pages (decision 7). First each role, oldest
     /// first, keeps only its first bullet; then each role, oldest first, loses its last bullet. Recent work stays whole

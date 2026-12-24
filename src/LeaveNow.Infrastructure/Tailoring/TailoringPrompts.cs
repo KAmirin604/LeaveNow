@@ -32,6 +32,8 @@ public static class TailoringPrompts
           The first line is a main point. Prefix subsequent main points with • and sub-points with ○.
           Unmarked lines after the first are sub-points.
         - certifications: the indices of the ones to show. Each includes its own courses and supporting details.
+        - Activities are printed verbatim in a separate section, including all supporting points. Do not
+          duplicate them in projects or achievements. Never turn attendance into an award or work experience.
         - achievements: every profile achievement appears on the resume, so list all their indices.
         - coverLetter: the body of a cover letter for this job, 150 to 200 words, in three short paragraphs separated
           by a blank line. First, why this role at this company, naming the job title and company as the job ad gives

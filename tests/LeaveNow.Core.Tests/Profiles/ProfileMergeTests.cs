@@ -6,6 +6,17 @@ namespace LeaveNow.Core.Tests.Profiles;
 public class ProfileMergeTests
 {
     [Fact]
+    public void Activity_import_adds_only_new_details_and_keeps_user_emphasis()
+    {
+        var saved = new ProfileData { Activities = ["[b]Webinar[/b]\nHosted by Academy"] };
+        var upload = new ProfileData { Activities = ["Webinar\nHosted by Academy\nNetworking", "App competition"] };
+        var merged = ProfileMerge.Merge(saved, upload).Profile;
+        Assert.Equal(["[b]Webinar[/b]\nHosted by Academy\nNetworking", "App competition"], merged.Activities);
+        Assert.Empty(merged.Achievements);
+        Assert.Empty(ProfileMerge.Merge(merged, upload).Added);
+    }
+
+    [Fact]
     public void Import_fills_missing_cgpa_and_preserves_the_saved_precision()
     {
         var school = new EducationEntry { Institution = "University", Qualification = "Bachelor of Engineering (Honours)" };

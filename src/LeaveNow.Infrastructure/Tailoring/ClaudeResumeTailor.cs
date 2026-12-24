@@ -138,6 +138,7 @@ public sealed class ClaudeResumeTailor(IClaudeJsonClient claude, IOptions<Claude
             Projects = profile.Projects.Select((project, index) => new { Index = index, project.Name, project.Subheading, project.Organization, project.Description, project.Technologies }),
             Certifications = profile.Certifications.Select((text, index) => new { Index = index, Text = text }),
             Achievements = profile.Achievements.Select((text, index) => new { Index = index, Text = text }),
+            profile.Activities,
             profile.Education,
             profile.Languages,
             profile.OtherFacts,

@@ -61,6 +61,7 @@ export function ProfileForm({
             .map((project) => ({ ...project, description: cleanDescription(project.description) }))
             .filter(hasContent),
           achievements: cleanGroups(profile.achievements).filter((line) => plain(line).trim() !== '##'),
+          activities: cleanGroups(profile.activities ?? []),
           certifications: cleanGroups(profile.certifications),
           languages: profile.languages.filter(hasContent),
         })
@@ -189,6 +190,15 @@ export function ProfileForm({
           certificateMode
           value={profile.certifications.join('\n• ')}
           onChange={(value) => setProfile({ ...profile, certifications: bulletGroups(value) })}
+        />
+      </fieldset>
+
+      <fieldset id="activities" tabIndex={-1} className="profile-section">
+        <legend>Competitions &amp; Professional Activities</legend>
+        <BulletEditor
+          label="Activities"
+          value={(profile.activities ?? []).join('\n• ')}
+          onChange={(value) => setProfile({ ...profile, activities: bulletGroups(value) })}
         />
       </fieldset>
 

@@ -24,6 +24,7 @@ public class TailoredResumeBuilderTests
             Summary = "Engineer using [b]C#[/b]",
             Roles = [Profile.Roles[0] with { Bullets = ["Used [u]SQL[/u]", "[i]Led team[/i]"] }],
             Projects = [Profile.Projects[0] with { Subheading = "Academic", Description = "Built [b]app[/b]\n○ Used SQL" }],
+            Activities = ["[b]Participant[/b] | App competition\nDeveloped a prototype", "Attendee | Webinar"],
             Achievements = ["## Awards", "[i]Winner[/i]"],
         };
         var content = Content() with
@@ -40,6 +41,7 @@ public class TailoredResumeBuilderTests
         Assert.Equal("Academic", resume.Projects.Single().Subheading);
         Assert.Equal("Built [b]app[/b]\n○ Used [b]SQL[/b]", resume.Projects.Single().Description);
         Assert.Equal(profile.Achievements, resume.Achievements);
+        Assert.Equal(profile.Activities, resume.Activities);
         Assert.All(TailoredResumeBuilder.Claims(content, profile), c => Assert.DoesNotContain("[b]", c.Text));
     }
 

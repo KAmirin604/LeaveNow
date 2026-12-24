@@ -90,7 +90,10 @@ public static class TailoredResumeBuilder
                     || !projects.Any(project => Repeats(achievement, project)))
                 .Select(achievement => achievement.Trim())
                 .ToList(),
-            profile.Languages);
+            profile.Languages)
+        {
+            Activities = profile.Activities.Where(a => !string.IsNullOrWhiteSpace(a)).ToList(),
+        };
     }
 
     private static ResumeProject Project(ProjectEntry project, string description) =>

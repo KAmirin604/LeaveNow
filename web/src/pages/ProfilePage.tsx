@@ -16,6 +16,7 @@ const emptyProfile: ProfileData = {
   projects: [],
   certifications: [],
   achievements: [],
+  activities: [],
   languages: [],
   otherFacts: '',
 }
@@ -132,6 +133,7 @@ const sections = [
   ['education', 'Education'],
   ['projects', 'Projects'],
   ['achievements', 'Achievements & certs'],
+  ['activities', 'Activities'],
   ['languages', 'Languages'],
   ['other', 'Other facts'],
 ] as const

@@ -106,6 +106,7 @@ public sealed class ClaudeJobScorer(IClaudeJsonClient claude, IOptions<ClaudeOpt
         profile.Projects,
         profile.Certifications,
         profile.Achievements,
+        profile.Activities,
         profile.Languages,
         profile.OtherFacts,
         Preferences = new

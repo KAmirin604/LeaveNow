@@ -17,6 +17,8 @@ public sealed record ProfileData
     public List<string> Certifications { get; init; } = [];
     /// <summary>Awards, talks, open source and similar.</summary>
     public List<string> Achievements { get; init; } = [];
+    /// <summary>One activity per entry, with optional supporting points on subsequent lines.</summary>
+    public List<string> Activities { get; init; } = [];
     public List<LanguageEntry> Languages { get; init; } = [];
     /// <summary>Anything true that fits nowhere else. Tailoring may use it as a fact.</summary>
     public string OtherFacts { get; init; } = "";

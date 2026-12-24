@@ -215,6 +215,20 @@ public partial class QuestPdfResumeRendererTests
     }
 
     [Fact]
+    public void Activities_have_their_own_heading_and_nested_details_without_achievements()
+    {
+        var resume = Typical() with
+        {
+            Projects = [], Achievements = [],
+            Activities = ["[b]Participant[/b] | App competition\nBuilt a prototype\nPresented a demo", "Attendee | Webinar"],
+        };
+        var flat = Flat(Text(renderer.Render(resume)));
+        Assert.DoesNotContain("ACHIEVEMENTS", flat);
+        Assert.Contains("COMPETITIONS & PROFESSIONAL ACTIVITIES", flat);
+        Assert.Matches(@"•\s*Participant \| App competition\s*○\s*Built a prototype\s*○\s*Presented a demo\s*•\s*Attendee", flat);
+    }
+
+    [Fact]
     public void Empty_sections_leave_no_heading()
     {
         var resume = Typical() with { Projects = [], Certifications = [], Achievements = [] };
@@ -225,6 +239,7 @@ public partial class QuestPdfResumeRendererTests
         Assert.Equal(-1, HeadingIndex(text, "PROJECTS"));
         Assert.Equal(-1, HeadingIndex(text, "ACHIEVEMENTS"));
         Assert.Equal(-1, HeadingIndex(text, "CERTIFICATIONS"));
+        Assert.DoesNotContain("COMPETITIONS & PROFESSIONAL ACTIVITIES", Flat(text));
     }
 
     [Fact]

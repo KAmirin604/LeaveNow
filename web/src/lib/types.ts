@@ -37,6 +37,7 @@ export type ProfileData = {
   projects: ProjectEntry[]
   certifications: string[]
   achievements: string[]
+  activities: string[]
   languages: LanguageEntry[]
   otherFacts: string
 }

@@ -139,6 +139,7 @@ public sealed class QuestPdfResumeRenderer : IResumeRenderer
                 Skills(column, resume.Skills, resume.Languages);
 
                 Section(column, "CERTIFICATIONS", resume.Certifications, (item, entry) => BulletGroup(item, entry, bold: true));
+                Section(column, "COMPETITIONS & PROFESSIONAL ACTIVITIES", resume.Activities, (item, entry) => BulletGroup(item, entry));
             });
         })).GeneratePdf();
 

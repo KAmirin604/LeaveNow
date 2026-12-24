@@ -16,7 +16,7 @@ public static class ResumePrompts
         - contact.gitHubUrl: the candidate's GitHub profile URL if stated, not a project repository.
         - certifications: one string per certificate. Keep its title, issuer and date on the first line.
           Keep each course or supporting detail on a separate following line within the same string.
-        - For achievements, keep sub-bullets on separate lines after the main point.
+        - For achievements and activities, keep sub-bullets on separate lines after the main point.
           Omit bullet symbols and join wrapped text within each point. Do not invent details.
         - Within each project description, join wrapped text and preserve one line per point. Leave the first
           main point unmarked. Prefix each later main point with • and each supporting point with ○.
@@ -26,7 +26,12 @@ public static class ResumePrompts
           group: the label the resume lists the skill under, as written without the colon (for "Backend: C#, .NET" both skills get "Backend"); empty string when the skills aren't grouped.
           Spoken languages listed among the skills go in languages, not skills.
         - summary: the resume's own summary or objective section, word for word; empty if there is none.
-        - achievements: awards, competitions, honours, representations, talks, open source work and similar achievements that are not part of a role, one per item, as written in the resume.
+        - achievements: awards, honours, distinctions, open source work and similar achievements that are not part of a role, one per item, as written in the resume.
+        - activities: copy entries from Competitions & Professional Activities, including competitions, hackathons,
+          workshops, webinars and conferences. Use one string per event: role and event title on the first line,
+          then each supporting point on its own line. Keep hosts, dates and details exactly as stated.
+          Participation or attendance alone is not an award. Do not duplicate an event in achievements or projects.
+          Preserve explicit awards listed under honours or achievements there.
         - Copy an explicit project group heading such as ACADEMIC PROJECTS into each member's subheading,
           otherwise use an empty string. Keep explicit achievement group titles as separate items prefixed by ## and a space.
         - projects: url only when the resume gives the project's link, otherwise an empty string. organization: the
@@ -40,7 +45,7 @@ public static class ResumePrompts
         {
           "type": "object",
           "additionalProperties": false,
-          "required": ["contact", "summary", "skills", "roles", "education", "projects", "certifications", "achievements", "languages", "otherFacts"],
+          "required": ["contact", "summary", "skills", "roles", "education", "projects", "certifications", "achievements", "activities", "languages", "otherFacts"],
           "properties": {
             "contact": {
               "type": "object",
@@ -119,6 +124,7 @@ public static class ResumePrompts
               }
             },
             "certifications": { "type": "array", "items": { "type": "string" } },
+            "activities": { "type": "array", "items": { "type": "string" } },
             "achievements": { "type": "array", "items": { "type": "string" } },
             "languages": {
               "type": "array",
