@@ -15,6 +15,26 @@ public class ProfileMergeTests
         Assert.Equal("3.8027", ProfileMerge.Merge(result.Profile, WithGrade("3.80")).Profile.Education.Single().Cgpa);
     }
 
+    [Fact]
+    public void Reimport_adds_only_missing_courses_without_replacing_contact_links()
+    {
+        var saved = new ProfileData
+        {
+            Contact = new ContactInfo { GitHubUrl = "github.com/saved" },
+            Certifications = ["Cloud Basics", "Networking\nRouting"],
+        };
+        var upload = new ProfileData
+        {
+            Contact = new ContactInfo { GitHubUrl = "github.com/other" },
+            Certifications = ["Cloud Basics\nStorage", "Networking\nRouting\nSwitching"],
+        };
+        var result = ProfileMerge.Merge(saved, upload);
+        Assert.Equal(["Cloud Basics\nStorage", "Networking\nRouting\nSwitching"], result.Profile.Certifications);
+        Assert.Equal("github.com/saved", result.Profile.Contact.GitHubUrl);
+        Assert.Empty(ProfileMerge.Merge(result.Profile, upload).Added);
+        Assert.Equal("github.com/other", ProfileMerge.Merge(new ProfileData(), upload).Profile.Contact.GitHubUrl);
+    }
+
     private static readonly ProfileData Edited = new()
     {
         Contact = new ContactInfo { FullName = "Aisha Rahman", Email = "aisha@example.com", Phone = "" },

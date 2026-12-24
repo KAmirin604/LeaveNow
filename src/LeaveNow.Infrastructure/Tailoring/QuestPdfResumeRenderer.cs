@@ -81,7 +81,7 @@ public sealed class QuestPdfResumeRenderer : IResumeRenderer
             Page(page);
             page.Content().Column(column =>
             {
-                Header(column, resume.Contact);
+                Header(column, resume.Contact, includeLinks: true);
 
                 if (!string.IsNullOrWhiteSpace(resume.Summary))
                 {
@@ -106,7 +106,7 @@ public sealed class QuestPdfResumeRenderer : IResumeRenderer
                     {
                         foreach (var line in resume.Achievements)
                         {
-                            Bullet(item.Item(), text => text.Span(line));
+                            BulletGroup(item, line);
                         }
                     });
                 }
@@ -115,14 +115,7 @@ public sealed class QuestPdfResumeRenderer : IResumeRenderer
 
                 Skills(column, resume.Skills, resume.Languages);
 
-                if (resume.Certifications.Count > 0)
-                {
-                    Heading(column, "CERTIFICATIONS");
-                    foreach (var line in resume.Certifications)
-                    {
-                        Bullet(column.Item(), text => text.Span(line));
-                    }
-                }
+                Section(column, "CERTIFICATIONS", resume.Certifications, (item, entry) => BulletGroup(item, entry, bold: true));
             });
         })).GeneratePdf();
 
@@ -135,7 +128,7 @@ public sealed class QuestPdfResumeRenderer : IResumeRenderer
         page.DefaultTextStyle(style => style.FontFamily(FontFamily).FontSize(BodySize).LineHeight(1.05f));
     }
 
-    private static void Header(ColumnDescriptor column, ContactInfo contact)
+    private static void Header(ColumnDescriptor column, ContactInfo contact, bool includeLinks = false)
     {
         column.Item().AlignCenter().Text(contact.FullName).FontSize(14).Bold();
         if (!string.IsNullOrWhiteSpace(contact.Location))
@@ -144,10 +137,49 @@ public sealed class QuestPdfResumeRenderer : IResumeRenderer
         }
 
         var reach = Joined($" {RangeDash} ", contact.Phone, contact.Email);
-        if (reach.Length > 0)
+        if (!includeLinks)
         {
-            column.Item().AlignCenter().Text(reach);
+            if (reach.Length > 0) column.Item().AlignCenter().Text(reach);
+            return;
         }
+
+        var profiles = new[] { contact.GitHubUrl, contact.LinkedInUrl }.Where(url => !string.IsNullOrWhiteSpace(url)).ToList();
+        if (reach.Length > 0 || profiles.Count > 0)
+        {
+            column.Item().AlignCenter().Text(text =>
+            {
+                var phone = contact.Phone.Trim();
+                var email = contact.Email.Trim();
+                if (phone.Length > 0) text.Span(phone);
+                if (email.Length > 0)
+                {
+                    if (phone.Length > 0) text.Span($" {RangeDash} ");
+                    if (System.Net.Mail.MailAddress.TryCreate(email, out var mail) && mail.Address == email
+                        && email.IndexOfAny(['?', '#', '\r', '\n']) < 0)
+                        Link(text, email, $"mailto:{email}");
+                    else
+                        text.Span(email);
+                }
+                for (var i = 0; i < profiles.Count; i++)
+                {
+                    if (reach.Length > 0 || i > 0) text.Span($" {RangeDash} ");
+                    WebLink(text, profiles[i].Trim());
+                }
+            });
+        }
+    }
+
+    private static void Link(TextDescriptor text, string value, string target) =>
+        text.Hyperlink(value, target).FontColor("#17679B").Underline();
+
+    private static void WebLink(TextDescriptor text, string value)
+    {
+        var target = value.Contains("://", StringComparison.Ordinal) ? value : $"https://{value}";
+        if (!value.Any(char.IsWhiteSpace) && Uri.TryCreate(target, UriKind.Absolute, out var uri)
+            && uri.Scheme is "http" or "https" && uri.Host.Contains('.') && uri.UserInfo.Length == 0)
+            Link(text, value, uri.AbsoluteUri);
+        else
+            text.Span(value);
     }
 
     private static void Heading(ColumnDescriptor column, string title) =>
@@ -192,7 +224,7 @@ public sealed class QuestPdfResumeRenderer : IResumeRenderer
 
         foreach (var bullet in bullets)
         {
-            Bullet(column.Item(), text => text.Span(bullet));
+            BulletGroup(column, bullet);
         }
     }
 
@@ -230,32 +262,43 @@ public sealed class QuestPdfResumeRenderer : IResumeRenderer
         });
     }
 
-    private static void Bullet(IContainer container, Action<TextDescriptor> content) =>
-        container.Row(row =>
+    private static void BulletGroup(ColumnDescriptor column, string entry, bool bold = false)
+    {
+        var lines = entry.Split('\n', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries);
+        for (var i = 0; i < lines.Length; i++)
         {
-            row.ConstantItem(18).Text("•");
+            var nested = i > 0 && !lines[i].StartsWith('•');
+            var value = lines[i].TrimStart('•', '○').TrimStart();
+            if (value.Length == 0) continue;
+            Bullet(column.Item(), text =>
+            {
+                if (value.StartsWith("https://", StringComparison.OrdinalIgnoreCase)
+                    || value.StartsWith("http://", StringComparison.OrdinalIgnoreCase))
+                    WebLink(text, value);
+                else if (bold && !nested) text.Span(value).Bold();
+                else text.Span(value);
+            }, nested);
+        }
+    }
+
+    private static void Bullet(IContainer container, Action<TextDescriptor> content, bool nested = false) =>
+        container.PaddingLeft(nested ? 18 : 0).Row(row =>
+        {
+            row.ConstantItem(18).Text(nested ? "○" : "•");
             row.RelativeItem().Text(content);
         });
 
-    private static void ProjectEntry(ColumnDescriptor item, ResumeProject project) =>
-        Entry(item, project.Title, ProjectSubtitle(project), project.Year, ProjectBullets(project));
+    private static void ProjectEntry(ColumnDescriptor item, ResumeProject project)
+    {
+        Entry(item, project.Title, ProjectSubtitle(project), project.Year, [project.Description]);
+        if (!string.IsNullOrWhiteSpace(project.Url))
+            Bullet(item.Item(), text => WebLink(text, project.Url.Trim()));
+    }
 
     private static string ProjectSubtitle(ResumeProject project) =>
         project.IsHackathon ? project.Subtitle
         : project.IsWork ? project.Organization.Trim()
         : PersonalProject;
-
-    private static IEnumerable<string> ProjectBullets(ResumeProject project)
-    {
-        if (!string.IsNullOrWhiteSpace(project.Description))
-        {
-            yield return project.Description.Trim();
-        }
-        if (!string.IsNullOrWhiteSpace(project.Url))
-        {
-            yield return project.Url.Trim();
-        }
-    }
 
     private static void Education(ColumnDescriptor item, EducationEntry entry)
     {

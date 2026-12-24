@@ -44,6 +44,30 @@ public partial class QuestPdfResumeRendererTests
     }
 
     [Fact]
+    public void Renders_nested_courses_and_project_points_with_clickable_contact_and_project_links()
+    {
+        var resume = Typical();
+        var pdf = renderer.Render(resume with
+        {
+            Contact = resume.Contact with { GitHubUrl = "github.com/example" },
+            Projects = [new ResumeProject("Example", "", "Built a tool\nAdded reports\n• Second point\n○ More details", [], "https://example.org/demo")],
+            Certifications = ["Cloud certificate\nNetworking course\nStorage course", "Legacy certificate"],
+        });
+        using var document = PdfDocument.Open(pdf);
+        var links = document.GetPages().SelectMany(p => p.GetHyperlinks()).Select(l => l.Uri.ToString()).ToList();
+        Assert.Contains("mailto:aisha@example.com", links);
+        Assert.Contains("https://linkedin.com/in/aisha", links);
+        Assert.Contains("https://github.com/example", links);
+        Assert.Contains("https://example.org/demo", links);
+        var flat = Flat(Text(pdf));
+        Assert.Contains("○", flat);
+        Assert.Contains("Networking course", flat);
+        Assert.Contains("Legacy certificate", flat);
+        Assert.Contains("Added reports", flat);
+        Assert.Matches("•\\s*Second point\\s*○\\s*More details", flat);
+    }
+
+    [Fact]
     public void Prints_optional_cgpa_once_next_to_the_degree_and_preserves_other_details()
     {
         var school = new EducationEntry { Qualification = "BSc (Honours)", Cgpa = "3.8027", Details = "CGPA: 3.8027; Dean's List" };

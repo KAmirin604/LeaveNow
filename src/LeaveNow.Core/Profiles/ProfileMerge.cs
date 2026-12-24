@@ -23,6 +23,7 @@ public static class ProfileMerge
             Phone = Fill(current.Contact.Phone, parsed.Contact.Phone, "Phone", added),
             Location = Fill(current.Contact.Location, parsed.Contact.Location, "Location", added),
             LinkedInUrl = Fill(current.Contact.LinkedInUrl, parsed.Contact.LinkedInUrl, "LinkedIn URL", added),
+            GitHubUrl = Fill(current.Contact.GitHubUrl, parsed.Contact.GitHubUrl, "GitHub URL", added),
         };
 
         var merged = current with
@@ -51,7 +52,8 @@ public static class ProfileMerge
                 Url = Fill(mine.Url, theirs.Url),
                 Technologies = Union(mine.Technologies, theirs.Technologies, t => t, (m, _) => m, _ => "", []),
             }, p => $"Project: {p.Name}", added),
-            Certifications = Union(current.Certifications, parsed.Certifications, c => c, (m, _) => m, c => $"Certification: {c}", added),
+            Certifications = Union(current.Certifications, parsed.Certifications, c => c.Split('\n')[0],
+                (mine, theirs) => MergeCourses(mine, theirs, added), c => $"Certification: {c}", added),
             Achievements = Union(current.Achievements, parsed.Achievements, a => a, (m, _) => m, a => $"Achievement: {a}", added),
             Languages = Union(current.Languages, parsed.Languages, l => l.Language, (mine, theirs) => mine with
             {
@@ -60,6 +62,18 @@ public static class ProfileMerge
         };
 
         return new ProfileMergeResult(merged, added);
+    }
+
+    private static string MergeCourses(string mine, string theirs, List<string> added)
+    {
+        var known = mine.Split('\n').Select(Key).ToHashSet();
+        foreach (var detail in theirs.Split('\n').Skip(1).Select(line => line.Trim()))
+        {
+            if (detail.Length == 0 || !known.Add(Key(detail))) continue;
+            mine += "\n" + detail;
+            added.Add($"Certification detail: {detail}");
+        }
+        return mine;
     }
 
     private static string Fill(string mine, string theirs) => string.IsNullOrWhiteSpace(mine) ? theirs : mine;

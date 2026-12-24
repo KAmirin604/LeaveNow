@@ -12,7 +12,14 @@ public static class ResumePrompts
           cumulative GPA value, including all decimals and any scale (e.g. 3.8027 or 3.90/4.00).
           Do not repeat it in qualification or details. Never calculate it or use a semester GPA.
         - Dates: use YYYY-MM when month and year are given, YYYY when only the year is given, and "Present" for a current role.
-        - Put each bullet point of a role in its own string, without the bullet character.
+        - Put each main role bullet in its own string. Keep its sub-bullets on separate lines within that string.
+        - contact.gitHubUrl: the candidate's GitHub profile URL if stated, not a project repository.
+        - certifications: one string per certificate. Keep its title, issuer and date on the first line.
+          Keep each course or supporting detail on a separate following line within the same string.
+        - For achievements, keep sub-bullets on separate lines after the main point.
+          Omit bullet symbols and join wrapped text within each point. Do not invent details.
+        - Within each project description, join wrapped text and preserve one line per point. Leave the first
+          main point unmarked. Prefix each later main point with • and each supporting point with ○.
         - skills: individual skills or technologies, one per item, with the name as written in the resume.
           years: only when the resume states how many years for that skill, otherwise null. Never work it out from role dates.
           level: only when the resume states a proficiency in words that map clearly to Familiar, Working, Strong or Expert, otherwise null.
@@ -36,13 +43,14 @@ public static class ResumePrompts
             "contact": {
               "type": "object",
               "additionalProperties": false,
-              "required": ["fullName", "email", "phone", "location", "linkedInUrl"],
+              "required": ["fullName", "email", "phone", "location", "linkedInUrl", "gitHubUrl"],
               "properties": {
                 "fullName": { "type": "string" },
                 "email": { "type": "string" },
                 "phone": { "type": "string" },
                 "location": { "type": "string" },
-                "linkedInUrl": { "type": "string" }
+                "linkedInUrl": { "type": "string" },
+                "gitHubUrl": { "type": "string" }
               }
             },
             "summary": { "type": "string" },

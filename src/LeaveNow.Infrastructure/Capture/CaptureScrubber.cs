@@ -84,6 +84,8 @@ public static partial class CaptureScrubber
             terms.Add(new PersonalTerm("LinkedIn profile", new Regex(Regex.Escape(slug.Groups[1].Value), Matching)));
         }
 
+        AddPhrase(terms, "GitHub profile", contact.GitHubUrl);
+
         foreach (var extra in extraTerms)
         {
             AddPhrase(terms, "extra term", extra);

@@ -72,6 +72,7 @@ public sealed record ContactInfo
     public string Phone { get; init; } = "";
     public string Location { get; init; } = "";
     public string LinkedInUrl { get; init; } = "";
+    public string GitHubUrl { get; init; } = "";
 }
 
 public sealed record WorkRole

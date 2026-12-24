@@ -88,6 +88,11 @@ export function ProfileForm({
           value={profile.contact.linkedInUrl}
           onChange={(v) => setContact('linkedInUrl', v)}
         />
+        <TextInput
+          label="GitHub URL"
+          value={profile.contact.gitHubUrl ?? ''}
+          onChange={(v) => setContact('gitHubUrl', v)}
+        />
         <TextArea label="Summary" value={profile.summary} onChange={(summary) => setProfile({ ...profile, summary })} />
       </fieldset>
 

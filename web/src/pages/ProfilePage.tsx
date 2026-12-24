@@ -8,7 +8,7 @@ import { ProfileForm } from './profile/ProfileForm'
 import { ResumeUpload } from './profile/ResumeUpload'
 
 const emptyProfile: ProfileData = {
-  contact: { fullName: '', email: '', phone: '', location: '', linkedInUrl: '' },
+  contact: { fullName: '', email: '', phone: '', location: '', linkedInUrl: '', gitHubUrl: '' },
   summary: '',
   skills: [],
   roles: [],

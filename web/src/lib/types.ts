@@ -1,4 +1,4 @@
-export type ContactInfo = { fullName: string; email: string; phone: string; location: string; linkedInUrl: string }
+export type ContactInfo = { fullName: string; email: string; phone: string; location: string; linkedInUrl: string; gitHubUrl: string }
 
 export type WorkRole = {
   title: string
