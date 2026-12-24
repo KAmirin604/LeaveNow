@@ -6,6 +6,14 @@ import { saveProfile } from '@/lib/endpoints'
 import { SkillsEditor } from './SkillsEditor'
 import type { ContactInfo, ProfileData, ProfileResponse } from '@/lib/types'
 
+function hasContent(row: object) {
+  return Object.values(row).some((value) => {
+    if (Array.isArray(value)) return value.length > 0
+    if (typeof value === 'string') return value.trim() !== ''
+    return value != null
+  })
+}
+
 export function ProfileForm({
   profile,
   setProfile,
@@ -24,7 +32,14 @@ export function ProfileForm({
       className={`${card} space-y-6`}
       onSubmit={(e) => {
         e.preventDefault()
-        save.mutate(profile)
+        save.mutate({
+          ...profile,
+          skills: profile.skills.filter(hasContent),
+          roles: profile.roles.filter(hasContent),
+          education: profile.education.filter(hasContent),
+          projects: profile.projects.filter(hasContent),
+          languages: profile.languages.filter(hasContent),
+        })
       }}
     >
       <fieldset className="grid gap-3 sm:grid-cols-2">
