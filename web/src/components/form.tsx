@@ -5,7 +5,7 @@ import { inputClass } from './styles'
 export function Field({ label, children }: { label: string; children: ReactNode }) {
   return (
     <label className="block text-sm text-slate-700">
-      {label}
+      <span>{label}</span>
       {children}
     </label>
   )

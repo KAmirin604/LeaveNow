@@ -1,7 +1,6 @@
 import { useIsMutating, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { ErrorText } from '@/components/form'
-import { card } from '@/components/styles'
 import { clearProfile, getProfile, saveProfile } from '@/lib/endpoints'
 import type { ProfileData, ProfileResponse } from '@/lib/types'
 import { ProfileForm } from './profile/ProfileForm'
@@ -64,10 +63,10 @@ export default function ProfilePage() {
   return (
     <fieldset disabled={clear.isPending || undo.isPending} className="min-w-0 space-y-6">
       <div className="flex items-center justify-between gap-3">
-        <h1 className="text-xl font-semibold">Profile</h1>
+        <h1 className="text-3xl font-semibold tracking-tight">Profile</h1>
         <button
           type="button"
-          className="rounded-md border border-red-300 px-4 py-2 text-sm font-semibold text-red-700 hover:bg-red-50 disabled:opacity-50"
+          className="cursor-pointer rounded-lg border border-slate-200 bg-white px-4 py-2 text-sm font-medium text-slate-600 hover:border-red-200 hover:bg-red-50 hover:text-red-700 disabled:cursor-default disabled:opacity-50"
           disabled={busy || (!profile.data && !draft)}
           onClick={() => {
             if (window.confirm('Clear all saved profile fields and unsaved edits? Your original PDF and job history will be kept.')) {
@@ -78,13 +77,14 @@ export default function ProfilePage() {
           {clear.isPending ? 'Clearing…' : 'Clear all'}
         </button>
       </div>
+      <ProfileNavigation />
       {clear.isError && <ErrorText error={clear.error} />}
       {snapshot && !profile.data && (
-        <div className="flex items-center justify-between gap-3 rounded-lg bg-slate-100 p-3 text-sm">
+        <div className="flex items-center justify-between gap-4 rounded-xl border border-blue-100 bg-blue-50 px-5 py-4 text-sm leading-6 text-slate-700">
           <p role="status">Profile cleared. You can undo until you save, upload, reload or leave this page.</p>
           <button
             type="button"
-            className="rounded-md bg-slate-900 px-4 py-2 font-semibold text-white hover:bg-slate-700 disabled:opacity-50"
+            className="cursor-pointer rounded-lg px-3 py-2 font-semibold text-blue-800 hover:bg-blue-100 disabled:opacity-50"
             disabled={busy || undo.isPending}
             onClick={() => {
               if (!draft || window.confirm('Replace your new unsaved edits with the previous form?')) {
@@ -97,7 +97,7 @@ export default function ProfilePage() {
         </div>
       )}
       {undo.isError && <ErrorText error={undo.error} />}
-      {undo.isSuccess && <p role="status">Previous profile restored.</p>}
+      {undo.isSuccess && <p role="status" className="text-sm font-medium text-emerald-700">Previous profile restored.</p>}
       <ResumeUpload
         key={formKey}
         hasProfile={profile.data !== null}
@@ -123,17 +123,96 @@ export default function ProfilePage() {
   )
 }
 
+const sections = [
+  ['resume', 'Resume'],
+  ['contact', 'Contact'],
+  ['skills', 'Skills'],
+  ['experience', 'Experience'],
+  ['education', 'Education'],
+  ['projects', 'Projects'],
+  ['achievements', 'Achievements & certs'],
+  ['languages', 'Languages'],
+  ['other', 'Other facts'],
+] as const
+
+function ProfileNavigation() {
+  const bar = useRef<HTMLElement>(null)
+  const [active, setActive] = useState<string>('resume')
+  const target = useRef<string | null>(null)
+
+  useEffect(() => {
+    function sync() {
+      const bottom = window.scrollY + window.innerHeight >= document.documentElement.scrollHeight - 2
+      const offset = (bar.current?.offsetHeight ?? 0) + 24
+      const current = sections.findLast(([id]) => {
+        const section = document.getElementById(id)
+        return section && section.getBoundingClientRect().top <= offset
+      })
+      // Several short sections can share the same final scroll position.
+      if (bottom) {
+        setActive(target.current ?? 'other')
+      } else {
+        target.current = null
+        setActive(current?.[0] ?? 'resume')
+      }
+    }
+
+    sync()
+    window.addEventListener('scroll', sync, { passive: true })
+    window.addEventListener('resize', sync)
+    const observer = new ResizeObserver(sync)
+    observer.observe(document.body)
+    return () => {
+      window.removeEventListener('scroll', sync)
+      window.removeEventListener('resize', sync)
+      observer.disconnect()
+    }
+  }, [])
+
+  useEffect(() => {
+    const nav = bar.current
+    const button = nav?.querySelector<HTMLElement>('[aria-current]')
+    if (nav && button) nav.scrollLeft = button.offsetLeft - (nav.clientWidth - button.offsetWidth) / 2
+  }, [active])
+
+  return (
+    <nav
+      ref={bar}
+      aria-label="Profile sections"
+      className="sticky top-0 z-10 flex justify-between overflow-x-auto border-b border-slate-200 bg-slate-50 [scrollbar-width:none]"
+    >
+      {sections.map(([id, label]) => (
+        <button
+          key={id}
+          type="button"
+          aria-current={active === id ? 'location' : undefined}
+          className="shrink-0 cursor-pointer border-b-2 border-transparent px-3 py-3 text-sm font-medium text-slate-600 hover:text-slate-950 focus-visible:outline-offset-[-3px] aria-[current]:border-slate-900 aria-[current]:font-semibold aria-[current]:text-slate-950"
+          onClick={() => {
+            const section = document.getElementById(id)
+            target.current = id
+            setActive(id)
+            section?.focus({ preventScroll: true })
+            section?.scrollIntoView({ block: 'start' })
+          }}
+        >
+          {label}
+        </button>
+      ))}
+    </nav>
+  )
+}
+
 function MergeSummary({ added }: { added: string[] }) {
   return (
-    <section className={card} aria-label="What the resume added">
+    <section className="rounded-xl border border-emerald-100 bg-emerald-50 px-5 py-4 text-emerald-900" aria-label="What the resume added">
       {added.length === 0 ? (
-        <p className="text-sm">The resume had nothing your profile lacks, so nothing changed.</p>
+        <p className="text-sm">Your profile already includes everything from this resume.</p>
       ) : (
         <details open={added.length <= 10}>
           <summary className="cursor-pointer text-sm font-medium">
             The resume added {added.length} {added.length === 1 ? 'item' : 'items'} to your profile
           </summary>
-          <ul className="mt-2 list-disc pl-5 text-sm">
+          <ul className="mt-3 list-disc space-y-1 pl-5 text-sm leading-6">
             {added.map((line) => (
               <li key={line}>{line}</li>
             ))}

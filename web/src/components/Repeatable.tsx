@@ -1,5 +1,4 @@
 import { useState, type ReactNode } from 'react'
-import { dangerLink } from './styles'
 
 export function Repeatable<T extends object>({
   title,
@@ -8,7 +7,7 @@ export function Repeatable<T extends object>({
   onChange,
   createItem,
   renderItem,
-  rowClassName = 'space-y-2 rounded-md border border-slate-200 p-3',
+  rowClassName = 'profile-entry space-y-4',
 }: {
   title: string
   description?: string
@@ -30,9 +29,9 @@ export function Repeatable<T extends object>({
   }
 
   return (
-    <fieldset className="space-y-3">
-      <legend className="font-medium">{title}</legend>
-      {description && <p className="text-sm text-slate-600">{description}</p>}
+    <fieldset id={title.toLowerCase()} tabIndex={-1} className="profile-section">
+      <legend>{title}</legend>
+      {description && <p className="mb-5 text-sm leading-6 text-slate-600">{description}</p>}
       {rows.map((item, index) => (
         <div
           key={keys[index]}
@@ -48,13 +47,17 @@ export function Repeatable<T extends object>({
           {index < items.length && (
             <button
               type="button"
-              className={dangerLink}
+              className="flex size-10 cursor-pointer items-center justify-center rounded-lg text-slate-500 hover:bg-red-50 hover:text-red-700 focus-visible:outline-2 focus-visible:outline-blue-600"
+              title={`Remove ${title.toLowerCase()} row ${index + 1}`}
+              aria-label={`Remove ${title.toLowerCase()} row ${index + 1}`}
               onClick={() => {
                 setKeys(keys.filter((_, i) => i !== index))
                 onChange(items.filter((_, i) => i !== index))
               }}
             >
-              Remove
+              <svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round">
+                <path d="M3 6h18M9 6V3h6v3M5 6l1 14a1 1 0 0 0 1 1h10a1 1 0 0 0 1-1l1-14M10 10v7m4-7v7" />
+              </svg>
             </button>
           )}
         </div>

@@ -6,11 +6,11 @@ export function SkillsEditor({ skills, onChange }: { skills: Skill[]; onChange: 
   return (
     <Repeatable<Skill>
       title="Skills"
-      description="Years, level and group are optional. Tailored resumes and scoring use them only when you fill them in. Skills with the same group, such as Backend, share one line on a tailored resume."
+      description="Years, level and group are optional. Skills in the same group share a line on tailored resumes."
       items={skills}
       onChange={onChange}
       createItem={() => ({ name: '', years: null, level: null, group: '' })}
-      rowClassName="grid grid-cols-2 items-end gap-2 sm:grid-cols-[2fr_1fr_1fr_1.5fr_5rem]"
+      rowClassName="skill-row grid grid-cols-2 items-end gap-3 sm:grid-cols-[2fr_0.75fr_1.25fr_1.5fr_2.5rem]"
       renderItem={(skill, update) => (
         <>
           <TextInput label="Skill" value={skill.name} onChange={(name) => update({ ...skill, name })} />

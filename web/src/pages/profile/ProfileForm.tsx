@@ -1,7 +1,6 @@
 import { useMutation } from '@tanstack/react-query'
 import { ErrorText, ListTextArea, TextArea, TextInput } from '@/components/form'
 import { Repeatable } from '@/components/Repeatable'
-import { card, primaryButton } from '@/components/styles'
 import { saveProfile } from '@/lib/endpoints'
 import { SkillsEditor } from './SkillsEditor'
 import type { ContactInfo, ProfileData, ProfileResponse } from '@/lib/types'
@@ -29,7 +28,7 @@ export function ProfileForm({
 
   return (
     <form
-      className={`${card} space-y-6`}
+      className="profile-form space-y-6"
       onSubmit={(e) => {
         e.preventDefault()
         save.mutate({
@@ -42,8 +41,8 @@ export function ProfileForm({
         })
       }}
     >
-      <fieldset className="grid gap-3 sm:grid-cols-2">
-        <legend className="mb-2 font-medium">Contact</legend>
+      <fieldset id="contact" tabIndex={-1} className="profile-section grid gap-5 sm:grid-cols-2 sm:gap-x-6 sm:[&>label:nth-last-child(-n+2)]:col-span-2">
+        <legend>Contact</legend>
         <TextInput label="Full name" value={profile.contact.fullName} onChange={(v) => setContact('fullName', v)} />
         <TextInput label="Email" type="email" value={profile.contact.email} onChange={(v) => setContact('email', v)} />
         <TextInput label="Phone" value={profile.contact.phone} onChange={(v) => setContact('phone', v)} />
@@ -53,9 +52,8 @@ export function ProfileForm({
           value={profile.contact.linkedInUrl}
           onChange={(v) => setContact('linkedInUrl', v)}
         />
+        <TextArea label="Summary" value={profile.summary} onChange={(summary) => setProfile({ ...profile, summary })} />
       </fieldset>
-
-      <TextArea label="Summary" value={profile.summary} onChange={(summary) => setProfile({ ...profile, summary })} />
 
       <SkillsEditor skills={profile.skills} onChange={(skills) => setProfile({ ...profile, skills })} />
 
@@ -66,11 +64,11 @@ export function ProfileForm({
         createItem={() => ({ title: '', company: '', location: '', startDate: '', endDate: '', bullets: [] })}
         renderItem={(role, update) => (
           <>
-            <div className="grid gap-2 sm:grid-cols-2">
+            <div className="grid items-end gap-4 sm:grid-cols-2 sm:gap-x-6">
               <TextInput label="Title" value={role.title} onChange={(title) => update({ ...role, title })} />
               <TextInput label="Company" value={role.company} onChange={(company) => update({ ...role, company })} />
               <TextInput label="Location" value={role.location} onChange={(location) => update({ ...role, location })} />
-              <div className="grid grid-cols-2 gap-2">
+              <div className="grid grid-cols-2 items-end gap-3">
                 <TextInput
                   label="Start (YYYY-MM)"
                   value={role.startDate}
@@ -99,7 +97,7 @@ export function ProfileForm({
         onChange={(education) => setProfile({ ...profile, education })}
         createItem={() => ({ institution: '', qualification: '', startDate: '', endDate: '', details: '' })}
         renderItem={(entry, update) => (
-          <div className="grid gap-2 sm:grid-cols-2">
+          <div className="grid items-end gap-4 sm:grid-cols-2 sm:gap-x-6">
             <TextInput
               label="Institution"
               value={entry.institution}
@@ -148,25 +146,29 @@ export function ProfileForm({
         )}
       />
 
-      <ListTextArea
-        label="Achievements: awards, talks, open source and similar (one per line)"
-        initialValue={profile.achievements}
-        onChange={(achievements) => setProfile({ ...profile, achievements })}
-      />
+      <fieldset id="achievements" tabIndex={-1} className="profile-section space-y-5">
+        <legend>Achievements and certifications</legend>
+        <ListTextArea
+          label="Achievements (one per line, including awards, talks or open source)"
+          initialValue={profile.achievements}
+          onChange={(achievements) => setProfile({ ...profile, achievements })}
+        />
 
-      <ListTextArea
-        label="Certifications (one per line)"
-        initialValue={profile.certifications}
-        onChange={(certifications) => setProfile({ ...profile, certifications })}
-      />
+        <ListTextArea
+          label="Certifications (one per line)"
+          initialValue={profile.certifications}
+          onChange={(certifications) => setProfile({ ...profile, certifications })}
+        />
+      </fieldset>
 
       <Repeatable
         title="Languages"
+        rowClassName="profile-entry grid items-end gap-3 sm:grid-cols-[1fr_2.5rem]"
         items={profile.languages}
         onChange={(languages) => setProfile({ ...profile, languages })}
         createItem={() => ({ language: '', level: '' })}
         renderItem={(entry, update) => (
-          <div className="grid gap-2 sm:grid-cols-2">
+          <div className="grid items-end gap-4 sm:grid-cols-2 sm:gap-x-6">
             <TextInput label="Language" value={entry.language} onChange={(language) => update({ ...entry, language })} />
             <TextInput
               label="Level (such as Native or Fluent)"
@@ -177,17 +179,20 @@ export function ProfileForm({
         )}
       />
 
-      <TextArea
-        label="Other facts: anything true about you that fits nowhere else. Tailored resumes may use it."
-        value={profile.otherFacts}
-        onChange={(otherFacts) => setProfile({ ...profile, otherFacts })}
-      />
+      <fieldset id="other" tabIndex={-1} className="profile-section">
+        <legend>Other facts</legend>
+        <TextArea
+          label="Additional details for tailored resumes"
+          value={profile.otherFacts}
+          onChange={(otherFacts) => setProfile({ ...profile, otherFacts })}
+        />
+      </fieldset>
 
-      <div className="flex items-center gap-3">
-        <button className={primaryButton} disabled={save.isPending}>
+      <div className="flex items-center gap-4 pb-6">
+        <button className="cursor-pointer rounded-lg bg-slate-900 px-6 py-2.5 text-sm font-semibold text-white hover:bg-slate-700 disabled:opacity-50" disabled={save.isPending}>
           {save.isPending ? 'Saving…' : 'Save profile'}
         </button>
-        {save.isSuccess && <span className="text-sm text-green-700">Saved</span>}
+        {save.isSuccess && <span role="status" className="text-sm font-medium text-emerald-700">Saved</span>}
       </div>
       {save.isError && <ErrorText error={save.error} />}
     </form>
