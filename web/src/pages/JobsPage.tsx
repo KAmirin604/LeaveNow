@@ -236,7 +236,17 @@ function JobTable({ jobs }: { jobs: JobListItem[] }) {
                     <a href={job.url} target="_blank" rel="noreferrer" className="inline-block font-semibold text-balance hover:underline">
                       {job.title}
                     </a>
-                    <div className="mt-1 text-[13px] text-pretty text-slate-600">{job.company}</div>
+                    {job.company.trim() && (
+                      <a
+                        href={`https://www.google.com/search?q=${encodeURIComponent(job.company.trim())}+company+size+employee+count+industry+headquarters`}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        title="Search Google for company size, employee count, industry and headquarters in a new tab"
+                        className="mt-1 block w-fit text-[13px] text-pretty text-slate-600 hover:underline focus-visible:underline"
+                      >
+                        {job.company}
+                      </a>
+                    )}
                     {job.applyLabel && <div className="mt-1 text-xs text-slate-500">{job.applyLabel}</div>}
                   </td>
                   <td className={`${cell} text-[13px] text-slate-700`}>{job.location ?? ''}</td>
