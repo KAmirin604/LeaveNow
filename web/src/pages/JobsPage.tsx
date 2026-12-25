@@ -74,7 +74,8 @@ const breakdownParts: { key: keyof ScoreBreakdown; label: string }[] = [
   { key: 'locationSalary', label: 'Location and salary' },
 ]
 
-const cell = 'px-3 py-2'
+const cell = 'px-3 py-4'
+const tableButton = `${secondaryButton} cursor-pointer bg-white text-xs font-medium disabled:cursor-wait disabled:opacity-50`
 const select = 'rounded-md border border-slate-300 bg-white px-2 py-1.5 text-sm'
 
 export default function JobsPage() {
@@ -194,16 +195,16 @@ function JobTable({ jobs }: { jobs: JobListItem[] }) {
 
   return (
     <div className="overflow-x-auto rounded-lg border border-slate-200 bg-white">
-      <table className="w-full text-left text-sm">
-        <thead className="bg-slate-100 text-slate-600">
+      <table className="w-full min-w-[60rem] table-fixed text-left text-sm wrap-anywhere">
+        <thead className="border-b border-slate-200 bg-slate-100 text-[13px] text-slate-600 [&_th]:py-3 [&_th]:font-semibold">
           <tr>
-            <th className={cell}>Score</th>
+            <th className={`${cell} w-20 text-center`}>Score</th>
             <th className={cell}>Job</th>
-            <th className={cell}>Location</th>
-            <th className={cell}>Salary</th>
-            <th className={cell}>Site</th>
-            <th className={cell}>Status</th>
-            <th className={cell}>Found</th>
+            <th className={`${cell} w-30`}>Location</th>
+            <th className={`${cell} w-42`}>Salary</th>
+            <th className={`${cell} w-22`}>Site</th>
+            <th className={`${cell} w-37`}>Status</th>
+            <th className={`${cell} w-28`}>Found</th>
           </tr>
         </thead>
         <tbody className="divide-y divide-slate-200">
@@ -212,16 +213,16 @@ function JobTable({ jobs }: { jobs: JobListItem[] }) {
             const detailsId = `score-details-${job.id}`
             return (
               <Fragment key={job.id}>
-                <tr className="align-top">
-                  <td className={cell}>
+                <tr className={`align-top hover:bg-slate-50 ${open ? 'bg-slate-50' : ''}`}>
+                  <td className={`${cell} text-center`}>
                     {job.score === null ? (
                       <span className="text-slate-500">–</span>
                     ) : (
-                      <div className="flex items-center gap-2">
-                        <span className="text-base font-semibold tabular-nums">{job.score}</span>
+                      <div className="flex flex-col items-center gap-1.5">
+                        <span className="text-lg leading-5 font-semibold tabular-nums">{job.score}</span>
                         <button
                           type="button"
-                          className={`${secondaryButton} px-2 py-0.5 text-xs`}
+                          className={tableButton}
                           aria-expanded={open}
                           aria-controls={detailsId}
                           onClick={() => setOpenId(open ? null : job.id)}
@@ -232,29 +233,33 @@ function JobTable({ jobs }: { jobs: JobListItem[] }) {
                     )}
                   </td>
                   <td className={cell}>
-                    <a href={job.url} target="_blank" rel="noreferrer" className="font-medium hover:underline">
+                    <a href={job.url} target="_blank" rel="noreferrer" className="inline-block font-semibold text-balance hover:underline">
                       {job.title}
                     </a>
-                    <div className="text-slate-600">{job.company}</div>
-                    {job.applyLabel && <div className="text-xs text-slate-500">{job.applyLabel}</div>}
+                    <div className="mt-1 text-[13px] text-pretty text-slate-600">{job.company}</div>
+                    {job.applyLabel && <div className="mt-1 text-xs text-slate-500">{job.applyLabel}</div>}
                   </td>
-                  <td className={cell}>{job.location ?? ''}</td>
-                  <td className={cell}>{job.salaryText ?? <span className="text-slate-500">Not shown</span>}</td>
-                  <td className={cell}>{job.source}</td>
+                  <td className={`${cell} text-[13px] text-slate-700`}>{job.location ?? ''}</td>
+                  <td className={`${cell} text-[13px] text-pretty text-slate-500 tabular-nums first-line:font-medium first-line:text-slate-900`}>
+                    {job.salaryText ?? <span className="text-slate-500">Not shown</span>}
+                  </td>
+                  <td className={`${cell} text-[13px] text-slate-700`}>{job.source}</td>
                   <td className={cell}>
                     <span
-                      className={`rounded px-1.5 py-0.5 text-xs ${statusStyle[job.status] ?? 'bg-slate-100 text-slate-700'}`}
+                      className={`inline-block rounded px-2 py-0.5 text-xs font-medium ${statusStyle[job.status] ?? 'bg-slate-100 text-slate-700'}`}
                     >
                       {labelOf(job.status)}
                     </span>
                     {job.rejectReason && <div className="mt-1 text-xs text-slate-600">{job.rejectReason}</div>}
                     <JobActions job={job} />
                   </td>
-                  <td className={cell}>{formatDateTime(job.discoveredAt)}</td>
+                  <td className={`${cell} text-[13px] text-balance text-slate-500 tabular-nums first-line:text-slate-700`}>
+                    {formatDateTime(job.discoveredAt)}
+                  </td>
                 </tr>
                 {open && (
                   <tr id={detailsId}>
-                    <td colSpan={7} className="bg-slate-50 px-3 py-3">
+                    <td colSpan={7} className="bg-slate-50 p-4 text-[13px] leading-5 text-slate-700 [&_h2]:font-semibold [&_h2]:text-slate-900">
                       <ScoreDetails job={job} />
                     </td>
                   </tr>
@@ -304,7 +309,7 @@ function JobActions({ job }: { job: JobListItem }) {
       {approvable.includes(job.status) && (
         <button
           type="button"
-          className={`${secondaryButton} mt-1 block px-2 py-0.5 text-xs`}
+          className={`${tableButton} mt-2 block`}
           disabled={approve.isPending}
           aria-label={`Approve ${job.title}`}
           onClick={() => approve.mutate()}
