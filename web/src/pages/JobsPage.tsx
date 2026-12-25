@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { Fragment, useState } from 'react'
+import { Fragment, useRef, useState } from 'react'
 import { ErrorText } from '@/components/form'
 import { card, primaryButton, secondaryButton } from '@/components/styles'
 import { approveJob, getDiscovery, getJob, getJobs, resumeScans, resumeUrl, scanNow } from '@/lib/endpoints'
@@ -296,6 +296,39 @@ const outcomeLabel: Record<ApplyOutcome, string> = {
   Cancelled: 'Interrupted',
 }
 
+function JobMessage({ text }: { text: string }) {
+  const dialog = useRef<HTMLDialogElement>(null)
+  if (text.length <= 80) return text
+
+  const preview = text.replace(/\s+https?:\/\/.*/is, '').slice(0, 60).trimEnd()
+  return (
+    <>
+      <button
+        type="button"
+        aria-haspopup="dialog"
+        title="View full message"
+        className="cursor-pointer text-left underline decoration-dotted underline-offset-2 hover:decoration-solid"
+        onClick={() => dialog.current?.showModal()}
+      >
+        {preview}…
+      </button>
+      <dialog
+        ref={dialog}
+        aria-label="Full message"
+        className="m-auto w-[min(44rem,92vw)] rounded-xl border border-slate-200 bg-white p-5 text-sm text-slate-700 shadow-xl backdrop:bg-slate-900/30"
+      >
+        <div className="mb-4 flex items-center justify-between">
+          <h2 className="font-semibold text-slate-900">Full message</h2>
+          <button type="button" className={tableButton} onClick={() => dialog.current?.close()}>Close</button>
+        </div>
+        <p tabIndex={0} className="max-h-[60dvh] overflow-y-auto overscroll-contain rounded-lg bg-slate-50 p-4 leading-6 whitespace-pre-wrap wrap-anywhere">
+          {text}
+        </p>
+      </dialog>
+    </>
+  )
+}
+
 function JobActions({ job }: { job: JobListItem }) {
   const queryClient = useQueryClient()
   const approve = useMutation({
@@ -305,7 +338,7 @@ function JobActions({ job }: { job: JobListItem }) {
 
   return (
     <>
-      {job.failReason && <div className="mt-1 max-w-xs text-xs text-red-800">{job.failReason}</div>}
+      {job.failReason && <div className="mt-1 text-xs text-red-800"><JobMessage text={job.failReason} /></div>}
       {withResume.includes(job.status) && (
         <a
           href={resumeUrl(job.id)}
@@ -373,7 +406,7 @@ function Attempts({ job, attempts }: { job: JobListItem; attempts: AttemptItem[]
             <span className={attempt.outcome === 'Failed' ? 'rounded bg-red-100 px-2 py-0.5 text-xs font-medium text-red-800' : ''}>
               {attempt.outcome ? outcomeLabel[attempt.outcome] : 'Running'}
             </span>
-            {attempt.error && <span className="text-slate-600">{attempt.error}</span>}
+            {attempt.error && <div className="min-w-0 text-slate-600"><JobMessage text={attempt.error} /></div>}
             {attempt.screenshotUrl && (
               <a href={attempt.screenshotUrl} target="_blank" rel="noreferrer" className="ml-auto text-blue-700 hover:underline">
                 Screenshot
