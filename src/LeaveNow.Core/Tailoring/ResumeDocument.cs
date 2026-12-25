@@ -17,6 +17,8 @@ public sealed record ResumeDocument(
     IReadOnlyList<string> Achievements,
     IReadOnlyList<LanguageEntry> Languages)
 {
+    public IReadOnlyList<string> Activities { get; init; } = [];
+
     /// <summary>
     /// Ever shorter versions of this resume, for when it runs past two pages (decision 7). First each role, oldest
     /// first, keeps only its first bullet; then each role, oldest first, loses its last bullet. Recent work stays whole
@@ -32,7 +34,10 @@ public sealed record ResumeDocument(
             {
                 if (roles[index].Bullets.Count > keep)
                 {
-                    roles[index] = roles[index] with { Bullets = roles[index].Bullets.Take(keep).ToList() };
+                    var role = roles[index];
+                    var retained = role.Bullets.Where((text, i) => i < keep || role.Emphasized.Contains(text)).ToList();
+                    if (retained.Count == role.Bullets.Count) continue;
+                    roles[index] = role with { Bullets = retained };
                     yield return this with { Roles = roles.ToList() };
                 }
             }
@@ -42,6 +47,9 @@ public sealed record ResumeDocument(
 
 public sealed record ResumeRole(string Title, string Company, string Location, string StartDate, string EndDate, IReadOnlyList<string> Bullets)
 {
+    // Only user formatting protects a point from page trimming, not emphasis added by the writer.
+    public IReadOnlySet<string> Emphasized { get; init; } = new HashSet<string>();
+
     /// <summary>
     /// Orders roles by when they ended, then started: "Present" is newest, and a date that can't be read is treated as
     /// oldest.
@@ -73,6 +81,7 @@ public sealed record SkillGroup(string Name, IReadOnlyList<string> Skills);
 /// <param name="Organization">The employer it was delivered for; empty for a personal project.</param>
 public sealed record ResumeProject(string Name, string Organization, string Description, IReadOnlyList<string> Technologies, string Url)
 {
+    public string Subheading { get; init; } = "";
     public bool IsWork => Organization.Trim().Length > 0;
 
     /// <summary>

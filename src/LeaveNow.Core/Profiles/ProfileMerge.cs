@@ -23,6 +23,7 @@ public static class ProfileMerge
             Phone = Fill(current.Contact.Phone, parsed.Contact.Phone, "Phone", added),
             Location = Fill(current.Contact.Location, parsed.Contact.Location, "Location", added),
             LinkedInUrl = Fill(current.Contact.LinkedInUrl, parsed.Contact.LinkedInUrl, "LinkedIn URL", added),
+            GitHubUrl = Fill(current.Contact.GitHubUrl, parsed.Contact.GitHubUrl, "GitHub URL", added),
         };
 
         var merged = current with
@@ -41,6 +42,7 @@ public static class ProfileMerge
             {
                 StartDate = Fill(mine.StartDate, theirs.StartDate),
                 EndDate = Fill(mine.EndDate, theirs.EndDate),
+                Cgpa = Fill(mine.Cgpa, theirs.Cgpa, $"CGPA at {mine.Institution}", added),
                 Details = Fill(mine.Details, theirs.Details),
             }, e => $"Education: {e.Qualification}, {e.Institution}", added),
             Projects = Union(current.Projects, parsed.Projects, p => p.Name, (mine, theirs) => mine with
@@ -50,8 +52,11 @@ public static class ProfileMerge
                 Url = Fill(mine.Url, theirs.Url),
                 Technologies = Union(mine.Technologies, theirs.Technologies, t => t, (m, _) => m, _ => "", []),
             }, p => $"Project: {p.Name}", added),
-            Certifications = Union(current.Certifications, parsed.Certifications, c => c, (m, _) => m, c => $"Certification: {c}", added),
+            Certifications = Union(current.Certifications, parsed.Certifications, c => c.Split('\n')[0],
+                (mine, theirs) => MergeDetails(mine, theirs, "Certification", added), c => $"Certification: {c}", added),
             Achievements = Union(current.Achievements, parsed.Achievements, a => a, (m, _) => m, a => $"Achievement: {a}", added),
+            Activities = Union(current.Activities, parsed.Activities, a => a.Split('\n')[0],
+                (mine, theirs) => MergeDetails(mine, theirs, "Activity", added), a => $"Activity: {a}", added),
             Languages = Union(current.Languages, parsed.Languages, l => l.Language, (mine, theirs) => mine with
             {
                 Level = Fill(mine.Level, theirs.Level),
@@ -59,6 +64,18 @@ public static class ProfileMerge
         };
 
         return new ProfileMergeResult(merged, added);
+    }
+
+    private static string MergeDetails(string mine, string theirs, string label, List<string> added)
+    {
+        var known = mine.Split('\n').Select(Key).ToHashSet();
+        foreach (var detail in theirs.Split('\n').Skip(1).Select(line => line.Trim()))
+        {
+            if (detail.Length == 0 || !known.Add(Key(detail))) continue;
+            mine += "\n" + detail;
+            added.Add($"{label} detail: {detail}");
+        }
+        return mine;
     }
 
     private static string Fill(string mine, string theirs) => string.IsNullOrWhiteSpace(mine) ? theirs : mine;
@@ -118,5 +135,5 @@ public static class ProfileMerge
         return result;
     }
 
-    private static string Key(string text) => WordText.Normalize(text);
+    private static string Key(string text) => WordText.Normalize(ResumeFormatting.Plain(text));
 }

@@ -5,6 +5,47 @@ namespace LeaveNow.Core.Tests.Profiles;
 
 public class ProfileMergeTests
 {
+    [Fact]
+    public void Activity_import_adds_only_new_details_and_keeps_user_emphasis()
+    {
+        var saved = new ProfileData { Activities = ["[b]Webinar[/b]\nHosted by Academy"] };
+        var upload = new ProfileData { Activities = ["Webinar\nHosted by Academy\nNetworking", "App competition"] };
+        var merged = ProfileMerge.Merge(saved, upload).Profile;
+        Assert.Equal(["[b]Webinar[/b]\nHosted by Academy\nNetworking", "App competition"], merged.Activities);
+        Assert.Empty(merged.Achievements);
+        Assert.Empty(ProfileMerge.Merge(merged, upload).Added);
+    }
+
+    [Fact]
+    public void Import_fills_missing_cgpa_and_preserves_the_saved_precision()
+    {
+        var school = new EducationEntry { Institution = "University", Qualification = "Bachelor of Engineering (Honours)" };
+        ProfileData WithGrade(string grade) => new() { Education = [school with { Cgpa = grade }] };
+        var result = ProfileMerge.Merge(WithGrade(""), WithGrade("3.8027"));
+        Assert.Equal("3.8027", result.Profile.Education.Single().Cgpa);
+        Assert.Equal("3.8027", ProfileMerge.Merge(result.Profile, WithGrade("3.80")).Profile.Education.Single().Cgpa);
+    }
+
+    [Fact]
+    public void Reimport_adds_only_missing_courses_without_replacing_contact_links()
+    {
+        var saved = new ProfileData
+        {
+            Contact = new ContactInfo { GitHubUrl = "github.com/saved" },
+            Certifications = ["Cloud Basics", "Networking\nRouting"],
+        };
+        var upload = new ProfileData
+        {
+            Contact = new ContactInfo { GitHubUrl = "github.com/other" },
+            Certifications = ["Cloud Basics\nStorage", "Networking\nRouting\nSwitching"],
+        };
+        var result = ProfileMerge.Merge(saved, upload);
+        Assert.Equal(["Cloud Basics\nStorage", "Networking\nRouting\nSwitching"], result.Profile.Certifications);
+        Assert.Equal("github.com/saved", result.Profile.Contact.GitHubUrl);
+        Assert.Empty(ProfileMerge.Merge(result.Profile, upload).Added);
+        Assert.Equal("github.com/other", ProfileMerge.Merge(new ProfileData(), upload).Profile.Contact.GitHubUrl);
+    }
+
     private static readonly ProfileData Edited = new()
     {
         Contact = new ContactInfo { FullName = "Aisha Rahman", Email = "aisha@example.com", Phone = "" },

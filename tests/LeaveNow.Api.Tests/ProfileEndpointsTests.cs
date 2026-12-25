@@ -85,6 +85,26 @@ public sealed class ProfileEndpointsTests : IDisposable
     }
 
     [Fact]
+    public async Task Clear_keeps_original_pdf_and_next_upload_starts_empty()
+    {
+        var client = _factory.CreateAppClient();
+        (await client.PostAsync("/api/profile/resume", PdfUpload())).EnsureSuccessStatusCode();
+        var path = Path.Combine(_factory.DataDirectory, "resumes", "original.pdf");
+        var original = await File.ReadAllBytesAsync(path);
+
+        Assert.Equal(HttpStatusCode.Forbidden, (await _factory.CreateClient().DeleteAsync("/api/profile")).StatusCode);
+        Assert.Equal(HttpStatusCode.NoContent, (await client.DeleteAsync("/api/profile")).StatusCode);
+        Assert.Equal(HttpStatusCode.NotFound, (await client.GetAsync("/api/profile")).StatusCode);
+        Assert.Equal(original, await File.ReadAllBytesAsync(path));
+
+        _factory.ResumeParser.Result = new ProfileData { Contact = new ContactInfo { FullName = "New name" } };
+        (await client.PostAsync("/api/profile/resume", PdfUpload())).EnsureSuccessStatusCode();
+        var saved = await client.GetFromJsonAsync<ProfileEndpoints.ProfileResponse>("/api/profile", TestJson.Options);
+        Assert.Equal("New name", saved!.Data.Contact.FullName);
+        Assert.Empty(saved.Data.Skills);
+    }
+
+    [Fact]
     public async Task Upload_rejects_files_that_are_not_pdfs()
     {
         var response = await _factory.CreateAppClient().PostAsync("/api/profile/resume", PdfUpload("resume.docx"));

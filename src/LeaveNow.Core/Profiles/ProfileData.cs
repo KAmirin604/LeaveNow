@@ -17,6 +17,8 @@ public sealed record ProfileData
     public List<string> Certifications { get; init; } = [];
     /// <summary>Awards, talks, open source and similar.</summary>
     public List<string> Achievements { get; init; } = [];
+    /// <summary>One activity per entry, with optional supporting points on subsequent lines.</summary>
+    public List<string> Activities { get; init; } = [];
     public List<LanguageEntry> Languages { get; init; } = [];
     /// <summary>Anything true that fits nowhere else. Tailoring may use it as a fact.</summary>
     public string OtherFacts { get; init; } = "";
@@ -72,6 +74,7 @@ public sealed record ContactInfo
     public string Phone { get; init; } = "";
     public string Location { get; init; } = "";
     public string LinkedInUrl { get; init; } = "";
+    public string GitHubUrl { get; init; } = "";
 }
 
 public sealed record WorkRole
@@ -90,6 +93,7 @@ public sealed record EducationEntry
 {
     public string Institution { get; init; } = "";
     public string Qualification { get; init; } = "";
+    public string Cgpa { get; init; } = "";
     public string StartDate { get; init; } = "";
     public string EndDate { get; init; } = "";
     public string Details { get; init; } = "";
@@ -97,6 +101,7 @@ public sealed record EducationEntry
 
 public sealed record ProjectEntry
 {
+    public string Subheading { get; init; } = "";
     public string Name { get; init; } = "";
     /// <summary>The employer it was delivered for, such as "KLK OLEO"; empty for a personal project.</summary>
     public string Organization { get; init; } = "";

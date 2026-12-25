@@ -25,6 +25,7 @@ public class ClaudeResumeParserTests
           "education": [],
           "projects": [{ "name": "LeaveNow", "description": "Job hunting app", "technologies": ["C#"], "url": "https://github.com/aisha/leavenow" }],
           "certifications": [],
+          "activities": ["Attendee | Webinar\nHosted by Academy"],
           "achievements": ["Represented Malaysia in League of Legends at the Asian Games"],
           "languages": [{ "language": "Malay", "level": "Native" }, { "language": "English", "level": "Fluent" }],
           "otherFacts": ""
@@ -51,6 +52,7 @@ public class ClaudeResumeParserTests
         var role = Assert.Single(profile.Roles);
         Assert.Equal("Present", role.EndDate);
         Assert.Equal(2, role.Bullets.Count);
+        Assert.Equal(["Attendee | Webinar\nHosted by Academy"], profile.Activities);
         Assert.Equal(["Represented Malaysia in League of Legends at the Asian Games"], profile.Achievements);
     }
 

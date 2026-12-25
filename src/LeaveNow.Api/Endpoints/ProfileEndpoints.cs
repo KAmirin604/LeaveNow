@@ -3,6 +3,7 @@ using LeaveNow.Core.Profiles;
 using LeaveNow.Core.Validation;
 using LeaveNow.Infrastructure.Persistence;
 using LeaveNow.Infrastructure.Resumes;
+using Microsoft.EntityFrameworkCore;
 
 namespace LeaveNow.Api.Endpoints;
 
@@ -18,6 +19,7 @@ public static class ProfileEndpoints
         var profile = api.MapGroup("/profile");
         profile.MapGet("", Get);
         profile.MapPut("", Put);
+        profile.MapDelete("", Clear);
         profile.MapPost("/resume", UploadResume).DisableAntiforgeryBehindAppHeader();
         return api;
     }
@@ -27,7 +29,14 @@ public static class ProfileEndpoints
             ? Results.Ok(ToResponse(profile))
             : Results.NotFound();
 
-    private static async Task<IResult> Put(ProfileData data, LeaveNowDbContext db, TimeProvider clock, CancellationToken cancellationToken)
+    private static async Task<IResult> Clear(LeaveNowDbContext db, CancellationToken cancellationToken)
+    {
+        // A missing profile also prevents capture from running without redaction details.
+        await db.Profiles.Where(p => p.Id == UserProfile.SingletonId).ExecuteDeleteAsync(cancellationToken);
+        return Results.NoContent();
+    }
+
+    private static async Task<IResult> Put(ProfileData data, LeaveNowDbContext db, ResumeFileStore store, TimeProvider clock, CancellationToken cancellationToken)
     {
         var errors = data.Validate();
         if (!errors.IsValid)
@@ -37,6 +46,7 @@ public static class ProfileEndpoints
 
         var profile = await GetOrAddAsync(db, cancellationToken);
         profile.Data = data;
+        profile.OriginalResumePath ??= store.ExistingOriginalPath;
         profile.UpdatedAt = clock.GetUtcNow();
         await db.SaveChangesAsync(cancellationToken);
         return Results.Ok(ToResponse(profile));

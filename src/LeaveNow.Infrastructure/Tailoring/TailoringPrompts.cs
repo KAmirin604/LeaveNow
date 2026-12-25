@@ -10,6 +10,12 @@ public static class TailoringPrompts
 
         Choose and reword. Never add a fact.
         - Aim for a full two-page resume. Lead with what fits this job best; leave out only what has nothing to do with it.
+        - Formatting: preserve all [b]bold[/b], [i]italic[/i] and [u]underlined[/u] phrases verbatim, including
+          nested tags. Keep formatted bullets separate and in their original roles. Keep formatted certificates.
+          In the summary, role bullets and project descriptions, selectively wrap a short job-relevant technology
+          or measurable result in [b]...[/b] when useful. Never bold whole paragraphs. Close tags on the same line.
+          Project subheadings and achievement lines starting with ## are fixed group labels, not claims.
+          Never put formatting tags in skills, cover letters or other fields.
         - summary: two to four sentences about the candidate, using only profile facts, aimed at this job.
         - skills: names copied exactly from the profile's skills, most relevant to the job first.
         - roles: the profile roles to show, by roleIndex. Show every recent role. For each, write bullets reworded for
@@ -21,7 +27,13 @@ public static class TailoringPrompts
         - Role bullets and project descriptions do different jobs. Role bullets say what the candidate does in the
           role: responsibilities, scope and scale. Project descriptions say what each project is and what it
           delivered. When a project already describes a piece of work, don't repeat that detail in a role bullet.
-        - certifications: the indices of the ones to show.
+        - Preserve nested points in role bullets. Keep supporting details on separate lines in the same string.
+        - Preserve the number, order and levels of project description points. Use one line per point.
+          The first line is a main point. Prefix subsequent main points with • and sub-points with ○.
+          Unmarked lines after the first are sub-points.
+        - certifications: the indices of the ones to show. Each includes its own courses and supporting details.
+        - Activities are printed verbatim in a separate section, including all supporting points. Do not
+          duplicate them in projects or achievements. Never turn attendance into an award or work experience.
         - achievements: every profile achievement appears on the resume, so list all their indices.
         - coverLetter: the body of a cover letter for this job, 150 to 200 words, in three short paragraphs separated
           by a blank line. First, why this role at this company, naming the job title and company as the job ad gives

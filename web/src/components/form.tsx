@@ -5,9 +5,25 @@ import { inputClass } from './styles'
 export function Field({ label, children }: { label: string; children: ReactNode }) {
   return (
     <label className="block text-sm text-slate-700">
-      {label}
+      <span>{label}</span>
       {children}
     </label>
+  )
+}
+
+export function TextSuggestions({ id, values }: { id: string; values: (string | undefined)[] }) {
+  const options = new Map<string, string>()
+  for (const value of values) {
+    const name = value?.trim()
+    if (!name) continue
+    const key = name.toLowerCase()
+    if (!options.has(key)) options.set(key, name)
+  }
+
+  return (
+    <datalist id={id}>
+      {Array.from(options, ([key, name]) => <option key={key} value={name} />)}
+    </datalist>
   )
 }
 
@@ -16,15 +32,17 @@ export function TextInput({
   value,
   onChange,
   type = 'text',
+  list,
 }: {
   label: string
   value: string
   onChange: (value: string) => void
   type?: string
+  list?: string
 }) {
   return (
     <Field label={label}>
-      <input type={type} value={value} onChange={(e) => onChange(e.target.value)} className={inputClass} />
+      <input type={type} list={list} value={value} onChange={(e) => onChange(e.target.value)} className={inputClass} />
     </Field>
   )
 }

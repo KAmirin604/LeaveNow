@@ -1,4 +1,4 @@
-export type ContactInfo = { fullName: string; email: string; phone: string; location: string; linkedInUrl: string }
+export type ContactInfo = { fullName: string; email: string; phone: string; location: string; linkedInUrl: string; gitHubUrl: string }
 
 export type WorkRole = {
   title: string
@@ -12,12 +12,13 @@ export type WorkRole = {
 export type EducationEntry = {
   institution: string
   qualification: string
+  cgpa?: string
   startDate: string
   endDate: string
   details: string
 }
 
-export type ProjectEntry = { name: string; organization: string; description: string; technologies: string[]; url: string }
+export type ProjectEntry = { subheading?: string; name: string; organization: string; description: string; technologies: string[]; url: string }
 
 export const skillLevels = ['Familiar', 'Working', 'Strong', 'Expert'] as const
 
@@ -36,6 +37,7 @@ export type ProfileData = {
   projects: ProjectEntry[]
   certifications: string[]
   achievements: string[]
+  activities: string[]
   languages: LanguageEntry[]
   otherFacts: string
 }

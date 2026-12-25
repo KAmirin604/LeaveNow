@@ -1,7 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useState } from 'react'
 import { Checkbox, ErrorText, ListTextArea, NumberInput, TextInput } from '@/components/form'
-import { card, primaryButton } from '@/components/styles'
+import { primaryButton } from '@/components/styles'
 import { getPreferences, savePreferences } from '@/lib/endpoints'
 import type { JobPreferences } from '@/lib/types'
 
@@ -28,28 +28,30 @@ function PreferencesForm({ initial }: { initial: JobPreferences }) {
 
   return (
     <form
-      className={`${card} space-y-3`}
+      className="space-y-5"
       onSubmit={(e) => {
         e.preventDefault()
         save.mutate(prefs)
       }}
     >
       <h2 className="font-semibold">Job preferences</h2>
-      <ListTextArea
-        label="Companies to skip (comma-separated)"
-        separator="commas"
-        rows={2}
-        initialValue={prefs.excludedCompanies}
-        onChange={(v) => set('excludedCompanies', v)}
-      />
-      <ListTextArea
-        label="Skip jobs that mention (comma-separated)"
-        separator="commas"
-        rows={2}
-        initialValue={prefs.bannedKeywords}
-        onChange={(v) => set('bannedKeywords', v)}
-      />
-      <div className="grid gap-3 sm:grid-cols-3">
+      <div className="grid gap-5 sm:grid-cols-2">
+        <ListTextArea
+          label="Companies to skip (comma-separated)"
+          separator="commas"
+          rows={2}
+          initialValue={prefs.excludedCompanies}
+          onChange={(v) => set('excludedCompanies', v)}
+        />
+        <ListTextArea
+          label="Skip jobs that mention (comma-separated)"
+          separator="commas"
+          rows={2}
+          initialValue={prefs.bannedKeywords}
+          onChange={(v) => set('bannedKeywords', v)}
+        />
+      </div>
+      <div className="grid items-end gap-5 border-t border-slate-200 pt-5 sm:grid-cols-2 lg:grid-cols-3">
         <TextInput label="Currency" value={prefs.salaryCurrency} onChange={(v) => set('salaryCurrency', v)} />
         <NumberInput
           label="Minimum monthly salary"
@@ -73,13 +75,14 @@ function PreferencesForm({ initial }: { initial: JobPreferences }) {
         />
         <TextInput label="Notice period" value={prefs.noticePeriod} onChange={(v) => set('noticePeriod', v)} />
       </div>
-      <div className="flex flex-wrap gap-4">
+      <fieldset className="flex flex-wrap gap-x-6 gap-y-3">
+        <legend className="mb-3 text-sm font-medium text-slate-600">Work arrangements</legend>
         <Checkbox label="On-site" checked={prefs.allowOnSite} onChange={(v) => set('allowOnSite', v)} />
         <Checkbox label="Hybrid" checked={prefs.allowHybrid} onChange={(v) => set('allowHybrid', v)} />
         <Checkbox label="Remote" checked={prefs.allowRemote} onChange={(v) => set('allowRemote', v)} />
-      </div>
+      </fieldset>
       <div className="flex items-center gap-3">
-        <button className={primaryButton} disabled={save.isPending}>
+        <button className={`${primaryButton} settings-action`} disabled={save.isPending}>
           {save.isPending ? 'Saving…' : 'Save preferences'}
         </button>
         {save.isSuccess && <span className="text-sm text-green-700">Saved</span>}

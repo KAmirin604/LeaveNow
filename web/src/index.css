@@ -1,1 +1,93 @@
 @import "tailwindcss";
+
+/* Profile and settings editors */
+.profile-section,
+.settings-section {
+  @apply scroll-mt-16 min-w-0 rounded-xl border border-slate-200 bg-white p-5 sm:p-7;
+}
+
+.profile-section > legend {
+  @apply float-left col-span-full mb-5 w-full text-lg font-semibold tracking-tight text-slate-900;
+}
+
+.profile-section.grid > legend {
+  margin-bottom: 0;
+}
+
+.profile-section > legend + * {
+  clear: both;
+}
+
+:is(.profile-form, .settings-section) :is(input, textarea, select, button) {
+  @apply scroll-mt-16;
+}
+
+:is(.profile-form, .settings-section) label {
+  @apply min-w-0 text-sm font-medium text-slate-600;
+}
+
+:is(.profile-form, .settings-section) :is(input:not([type=checkbox]), textarea, select) {
+  @apply mt-1.5 block min-w-0 rounded-lg border-slate-200 bg-slate-50 px-3 py-2 font-normal text-slate-900 transition-colors;
+  @apply hover:border-slate-300 focus:border-blue-500 focus:bg-white focus:ring-2 focus:ring-blue-100;
+}
+
+:is(.profile-form, .settings-section) :is(input:not([type=checkbox]), select:not([multiple])) {
+  @apply h-10;
+}
+
+.profile-entry + .profile-entry {
+  @apply mt-6 border-t border-slate-200 pt-6;
+}
+
+.profile-entry > button {
+  @apply ml-auto;
+}
+
+.skill-row + .skill-row {
+  @apply mt-4 border-t border-slate-200 pt-4 sm:mt-2.5 sm:border-0 sm:pt-0;
+}
+
+@media (width < 40rem) {
+  .skill-row > button {
+    @apply col-span-2 -my-1 justify-self-end;
+  }
+}
+
+@media (width >= 40rem) {
+  .skill-row + .skill-row label > span {
+    @apply sr-only;
+  }
+
+  .skill-row + .skill-row :is(input, select) {
+    @apply mt-0;
+  }
+}
+
+.settings-section h2 {
+  @apply text-lg font-semibold tracking-tight text-slate-900;
+}
+
+.settings-section h2 + p {
+  @apply mt-1;
+}
+
+.settings-section :is(p, li) {
+  @apply leading-6 wrap-anywhere;
+}
+
+.settings-section input[type=checkbox] {
+  @apply size-4 shrink-0 cursor-pointer accent-slate-900 disabled:cursor-default;
+}
+
+.settings-section button {
+  @apply shrink-0 cursor-pointer disabled:cursor-default;
+}
+
+.settings-section .settings-action {
+  @apply rounded-lg px-4 py-2.5 text-sm font-semibold;
+}
+
+.rich-line:empty::before {
+  content: attr(data-placeholder);
+  @apply pointer-events-none text-slate-400;
+}

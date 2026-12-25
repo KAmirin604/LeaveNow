@@ -13,6 +13,27 @@ public partial class QuestPdfResumeRendererTests
     private static readonly string[] SectionHeadings =
         ["SUMMARY", "WORK EXPERIENCE", "EDUCATION", "PROJECTS", "ACHIEVEMENTS", "SKILLS", "CERTIFICATIONS"];
 
+    [Fact]
+    public void Renders_group_titles_once_and_styles_selected_words_without_printing_tags()
+    {
+        var project = new ResumeProject("App", "", "Built [u]tools[/u]", [], "") { Subheading = "Academic Projects" };
+        var pdf = renderer.Render(Typical() with
+        {
+            Summary = "Built [b]Zebra[/b] with [i]Quartz[/i]",
+            Projects = [project, project with { Name = "Demo" }],
+            Achievements = ["## Honours", "Gold medal"],
+        });
+        var text = Flat(Text(pdf));
+        Assert.Single(Regex.Matches(text, "Academic Projects"));
+        Assert.Contains("Honours", text);
+        Assert.DoesNotContain("##", text);
+        Assert.DoesNotContain("[/", text);
+        using var doc = PdfDocument.Open(pdf);
+        var letters = doc.GetPage(1).Letters;
+        Assert.Contains(letters, l => l.Value == "Z" && l.FontName.Contains("Bold"));
+        Assert.Contains(letters, l => l.Value == "Q" && l.FontName.Contains("Italic"));
+    }
+
     private readonly QuestPdfResumeRenderer renderer = new();
 
     public QuestPdfResumeRendererTests() => QuestPDF.Settings.License = LicenseType.Community;
@@ -41,6 +62,41 @@ public partial class QuestPdfResumeRendererTests
         var positions = SectionHeadings.Select(heading => HeadingIndex(text, heading)).ToList();
         Assert.All(positions, position => Assert.True(position >= 0));
         Assert.Equal(positions.Order(), positions);
+    }
+
+    [Fact]
+    public void Renders_nested_courses_and_project_points_with_clickable_contact_and_project_links()
+    {
+        var resume = Typical();
+        var pdf = renderer.Render(resume with
+        {
+            Contact = resume.Contact with { GitHubUrl = "github.com/example" },
+            Projects = [new ResumeProject("Example", "", "Built a tool\nAdded reports\n• Second point\n○ More details", [], "https://example.org/demo")],
+            Certifications = ["Cloud certificate\nNetworking course\nStorage course", "Legacy certificate"],
+        });
+        using var document = PdfDocument.Open(pdf);
+        var links = document.GetPages().SelectMany(p => p.GetHyperlinks()).Select(l => l.Uri.ToString()).ToList();
+        Assert.Contains("mailto:aisha@example.com", links);
+        Assert.Contains("https://linkedin.com/in/aisha", links);
+        Assert.Contains("https://github.com/example", links);
+        Assert.Contains("https://example.org/demo", links);
+        var flat = Flat(Text(pdf));
+        Assert.Contains("○", flat);
+        Assert.Contains("Networking course", flat);
+        Assert.Contains("Legacy certificate", flat);
+        Assert.Contains("Added reports", flat);
+        Assert.Matches("•\\s*Second point\\s*○\\s*More details", flat);
+    }
+
+    [Fact]
+    public void Prints_optional_cgpa_once_next_to_the_degree_and_preserves_other_details()
+    {
+        var school = new EducationEntry { Qualification = "BSc (Honours)", Cgpa = "3.8027", Details = "CGPA: 3.8027; Dean's List" };
+        var resume = Typical() with { Education = [school, new EducationEntry { Qualification = "Diploma" }] };
+        var text = Flat(Text(renderer.Render(resume)));
+        Assert.Contains("BSc (Honours) | CGPA: 3.8027", text);
+        Assert.Single(Regex.Matches(text, "CGPA"));
+        Assert.Contains("Dean's List", text);
     }
 
     [Fact]
@@ -159,6 +215,20 @@ public partial class QuestPdfResumeRendererTests
     }
 
     [Fact]
+    public void Activities_have_their_own_heading_and_nested_details_without_achievements()
+    {
+        var resume = Typical() with
+        {
+            Projects = [], Achievements = [],
+            Activities = ["[b]Participant[/b] | App competition\nBuilt a prototype\nPresented a demo", "Attendee | Webinar"],
+        };
+        var flat = Flat(Text(renderer.Render(resume)));
+        Assert.DoesNotContain("ACHIEVEMENTS", flat);
+        Assert.Contains("COMPETITIONS & PROFESSIONAL ACTIVITIES", flat);
+        Assert.Matches(@"•\s*Participant \| App competition\s*○\s*Built a prototype\s*○\s*Presented a demo\s*•\s*Attendee", flat);
+    }
+
+    [Fact]
     public void Empty_sections_leave_no_heading()
     {
         var resume = Typical() with { Projects = [], Certifications = [], Achievements = [] };
@@ -169,6 +239,7 @@ public partial class QuestPdfResumeRendererTests
         Assert.Equal(-1, HeadingIndex(text, "PROJECTS"));
         Assert.Equal(-1, HeadingIndex(text, "ACHIEVEMENTS"));
         Assert.Equal(-1, HeadingIndex(text, "CERTIFICATIONS"));
+        Assert.DoesNotContain("COMPETITIONS & PROFESSIONAL ACTIVITIES", Flat(text));
     }
 
     [Fact]

@@ -1,6 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { ErrorText } from '@/components/form'
-import { card, primaryButton, secondaryButton } from '@/components/styles'
+import { primaryButton, secondaryButton } from '@/components/styles'
 import { getSites, openLoginWindow, resumeSite, setDryRun } from '@/lib/endpoints'
 import { formatDateTime } from '@/lib/format'
 import type { SitePauseReason, SiteState } from '@/lib/types'
@@ -15,7 +15,7 @@ export function SitesSection() {
   const sites = useQuery({ queryKey: ['sites'], queryFn: getSites, refetchInterval: 10_000 })
 
   return (
-    <section aria-labelledby="sites-heading" className={`${card} space-y-3`}>
+    <section aria-labelledby="sites-heading" className="space-y-5">
       <div>
         <h2 id="sites-heading" className="font-semibold">
           Job sites
@@ -53,14 +53,14 @@ function SiteRow({ site }: { site: SiteState }) {
   })
 
   return (
-    <li aria-label={site.displayName} className="space-y-1 py-3 text-sm">
+    <li aria-label={site.displayName} className="space-y-3 py-5 text-sm last:pb-0">
       <div className="flex flex-wrap items-center gap-3">
         <span className="font-medium">{site.displayName}</span>
-        <span className={site.isPaused ? 'text-red-700' : 'text-green-700'}>{statusText(site)}</span>
-        <span className="ml-auto flex gap-2">
+        <span className={site.isPaused ? 'rounded-md bg-amber-50 px-2 text-amber-800' : 'rounded-md bg-emerald-50 px-2 text-emerald-800'}>{statusText(site)}</span>
+        <span className="flex flex-wrap gap-2 sm:ml-auto">
           <button
             type="button"
-            className={secondaryButton}
+            className={`${secondaryButton} settings-action`}
             disabled={login.isPending}
             onClick={() => login.mutate(site.site)}
           >
@@ -69,7 +69,7 @@ function SiteRow({ site }: { site: SiteState }) {
           {site.isPaused && (
             <button
               type="button"
-              className={primaryButton}
+              className={`${primaryButton} settings-action`}
               disabled={resume.isPending}
               onClick={() => resume.mutate(site.site)}
             >

@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { Fragment, useState } from 'react'
+import { Fragment, useRef, useState } from 'react'
 import { ErrorText } from '@/components/form'
 import { card, primaryButton, secondaryButton } from '@/components/styles'
 import { approveJob, getDiscovery, getJob, getJobs, resumeScans, resumeUrl, scanNow } from '@/lib/endpoints'
@@ -74,7 +74,8 @@ const breakdownParts: { key: keyof ScoreBreakdown; label: string }[] = [
   { key: 'locationSalary', label: 'Location and salary' },
 ]
 
-const cell = 'px-3 py-2'
+const cell = 'px-3 py-4'
+const tableButton = `${secondaryButton} cursor-pointer bg-white text-xs font-medium disabled:cursor-wait disabled:opacity-50`
 const select = 'rounded-md border border-slate-300 bg-white px-2 py-1.5 text-sm'
 
 export default function JobsPage() {
@@ -194,16 +195,16 @@ function JobTable({ jobs }: { jobs: JobListItem[] }) {
 
   return (
     <div className="overflow-x-auto rounded-lg border border-slate-200 bg-white">
-      <table className="w-full text-left text-sm">
-        <thead className="bg-slate-100 text-slate-600">
+      <table className="w-full min-w-[60rem] table-fixed text-left text-sm wrap-anywhere">
+        <thead className="border-b border-slate-200 bg-slate-100 text-[13px] text-slate-600 [&_th]:py-3 [&_th]:font-semibold">
           <tr>
-            <th className={cell}>Score</th>
+            <th className={`${cell} w-20 text-center`}>Score</th>
             <th className={cell}>Job</th>
-            <th className={cell}>Location</th>
-            <th className={cell}>Salary</th>
-            <th className={cell}>Site</th>
-            <th className={cell}>Status</th>
-            <th className={cell}>Found</th>
+            <th className={`${cell} w-30`}>Location</th>
+            <th className={`${cell} w-42`}>Salary</th>
+            <th className={`${cell} w-22`}>Site</th>
+            <th className={`${cell} w-37`}>Status</th>
+            <th className={`${cell} w-28`}>Found</th>
           </tr>
         </thead>
         <tbody className="divide-y divide-slate-200">
@@ -212,16 +213,16 @@ function JobTable({ jobs }: { jobs: JobListItem[] }) {
             const detailsId = `score-details-${job.id}`
             return (
               <Fragment key={job.id}>
-                <tr className="align-top">
-                  <td className={cell}>
+                <tr className={`align-top hover:bg-slate-50 ${open ? 'bg-slate-50' : ''}`}>
+                  <td className={`${cell} text-center`}>
                     {job.score === null ? (
                       <span className="text-slate-500">–</span>
                     ) : (
-                      <div className="flex items-center gap-2">
-                        <span className="text-base font-semibold tabular-nums">{job.score}</span>
+                      <div className="flex flex-col items-center gap-1.5">
+                        <span className="text-lg leading-5 font-semibold tabular-nums">{job.score}</span>
                         <button
                           type="button"
-                          className={`${secondaryButton} px-2 py-0.5 text-xs`}
+                          className={tableButton}
                           aria-expanded={open}
                           aria-controls={detailsId}
                           onClick={() => setOpenId(open ? null : job.id)}
@@ -232,29 +233,43 @@ function JobTable({ jobs }: { jobs: JobListItem[] }) {
                     )}
                   </td>
                   <td className={cell}>
-                    <a href={job.url} target="_blank" rel="noreferrer" className="font-medium hover:underline">
+                    <a href={job.url} target="_blank" rel="noreferrer" className="inline-block font-semibold text-balance hover:underline">
                       {job.title}
                     </a>
-                    <div className="text-slate-600">{job.company}</div>
-                    {job.applyLabel && <div className="text-xs text-slate-500">{job.applyLabel}</div>}
+                    {job.company.trim() && (
+                      <a
+                        href={`https://www.google.com/search?q=${encodeURIComponent(job.company.trim())}+company+size+employee+count+industry+headquarters`}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        title="Search Google for company size, employee count, industry and headquarters in a new tab"
+                        className="mt-1 block w-fit text-[13px] text-pretty text-slate-600 hover:underline focus-visible:underline"
+                      >
+                        {job.company}
+                      </a>
+                    )}
+                    {job.applyLabel && <div className="mt-1 text-xs text-slate-500">{job.applyLabel}</div>}
                   </td>
-                  <td className={cell}>{job.location ?? ''}</td>
-                  <td className={cell}>{job.salaryText ?? <span className="text-slate-500">Not shown</span>}</td>
-                  <td className={cell}>{job.source}</td>
+                  <td className={`${cell} text-[13px] text-slate-700`}>{job.location ?? ''}</td>
+                  <td className={`${cell} text-[13px] text-pretty text-slate-500 tabular-nums first-line:font-medium first-line:text-slate-900`}>
+                    {job.salaryText ?? <span className="text-slate-500">Not shown</span>}
+                  </td>
+                  <td className={`${cell} text-[13px] text-slate-700`}>{job.source}</td>
                   <td className={cell}>
                     <span
-                      className={`rounded px-1.5 py-0.5 text-xs ${statusStyle[job.status] ?? 'bg-slate-100 text-slate-700'}`}
+                      className={`inline-block rounded px-2 py-0.5 text-xs font-medium ${statusStyle[job.status] ?? 'bg-slate-100 text-slate-700'}`}
                     >
                       {labelOf(job.status)}
                     </span>
                     {job.rejectReason && <div className="mt-1 text-xs text-slate-600">{job.rejectReason}</div>}
                     <JobActions job={job} />
                   </td>
-                  <td className={cell}>{formatDateTime(job.discoveredAt)}</td>
+                  <td className={`${cell} text-[13px] text-balance text-slate-500 tabular-nums first-line:text-slate-700`}>
+                    {formatDateTime(job.discoveredAt)}
+                  </td>
                 </tr>
                 {open && (
                   <tr id={detailsId}>
-                    <td colSpan={7} className="bg-slate-50 px-3 py-3">
+                    <td colSpan={7} className="bg-slate-50 p-4 text-[13px] leading-5 text-slate-700 [&_h2]:font-semibold [&_h2]:text-slate-900">
                       <ScoreDetails job={job} />
                     </td>
                   </tr>
@@ -281,6 +296,39 @@ const outcomeLabel: Record<ApplyOutcome, string> = {
   Cancelled: 'Interrupted',
 }
 
+function JobMessage({ text }: { text: string }) {
+  const dialog = useRef<HTMLDialogElement>(null)
+  if (text.length <= 80) return text
+
+  const preview = text.replace(/\s+https?:\/\/.*/is, '').slice(0, 60).trimEnd()
+  return (
+    <>
+      <button
+        type="button"
+        aria-haspopup="dialog"
+        title="View full message"
+        className="cursor-pointer text-left underline decoration-dotted underline-offset-2 hover:decoration-solid"
+        onClick={() => dialog.current?.showModal()}
+      >
+        {preview}…
+      </button>
+      <dialog
+        ref={dialog}
+        aria-label="Full message"
+        className="m-auto w-[min(44rem,92vw)] rounded-xl border border-slate-200 bg-white p-5 text-sm text-slate-700 shadow-xl backdrop:bg-slate-900/30"
+      >
+        <div className="mb-4 flex items-center justify-between">
+          <h2 className="font-semibold text-slate-900">Full message</h2>
+          <button type="button" className={tableButton} onClick={() => dialog.current?.close()}>Close</button>
+        </div>
+        <p tabIndex={0} className="max-h-[60dvh] overflow-y-auto overscroll-contain rounded-lg bg-slate-50 p-4 leading-6 whitespace-pre-wrap wrap-anywhere">
+          {text}
+        </p>
+      </dialog>
+    </>
+  )
+}
+
 function JobActions({ job }: { job: JobListItem }) {
   const queryClient = useQueryClient()
   const approve = useMutation({
@@ -290,7 +338,7 @@ function JobActions({ job }: { job: JobListItem }) {
 
   return (
     <>
-      {job.failReason && <div className="mt-1 max-w-xs text-xs text-red-800">{job.failReason}</div>}
+      {job.failReason && <div className="mt-1 text-xs text-red-800"><JobMessage text={job.failReason} /></div>}
       {withResume.includes(job.status) && (
         <a
           href={resumeUrl(job.id)}
@@ -304,7 +352,7 @@ function JobActions({ job }: { job: JobListItem }) {
       {approvable.includes(job.status) && (
         <button
           type="button"
-          className={`${secondaryButton} mt-1 block px-2 py-0.5 text-xs`}
+          className={`${tableButton} mt-2 block`}
           disabled={approve.isPending}
           aria-label={`Approve ${job.title}`}
           onClick={() => approve.mutate()}
@@ -338,7 +386,7 @@ function ScoreDetails({ job }: { job: JobListItem }) {
   }
 
   return (
-    <div className="space-y-3">
+    <div className="divide-y divide-slate-200 rounded-lg border border-slate-200 bg-white">
       <FullScoreSection job={job} fullScore={fullScore} />
       <Attempts job={job} attempts={attempts} />
     </div>
@@ -349,16 +397,18 @@ function Attempts({ job, attempts }: { job: JobListItem; attempts: AttemptItem[]
   if (attempts.length === 0) return null
 
   return (
-    <section aria-label={`Applications for ${job.title}`}>
-      <h2 className="font-medium">Applications</h2>
-      <ul className="mt-1 space-y-1">
+    <section aria-label={`Applications for ${job.title}`} className="flex items-baseline gap-6 px-5 py-4">
+      <h2>Applications</h2>
+      <ul className="min-w-0 flex-1 space-y-3">
         {attempts.map((attempt) => (
-          <li key={attempt.id} className="flex flex-wrap gap-x-3">
+          <li key={attempt.id} className="flex flex-wrap items-baseline gap-x-5 gap-y-2">
             <span className="tabular-nums text-slate-600">{formatDateTime(attempt.startedAt)}</span>
-            <span>{attempt.outcome ? outcomeLabel[attempt.outcome] : 'Running'}</span>
-            {attempt.error && <span className="text-slate-600">{attempt.error}</span>}
+            <span className={attempt.outcome === 'Failed' ? 'rounded bg-red-100 px-2 py-0.5 text-xs font-medium text-red-800' : ''}>
+              {attempt.outcome ? outcomeLabel[attempt.outcome] : 'Running'}
+            </span>
+            {attempt.error && <div className="min-w-0 text-slate-600"><JobMessage text={attempt.error} /></div>}
             {attempt.screenshotUrl && (
-              <a href={attempt.screenshotUrl} target="_blank" rel="noreferrer" className="text-blue-700 hover:underline">
+              <a href={attempt.screenshotUrl} target="_blank" rel="noreferrer" className="ml-auto text-blue-700 hover:underline">
                 Screenshot
               </a>
             )}
@@ -371,32 +421,38 @@ function Attempts({ job, attempts }: { job: JobListItem; attempts: AttemptItem[]
 
 function FullScoreSection({ job, fullScore }: { job: JobListItem; fullScore: FullScoreDetail }) {
   return (
-    <section aria-label={`Score breakdown for ${job.title}`} className="grid gap-4 sm:grid-cols-3">
+    <section
+      aria-label={`Score breakdown for ${job.title}`}
+      className="grid grid-cols-[15rem_1fr_1fr] divide-x divide-slate-200 py-5 [&>div]:px-5 [&_ul]:mt-3 [&_ul]:space-y-2 [&_ul]:list-disc [&_ul]:pl-4 [&_ul]:marker:text-slate-400"
+    >
       <div>
-        <h2 className="font-medium">Breakdown</h2>
-        <dl className="mt-1 grid grid-cols-[auto_auto] justify-start gap-x-4 gap-y-0.5">
+        <h2>Breakdown</h2>
+        <dl className="mt-3 space-y-2">
           {breakdownParts.map(({ key, label }) => (
-            <Fragment key={key}>
-              <dt className="text-slate-600">{label}</dt>
-              <dd className="tabular-nums">{fullScore.breakdown[key]}</dd>
-            </Fragment>
+            <div key={key} className="grid grid-cols-[1fr_auto] items-center gap-y-1">
+              <dt>{label}</dt>
+              <dd className="font-semibold text-slate-900 tabular-nums">{fullScore.breakdown[key]}</dd>
+              <dd aria-hidden="true" className="col-span-2 h-1 rounded-full bg-slate-100">
+                <div className="h-full rounded-full bg-slate-600" style={{ width: `${fullScore.breakdown[key]}%` }} />
+              </dd>
+            </div>
           ))}
         </dl>
       </div>
       <div>
-        <h2 className="font-medium">Top matches</h2>
-        <ul className="mt-1 list-disc pl-5">
+        <h2>Top matches</h2>
+        <ul>
           {fullScore.topMatches.map((match) => (
             <li key={match}>{match}</li>
           ))}
         </ul>
       </div>
       <div>
-        <h2 className="font-medium">Missing skills</h2>
+        <h2>Missing skills</h2>
         {fullScore.missingSkills.length === 0 ? (
           <p className="mt-1 text-slate-600">None</p>
         ) : (
-          <ul className="mt-1 list-disc pl-5">
+          <ul>
             {fullScore.missingSkills.map((skill) => (
               <li key={skill}>{skill}</li>
             ))}

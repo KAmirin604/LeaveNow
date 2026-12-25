@@ -1,9 +1,10 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useState } from 'react'
 import { ErrorText, TextInput } from '@/components/form'
-import { card, dangerLink, inputClass, primaryButton, secondaryButton } from '@/components/styles'
+import { Repeatable } from '@/components/Repeatable'
+import { dangerLink, inputClass, primaryButton, secondaryButton } from '@/components/styles'
 import { answerQuestion, createAnswer, deleteAnswer, getAnswers, getQuestions, updateAnswer } from '@/lib/endpoints'
-import type { AnswerBankEntry, QuestionItem } from '@/lib/types'
+import type { AnswerBankEntry, AnswerInput, QuestionItem } from '@/lib/types'
 
 const listSeparator = '; '
 
@@ -13,7 +14,7 @@ export function AnswerBankSection() {
   const refresh = () => queryClient.invalidateQueries({ queryKey: ['answers'] })
 
   return (
-    <section className={`${card} space-y-3`}>
+    <section className="space-y-5">
       <div>
         <h2 className="font-semibold">Answer bank</h2>
         <p className="text-sm text-slate-600">
@@ -47,7 +48,7 @@ function OpenQuestions({ onAnswered }: { onAnswered: () => void }) {
   if (questions.data.length === 0) return null
 
   return (
-    <div aria-label="Open questions" role="region" className="rounded-md border border-amber-300 bg-amber-50 p-3">
+    <div aria-label="Open questions" role="region" className="space-y-2 rounded-xl border border-amber-200 bg-amber-50 p-4">
       <h3 className="text-sm font-semibold">Open questions</h3>
       <p className="text-sm text-slate-600">
         LeaveNow stopped these applications at a question it couldn't answer. Your answer is saved below and the job is
@@ -75,7 +76,7 @@ function OpenQuestionRow({ question, onAnswered }: { question: QuestionItem; onA
   const label = `Answer to ${question.question}`
 
   return (
-    <li className="space-y-1 py-2 text-sm">
+    <li className="space-y-2 py-4 text-sm">
       <div>
         <span className="font-medium">{question.question}</span>
         <span className="text-slate-600">
@@ -84,7 +85,7 @@ function OpenQuestionRow({ question, onAnswered }: { question: QuestionItem; onA
         </span>
       </div>
       <form
-        className="flex items-end gap-2"
+        className="flex flex-col items-start gap-3 sm:flex-row sm:items-end"
         onSubmit={(e) => {
           e.preventDefault()
           save.mutate()
@@ -116,7 +117,7 @@ function OpenQuestionRow({ question, onAnswered }: { question: QuestionItem; onA
         ) : (
           <input aria-label={label} value={answer} onChange={(e) => setAnswer(e.target.value)} className={inputClass} />
         )}
-        <button className={primaryButton} disabled={save.isPending || answer.trim() === ''}>
+        <button className={`${primaryButton} settings-action`} disabled={save.isPending || answer.trim() === ''}>
           Save answer
         </button>
       </form>
@@ -134,15 +135,15 @@ function AnswerRow({ entry, onChanged }: { entry: AnswerBankEntry; onChanged: ()
   const remove = useMutation({ mutationFn: () => deleteAnswer(entry.id), onSuccess: onChanged })
 
   return (
-    <li className="space-y-1 py-3">
-      <div className="flex items-center gap-2 text-sm">
+    <li className="space-y-2 py-4">
+      <div className="flex flex-wrap items-center gap-2 text-sm">
         <span className="font-medium">{entry.question}</span>
         <span className="rounded bg-slate-100 px-1.5 text-xs text-slate-600">{entry.source}</span>
         <button type="button" className={`${dangerLink} ml-auto`} onClick={() => remove.mutate()}>
           Delete
         </button>
       </div>
-      <div className="flex items-end gap-2">
+      <div className="flex flex-col items-start gap-3 sm:flex-row sm:items-end">
         <input
           aria-label={`Answer to ${entry.question}`}
           value={answer}
@@ -150,7 +151,7 @@ function AnswerRow({ entry, onChanged }: { entry: AnswerBankEntry; onChanged: ()
           className={inputClass}
         />
         {answer !== entry.answer && (
-          <button type="button" className={secondaryButton} disabled={save.isPending} onClick={() => save.mutate()}>
+          <button type="button" className={`${secondaryButton} settings-action`} disabled={save.isPending} onClick={() => save.mutate()}>
             Save
           </button>
         )}
@@ -161,32 +162,63 @@ function AnswerRow({ entry, onChanged }: { entry: AnswerBankEntry; onChanged: ()
 }
 
 function NewAnswerForm({ onCreated }: { onCreated: () => void }) {
-  const [question, setQuestion] = useState('')
-  const [answer, setAnswer] = useState('')
+  const [drafts, setDrafts] = useState<AnswerInput[]>([])
+  const [formKey, setFormKey] = useState(0)
+  const entries = drafts.filter(({ question, answer }) => question.trim() || answer.trim())
+  const incomplete = entries.some(({ question, answer }) => !question.trim() || !answer.trim())
   const create = useMutation({
-    mutationFn: createAnswer,
-    onSuccess: () => {
-      setQuestion('')
-      setAnswer('')
-      onCreated()
+    mutationFn: async (batch: AnswerInput[]) => {
+      // The API accepts one answer at a time. Keep only unsaved rows on failure.
+      let saved = 0
+      try {
+        for (const entry of batch) {
+          await createAnswer(entry)
+          saved++
+        }
+      } finally {
+        setDrafts(batch.slice(saved))
+        setFormKey((version) => version + 1)
+        if (saved) onCreated()
+      }
     },
   })
 
   return (
     <form
-      className="space-y-2 border-t border-slate-200 pt-3"
+      className="space-y-4 border-t border-slate-200 pt-5"
       onSubmit={(e) => {
         e.preventDefault()
-        create.mutate({ question, answer })
+        if (entries.length && !incomplete && !create.isPending) create.mutate(entries)
       }}
     >
-      <div className="grid gap-2 sm:grid-cols-2">
-        <TextInput label="Question" value={question} onChange={setQuestion} />
-        <TextInput label="Answer" value={answer} onChange={setAnswer} />
-      </div>
-      <button className={primaryButton} disabled={create.isPending}>
-        Add answer
-      </button>
+      <fieldset disabled={create.isPending} className="min-w-0">
+        <Repeatable<AnswerInput>
+          key={formKey}
+          inline
+          title="New answers"
+          items={drafts}
+          onChange={(rows) => {
+            if (create.isError) create.reset()
+            setDrafts(rows)
+          }}
+          createItem={() => ({ question: '', answer: '' })}
+          rowClassName="grid items-end gap-3 sm:grid-cols-[1fr_1fr_2.5rem] sm:gap-5 [&>button]:justify-self-end"
+          renderItem={(entry, update) => (
+            <>
+              <TextInput label="Question" value={entry.question} onChange={(question) => update({ ...entry, question })} />
+              <TextInput label="Answer" value={entry.answer} onChange={(answer) => update({ ...entry, answer })} />
+            </>
+          )}
+        />
+      </fieldset>
+      {entries.length > 0 && (
+        <div className="flex flex-wrap items-center gap-3">
+          <button className={`${primaryButton} settings-action`} disabled={incomplete || create.isPending}>
+            {create.isPending ? 'Saving…' : 'Save answers'}
+          </button>
+          {incomplete && <p className="text-sm text-slate-600">Fill in both fields for each question.</p>}
+        </div>
+      )}
       {create.isError && <ErrorText error={create.error} />}
     </form>
   )

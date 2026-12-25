@@ -1,6 +1,5 @@
 import { useQuery } from '@tanstack/react-query'
 import { ErrorText } from '@/components/form'
-import { card } from '@/components/styles'
 import { getTelegram } from '@/lib/endpoints'
 import type { TelegramStatus } from '@/lib/types'
 
@@ -10,7 +9,7 @@ export function TelegramSection() {
   const telegram = useQuery({ queryKey: ['telegram'], queryFn: getTelegram })
 
   return (
-    <section aria-labelledby="telegram-heading" className={`${card} space-y-2 text-sm`}>
+    <section aria-labelledby="telegram-heading" className="space-y-3 text-sm">
       <h2 id="telegram-heading" className="font-semibold">
         Telegram
       </h2>
