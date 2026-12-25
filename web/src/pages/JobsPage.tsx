@@ -353,7 +353,7 @@ function ScoreDetails({ job }: { job: JobListItem }) {
   }
 
   return (
-    <div className="space-y-3">
+    <div className="divide-y divide-slate-200 rounded-lg border border-slate-200 bg-white">
       <FullScoreSection job={job} fullScore={fullScore} />
       <Attempts job={job} attempts={attempts} />
     </div>
@@ -364,16 +364,18 @@ function Attempts({ job, attempts }: { job: JobListItem; attempts: AttemptItem[]
   if (attempts.length === 0) return null
 
   return (
-    <section aria-label={`Applications for ${job.title}`}>
-      <h2 className="font-medium">Applications</h2>
-      <ul className="mt-1 space-y-1">
+    <section aria-label={`Applications for ${job.title}`} className="flex items-baseline gap-6 px-5 py-4">
+      <h2>Applications</h2>
+      <ul className="min-w-0 flex-1 space-y-3">
         {attempts.map((attempt) => (
-          <li key={attempt.id} className="flex flex-wrap gap-x-3">
+          <li key={attempt.id} className="flex flex-wrap items-baseline gap-x-5 gap-y-2">
             <span className="tabular-nums text-slate-600">{formatDateTime(attempt.startedAt)}</span>
-            <span>{attempt.outcome ? outcomeLabel[attempt.outcome] : 'Running'}</span>
+            <span className={attempt.outcome === 'Failed' ? 'rounded bg-red-100 px-2 py-0.5 text-xs font-medium text-red-800' : ''}>
+              {attempt.outcome ? outcomeLabel[attempt.outcome] : 'Running'}
+            </span>
             {attempt.error && <span className="text-slate-600">{attempt.error}</span>}
             {attempt.screenshotUrl && (
-              <a href={attempt.screenshotUrl} target="_blank" rel="noreferrer" className="text-blue-700 hover:underline">
+              <a href={attempt.screenshotUrl} target="_blank" rel="noreferrer" className="ml-auto text-blue-700 hover:underline">
                 Screenshot
               </a>
             )}
@@ -386,32 +388,38 @@ function Attempts({ job, attempts }: { job: JobListItem; attempts: AttemptItem[]
 
 function FullScoreSection({ job, fullScore }: { job: JobListItem; fullScore: FullScoreDetail }) {
   return (
-    <section aria-label={`Score breakdown for ${job.title}`} className="grid gap-4 sm:grid-cols-3">
+    <section
+      aria-label={`Score breakdown for ${job.title}`}
+      className="grid grid-cols-[15rem_1fr_1fr] divide-x divide-slate-200 py-5 [&>div]:px-5 [&_ul]:mt-3 [&_ul]:space-y-2 [&_ul]:list-disc [&_ul]:pl-4 [&_ul]:marker:text-slate-400"
+    >
       <div>
-        <h2 className="font-medium">Breakdown</h2>
-        <dl className="mt-1 grid grid-cols-[auto_auto] justify-start gap-x-4 gap-y-0.5">
+        <h2>Breakdown</h2>
+        <dl className="mt-3 space-y-2">
           {breakdownParts.map(({ key, label }) => (
-            <Fragment key={key}>
-              <dt className="text-slate-600">{label}</dt>
-              <dd className="tabular-nums">{fullScore.breakdown[key]}</dd>
-            </Fragment>
+            <div key={key} className="grid grid-cols-[1fr_auto] items-center gap-y-1">
+              <dt>{label}</dt>
+              <dd className="font-semibold text-slate-900 tabular-nums">{fullScore.breakdown[key]}</dd>
+              <dd aria-hidden="true" className="col-span-2 h-1 rounded-full bg-slate-100">
+                <div className="h-full rounded-full bg-slate-600" style={{ width: `${fullScore.breakdown[key]}%` }} />
+              </dd>
+            </div>
           ))}
         </dl>
       </div>
       <div>
-        <h2 className="font-medium">Top matches</h2>
-        <ul className="mt-1 list-disc pl-5">
+        <h2>Top matches</h2>
+        <ul>
           {fullScore.topMatches.map((match) => (
             <li key={match}>{match}</li>
           ))}
         </ul>
       </div>
       <div>
-        <h2 className="font-medium">Missing skills</h2>
+        <h2>Missing skills</h2>
         {fullScore.missingSkills.length === 0 ? (
           <p className="mt-1 text-slate-600">None</p>
         ) : (
-          <ul className="mt-1 list-disc pl-5">
+          <ul>
             {fullScore.missingSkills.map((skill) => (
               <li key={skill}>{skill}</li>
             ))}
