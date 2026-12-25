@@ -1,6 +1,6 @@
-import { useRef } from 'react'
+import { useId, useRef } from 'react'
 import { hashKey, useIsMutating, useMutation } from '@tanstack/react-query'
-import { ErrorText, ListTextArea, TextArea, TextInput } from '@/components/form'
+import { ErrorText, ListTextArea, TextArea, TextInput, TextSuggestions } from '@/components/form'
 import { Repeatable } from '@/components/Repeatable'
 import { saveProfile } from '@/lib/endpoints'
 import { SkillsEditor } from './SkillsEditor'
@@ -54,6 +54,7 @@ export function ProfileForm({
   onSaved: (profile: ProfileResponse) => void
 }) {
   const uploading = useIsMutating({ mutationKey: ['profile', 'upload'] }) > 0
+  const subheadingList = useId()
   const pending = useRef<ProfileData | null>(null)
   const save = useMutation({
     mutationKey: ['profile', 'save'],
@@ -186,6 +187,7 @@ export function ProfileForm({
         )}
       />
 
+      <TextSuggestions id={subheadingList} values={profile.projects.map((project) => project.subheading)} />
       <Repeatable
         title="Projects"
         items={profile.projects}
@@ -193,7 +195,12 @@ export function ProfileForm({
         createItem={() => ({ name: '', organization: '', description: '', technologies: [], url: '' })}
         renderItem={(project, update) => (
           <>
-            <TextInput label="Subheading (optional)" value={project.subheading ?? ''} onChange={(subheading) => update({ ...project, subheading })} />
+            <TextInput
+              label="Subheading (optional)"
+              list={subheadingList}
+              value={project.subheading ?? ''}
+              onChange={(subheading) => update({ ...project, subheading })}
+            />
             <TextInput label="Name" value={project.name} onChange={(name) => update({ ...project, name })} />
             <TextInput
               label="Company (leave empty for a personal project)"

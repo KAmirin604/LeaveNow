@@ -1,22 +1,14 @@
 import { useId } from 'react'
-import { NumberInput, Select, TextInput } from '@/components/form'
+import { NumberInput, Select, TextInput, TextSuggestions } from '@/components/form'
 import { Repeatable } from '@/components/Repeatable'
 import { skillLevels, type Skill } from '@/lib/types'
 
 export function SkillsEditor({ skills, onChange }: { skills: Skill[]; onChange: (skills: Skill[]) => void }) {
   const groupList = useId()
-  const groups = new Map<string, string>()
-  for (const skill of skills) {
-    const name = (skill.group ?? '').trim()
-    const key = name.toLowerCase()
-    if (name && !groups.has(key)) groups.set(key, name)
-  }
 
   return (
     <>
-      <datalist id={groupList}>
-        {Array.from(groups, ([key, name]) => <option key={key} value={name} />)}
-      </datalist>
+      <TextSuggestions id={groupList} values={skills.map((skill) => skill.group)} />
       <Repeatable<Skill>
         title="Skills"
         description="Years, level and group are optional. Skills in the same group share a line on tailored resumes."

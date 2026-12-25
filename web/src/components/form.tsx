@@ -11,6 +11,22 @@ export function Field({ label, children }: { label: string; children: ReactNode 
   )
 }
 
+export function TextSuggestions({ id, values }: { id: string; values: (string | undefined)[] }) {
+  const options = new Map<string, string>()
+  for (const value of values) {
+    const name = value?.trim()
+    if (!name) continue
+    const key = name.toLowerCase()
+    if (!options.has(key)) options.set(key, name)
+  }
+
+  return (
+    <datalist id={id}>
+      {Array.from(options, ([key, name]) => <option key={key} value={name} />)}
+    </datalist>
+  )
+}
+
 export function TextInput({
   label,
   value,
